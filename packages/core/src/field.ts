@@ -38,3 +38,7 @@ export function walk(x: number, z: number, dx: number, dz: number, radius: numbe
   if (r > max) { nx *= max / r; nz *= max / r; }
   return [clamp(nx, -RADIUS, RADIUS), clamp(nz, -RADIUS, RADIUS)];
 }
+
+/** 戰鬥腳下的地形。測試場與野外各有一份，規則完全相同。 */
+export interface Terrain { height(x: number, z: number, y?: number): number; walk(x: number, z: number, dx: number, dz: number, radius: number, y?: number, climb?: number): [number, number] }
+export const FIELD: Terrain = { height: (x, z) => height(x, z), walk };

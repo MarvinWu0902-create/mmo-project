@@ -1,4 +1,4 @@
-import { height, walk } from './field.ts';
+import { FIELD, type Terrain } from './field.ts';
 import { BLOCK, CHARGE, DOWN, GUARD, mixPose, READY, RUN, SKILLS, SWINGS, swingPose, type Dir, type Move, type Pose, type SkillId } from './moves.ts';
 import { clamp, type V3 } from './vec.ts';
 
@@ -20,6 +20,7 @@ export const EYE = 1.56;
 const DODGE = { time: 0.3, dist: 3, safe: 0.25, cost: 24 };
 
 export class Player {
+  constructor(private readonly land: Terrain = FIELD) {}
   pos: V3 = [0, 0, 6];
   vel: V3 = [0, 0, 0];
   yaw = 0; pitch = 0;
@@ -186,13 +187,13 @@ export class Player {
     this.vel[0] += (tx - this.vel[0]) * Math.min(1, grip * dt);
     this.vel[2] += (tz - this.vel[2]) * Math.min(1, grip * dt);
     if (i.jump && this.ground && (this.act === 'none' || this.act === 'swing') && this.stamina > 5) { this.vel[1] = 5.2; this.ground = false; this.spend(7); say('jump'); }
-    const [x, z] = walk(this.pos[0], this.pos[2], this.vel[0] * dt, this.vel[2] * dt, 0.34, this.pos[1]);
+    const [x, z] = this.land.walk(this.pos[0], this.pos[2], this.vel[0] * dt, this.vel[2] * dt, 0.34, this.pos[1]);
     this.pos[0] = x; this.pos[2] = z;
     if (this.fall(dt)) say('land');
   }
 
   private fall(dt: number): boolean {
-    const h = height(this.pos[0], this.pos[2]);
+    const h = this.land.height(this.pos[0], this.pos[2], this.pos[1]);
     if (this.ground) {
       // 下坡與下樓梯時貼著地面，落差大才算離地
       if (this.pos[1] - h > 0.3) { this.ground = false; this.vel[1] = 0; } else this.pos[1] = h;

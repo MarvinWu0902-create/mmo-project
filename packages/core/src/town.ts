@@ -591,8 +591,11 @@ export class Town {
     if (on) { p.pos = fromTitan(t, on); this.turned = Math.atan2(Math.sin(t.yaw - yaw), Math.cos(t.yaw - yaw)); }
   }
 
+  /** 拔劍之後，玩家的移動交給戰鬥規則。 */
+  held = false;
   private walk(dt: number, i: Stroll): void {
     const p = this.player, s = Math.hypot(i.x, i.z);
+    if (this.held) { const [a, b, c] = p.pos; p.mode = 'walk'; p.stamina = Math.min(1, p.stamina + dt / 2.6); this.riding = p.ground && Math.abs(titanTop(this.titan, a, c, b) - b) < 0.12; return; }
     if (this.outside || p.mode !== 'walk') {
       // 城牆外：爬得上去、飛得起來
       roam(p, i, dt, { rain: this.rain, wind: this.wind, time: this.time, push: (x, z, y) => this.ground.push(x, z, y, 1.62, R), deck: (x, z, y) => this.ground.height(x, z, y), say: (t, at) => this.say(t, undefined, at), extra: (x, y, z) => titanField(this.titan, x, y, z), top: (x, z, y) => titanTop(this.titan, x, z, y) });

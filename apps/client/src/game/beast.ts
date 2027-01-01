@@ -4,8 +4,8 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { dress } from '../look.ts';
 
-const CLIP: Record<WolfState, string> = { enter: '奔跑', circle: '橫移', feint: '奔跑', crouch: '撲擊預備', leap: '騰空', land: '落地', close: '奔跑', bite: '咬擊', hurt: '受擊', broken: '破綻', retreat: '橫移', dead: '倒下' };
-const LOOPS = new Set(['奔跑', '橫移', '破綻']);
+const CLIP: Record<WolfState, string> = { idle: '待機', walk: '行走', trot: '奔跑', alert: '警戒', howl: '長嗥', lie: '伏臥', enter: '奔跑', circle: '橫移', feint: '奔跑', crouch: '撲擊預備', leap: '騰空', land: '落地', close: '奔跑', bite: '咬擊', hurt: '受擊', broken: '破綻', retreat: '橫移', dead: '倒下' };
+const LOOPS = new Set(['奔跑', '橫移', '破綻', '待機', '行走', '警戒', '伏臥']);
 
 /** 鬃尾狼的畫面：動作、閃白，以及撲擊路線的地面提示。 */
 export class Beast {
@@ -23,13 +23,14 @@ export class Beast {
   hold = 0;
   // 被打歪的角度與彈回速度
   private readonly tilt = { x: 0, z: 0, vx: 0, vz: 0 };
-  gone = false;
+  /** 已經不在附近，下一格移除。 */
+  stale = false;
 
   constructor(private readonly scene: THREE.Scene, source: GLTF, readonly wolf: Wolf) {
     const body = clone(source.scene);
     this.skin = dress(body, { own: true })!;
     this.root.add(body);
-    body.scale.setScalar(SCALE);
+    body.scale.setScalar(SCALE * wolf.size);
     this.clips = source.animations;
     this.mixer = new THREE.AnimationMixer(body);
     this.mark = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5), new THREE.ShaderMaterial({
@@ -68,6 +69,8 @@ export class Beast {
     if (w.state !== this.state) this.enter(w.state);
     const a = this.current!;
     if (w.state === 'circle' || w.state === 'retreat') a.timeScale = THREE.MathUtils.clamp(w.speed / 1.7, 0.5, 2.2) * (w.state === 'retreat' ? -1 : 1);
+    if (w.state === 'walk') a.timeScale = THREE.MathUtils.clamp(w.speed / 0.78, 0.6, 2.4);
+    if (w.state === 'trot') a.timeScale = THREE.MathUtils.clamp(w.speed / 5, 0.55, 1.2);
     if (w.state === 'enter' || w.state === 'close' || w.state === 'feint') a.timeScale = THREE.MathUtils.clamp(w.speed / 5, 0.7, 1.3);
     this.hold = Math.max(0, this.hold - dt);
     this.mixer.update(this.hold > 0 ? dt * 0.08 : dt);
@@ -77,7 +80,7 @@ export class Beast {
     q.vx += (-q.x * 210 - q.vx * 15) * h; q.vz += (-q.z * 210 - q.vz * 15) * h;
     q.x = THREE.MathUtils.clamp(q.x + q.vx * h, -0.42, 0.42); q.z = THREE.MathUtils.clamp(q.z + q.vz * h, -0.42, 0.42);
     this.root.rotation.order = 'YXZ';
-    this.root.rotation.x = q.x; this.root.rotation.z = q.z;
+    this.root.rotation.x = q.x - Math.atan(w.slope) * 0.85; this.root.rotation.z = q.z;
     const warn = w.state === 'crouch';
     this.mark.visible = warn;
     if (warn) {
@@ -93,7 +96,7 @@ export class Beast {
   private enter(s: WolfState): void {
     const name = CLIP[s], clip = this.clips.find((c) => c.name === name)!;
     const next = this.mixer.clipAction(clip);
-    const fade = { leap: 0.05, hurt: 0.04, land: 0.06, bite: 0.08, dead: 0.05, broken: 0.1 }[s as string] ?? 0.14;
+    const fade = { leap: 0.05, hurt: 0.04, land: 0.06, bite: 0.08, dead: 0.05, broken: 0.1 }[s as string] ?? (['idle', 'walk', 'lie', 'howl', 'alert', 'trot'].includes(s) ? 0.35 : 0.14);
     if (next !== this.current || !LOOPS.has(name)) {
       next.reset();
       next.setLoop(LOOPS.has(name) ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);

@@ -114,7 +114,7 @@ export class Controls {
       const d = direction(dx, dy, 18);
       if (d) { sent = true; this.hit(d); }
     }, () => { if (!sent) this.hit(null); sent = false; });
-    for (const b of root.querySelectorAll<HTMLElement>('[data-hold]')) {
+    for (const b of document.querySelectorAll<HTMLElement>('[data-hold]')) {
       const a = b.dataset.hold as Action;
       drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a]); });
     }
@@ -140,9 +140,9 @@ export class Controls {
     };
   }
   /** 街角用的輸入：走動，以及是否按了互動。滑鼠左鍵也算。 */
-  stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean } {
+  stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean; /** 只算互動鍵，不算左鍵。 */ key: boolean; draw: boolean } {
     const r = this.read();
-    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || r.dodge, use: this.attack !== null || this.pulse.has(this.set.keys.use) };
+    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || r.dodge, use: this.attack !== null || this.pulse.has(this.set.keys.use), key: this.pulse.has(this.set.keys.use), draw: this.pulse.has(this.set.keys.draw) };
   }
   /** 一個規則步驟用掉後，清除單次按鍵。 */
   used(): void { this.attack = null; this.pulse.clear(); }

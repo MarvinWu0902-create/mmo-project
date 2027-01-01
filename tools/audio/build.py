@@ -450,6 +450,24 @@ def save(name, x, peak=.85, pad=0.):
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '96k', str(OUT / f'{name}.mp3')], input=pcm, check=True)
 
 
+def wild():
+    """野外：遠處的長嗥與號角。"""
+    def cry(d, f0, bend):
+        t = T(d); u = t / d
+        f = f0 * (1 + bend * np.sin(np.clip(u * 1.25, 0, 1) * math.pi * .55) - .22 * np.clip((u - .72) / .28, 0, 1) ** 2) * (1 + .006 * np.sin(2 * math.pi * 5.3 * t) * np.clip(u * 3 - .6, 0, 1))
+        ph = 2 * math.pi * np.cumsum(f) / SR
+        x = np.sin(ph) + .42 * np.sin(2 * ph + .4) + .2 * np.sin(3 * ph + 1) + .08 * np.sin(4 * ph)
+        x += .05 * sosfilt(butter(2, [500, 2200], 'band', fs=SR, output='sos'), np.random.default_rng(5).standard_normal(len(t)))
+        return x * np.clip(u / .14, 0, 1) ** 1.4 * np.clip((1 - u) / .3, 0, 1) ** 1.2
+    out = np.zeros(int(6.2 * SR))
+    for at, d, f, b, g in ((0, 2.6, 330, .52, 1), (1.15, 2.9, 262, .6, .5), (2.1, 2.3, 392, .42, .34)):
+        q = cry(d, f, b) * g; i = int(at * SR); out[i:i + len(q)] += q
+    # 山谷回音
+    for delay, g in ((.31, .34), (.67, .22), (1.13, .13)):
+        i = int(delay * SR); out[i:] += sosfilt(butter(2, 1500, 'low', fs=SR, output='sos'), out[:-i]) * g
+    save('howl', out, .6, pad=.1)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     buf = lambda d: np.zeros(int(d * SR))
@@ -472,6 +490,7 @@ def main():
     save('brook', loop(water, 9), .5, pad=.1)
     combat()
     town()
+    wild()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     for p in sorted(OUT.glob('*.mp3')):
@@ -480,4 +499,4 @@ def main():
 
 if __name__ == '__main__':
     import sys
-    town() if sys.argv[1:] == ['town'] else main()
+    {'town': town, 'wild': wild}.get(''.join(sys.argv[1:]), main)()

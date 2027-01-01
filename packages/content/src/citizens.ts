@@ -77,8 +77,9 @@ export function converse(p: Person, s: Scene, seed: number): Line {
 }
 
 // ---- 商品 ----
-export interface Good { id: string; name: string; price: number; shop: string; note: string; eat?: boolean }
+export interface Good { id: string; name: string; price: number; shop: string; note: string; eat?: boolean; /** 只在野外撿得到，不在店裡賣；shop 是收購的店。 */ found?: boolean }
 export const GOODS: Good[] = [
+  { id: 'mane', name: '狼鬃毛', price: 3, shop: 'tailor', note: '很硬，風吹過會輕輕響。', found: true }, { id: 'fang', name: '老狼牙', price: 14, shop: 'smithy', note: '缺了一角。牠咬過比你更硬的東西。', found: true }, { id: 'dew', name: '凝露', price: 4, shop: 'herbs', note: '只有根潮過後才撿得到。', found: true },
   { id: 'ration', name: '灰麥餅', price: 2, shop: 'bakery', note: '耐放，咬起來要用力。', eat: true }, { id: 'honeybun', name: '蜜心麵包', price: 4, shop: 'bakery', note: '中間有一小口樹脂蜜。', eat: true }, { id: 'rootpie', name: '根薯派', price: 5, shop: 'bakery', note: '熱的時候最好。', eat: true }, { id: 'burnt', name: '烤焦的邊邊', price: 1, shop: 'bakery', note: '孩子們搶著要。', eat: true },
   { id: 'whetstone', name: '磨刀石', price: 6, shop: 'smithy', note: '細面朝上，水要多。' }, { id: 'buckle', name: '銅扣環', price: 4, shop: 'smithy', note: '背帶鬆了就換這個。' }, { id: 'nails', name: '一把鐵釘', price: 2, shop: 'smithy', note: '三十六根，少一根不收錢。' }, { id: 'bellpin', name: '小鈴別針', price: 7, shop: 'smithy', note: '走路時會輕輕響。' },
   { id: 'mosstea', name: '苔茶', price: 3, shop: 'herbs', note: '第一口苦，第二口就懂了。', eat: true }, { id: 'salve', name: '松脂膏', price: 5, shop: 'herbs', note: '擦在握劍的手上。' }, { id: 'driedbell', name: '乾燥鐘花', price: 4, shop: 'herbs', note: '放在枕邊會睡得沉。' }, { id: 'bitter', name: '七苦糖', price: 2, shop: 'herbs', note: '名字沒有騙人。', eat: true },

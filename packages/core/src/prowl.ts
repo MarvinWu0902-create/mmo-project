@@ -1,0 +1,170 @@
+import { Arena, type GameEvent } from './arena.ts';
+import type { Terrain } from './field.ts';
+import { IDLE, type Input } from './player.ts';
+import { stand } from './roam.ts';
+import { Rng } from './rng.ts';
+import { titanTop } from './titan.ts';
+import type { Town } from './town.ts';
+import { clamp, turn, type V3 } from './vec.ts';
+import { Wolf } from './wolf.ts';
+import { beyond, field, landAt, outward, WATER, wild, type Land } from './wild.ts';
+
+/** 把野外的地形接給戰鬥規則。timid 為真時不跳下高處、不走進深水，狼用的是這一種。 */
+export function terrain(town: Town, timid = false): Terrain {
+  const g = town.ground, height = (x: number, z: number, y = 400): number => Math.max(stand(x, z, y), g.height(x, z, y), titanTop(town.titan, x, z, y));
+  return {
+    height,
+    walk(x, z, dx, dz, radius, y = height(x, z), climb = 0.24) {
+      const l = Math.hypot(dx, dz);
+      const ok = (a: number, b: number): boolean => {
+        if (l < 1e-7) return true;
+        const h = height(a, b, y), k = 0.6 / l, far = wild(x + (a - x) * k, z + (b - z) * k);
+        return h - y <= climb + l * 1.2 && far - y < 0.72 && !(timid && (y - h > 1.1 || h < WATER - 0.35));
+      };
+      let nx = x + dx, nz = z + dz;
+      if (!ok(nx, nz)) { if (ok(nx, z)) nz = z; else if (ok(x, nz)) nx = x; else { nx = x; nz = z; } }
+      const d = field(nx, y + 0.8, nz);
+      if (d < radius) { const n = outward(nx, y + 0.8, nz), q = Math.hypot(n[0], n[2]); if (q > 0.25) { const j = Math.min(0.4, radius - d); nx += (n[0] / q) * j; nz += (n[2] / q) * j; } }
+      return g.push(nx, nz, y, 1.5, radius);
+    },
+  };
+}
+
+/** rest 睡或坐著、roam 巡行、watch 發現你、stalk 隔著一段距離跟著你、hunt 撲上來、leave 撤回巢穴。 */
+export type Mood = 'rest' | 'roam' | 'watch' | 'stalk' | 'hunt' | 'leave';
+export interface Den { id: string; x: number; z: number; r: number; n: number; hp: number; /** 有沒有老狼帶頭。 */ old?: string }
+export const DENS: Den[] = [
+  { id: 'fern', x: -226, z: -34, r: 34, n: 2, hp: 56 }, { id: 'moss', x: -176, z: 132, r: 30, n: 3, hp: 56 }, { id: 'dusk', x: -250, z: 130, r: 30, n: 2, hp: 64 },
+  { id: 'ring', x: -92, z: -236, r: 36, n: 3, hp: 70 }, { id: 'north', x: 228, z: -250, r: 34, n: 3, hp: 70 }, { id: 'ledge', x: 392, z: -168, r: 30, n: 3, hp: 78 },
+  { id: 'reed', x: 190, z: 250, r: 32, n: 2, hp: 64 }, { id: 'pith', x: 66, z: -366, r: 34, n: 4, hp: 84, old: '灰鬃' }, { id: 'far', x: 372, z: 168, r: 32, n: 3, hp: 74, old: '斷耳' },
+];
+export interface Pack { den: Den; land: Land; x: number; z: number; mood: Mood; t: number; goal: [number, number]; wolves: Wolf[]; /** 全滅後，第幾天會再有新的狼群。 */ back: number; /** 多久內不理會玩家。 */ bored: number; lost: number }
+export interface ProwlEvent { type: 'notice' | 'howl' | 'hunt' | 'leave' | 'cleared' | 'draw' | 'sheath'; at: V3; pack?: Pack }
+
+const AWAKE = 170, TAU = Math.PI * 2;
+
+/** 野外的狼群，以及拔劍之後的玩家。 */
+export class Prowl {
+  readonly arena: Arena; readonly packs: Pack[] = [];
+  armed = false;
+  /** 多久沒有威脅。 */
+  calm = 99;
+  said: ProwlEvent[] = [];
+  private id = 1000; private readonly rng = new Rng(907); private readonly land: Terrain; private readonly timid: Terrain; private idle = 0;
+
+  constructor(private readonly town: Town) {
+    this.land = terrain(town); this.timid = terrain(town, true);
+    this.arena = new Arena('wild', 31, this.land);
+    for (const den of DENS) this.packs.push({ den, land: landAt(den.x, den.z), x: den.x, z: den.z, mood: 'rest', t: this.rng.range(5, 30), goal: [den.x, den.z], wolves: [], back: 0, bored: 0, lost: 0 });
+  }
+  /** 正在對你動手的狼。 */
+  get foes(): number { return this.arena.wolves.filter((w) => w.alive).length; }
+  private say(type: ProwlEvent['type'], at: V3, pack?: Pack): void { this.said.push({ type, at: [...at], ...(pack ? { pack } : {}) }); }
+
+  draw(): boolean {
+    const p = this.town.player, q = this.arena.player;
+    if (this.armed || p.mode !== 'walk' || !this.town.outside || q.act === 'dead') return false;
+    this.armed = this.town.held = true; this.idle = 0; q.pos = [...p.pos]; q.vel = [p.vel[0], p.vel[1], p.vel[2]]; q.ground = p.ground; q.crouched = p.crouched; q.end();
+    this.say('draw', p.pos); return true;
+  }
+  sheath(): void {
+    if (!this.armed) return;
+    const p = this.town.player, q = this.arena.player; this.armed = this.town.held = false; q.end(); q.blocking = false;
+    p.pos = [...q.pos]; p.vel = [...q.vel]; p.ground = q.ground; p.crouched = q.crouched; p.mode = 'walk'; p.air = q.ground ? 0 : 0.3;
+    this.say('sheath', p.pos);
+  }
+
+  /** 每一步：狼群各過各的日子，拔劍時連同戰鬥一起計算。 */
+  step(dt: number, input: Input | null): GameEvent[] {
+    const t = this.town, a = this.arena, q = a.player; let out: GameEvent[] = [];
+    for (const k of this.packs) this.live(k, dt);
+    if (this.armed) {
+      // 騎在馱山獸上時跟著走
+      if (t.riding) q.pos = [...t.player.pos];
+      out = a.step(dt, input ?? IDLE);
+      t.player.pos = [...q.pos]; t.player.vel = [...q.vel]; t.player.ground = q.ground; t.player.crouched = q.crouched;
+      const h = this.land.height(q.pos[0], q.pos[2], q.pos[1]);
+      if (!q.ground && q.pos[1] - h > 2.4) this.sheath();
+      const busy = q.act !== 'none' || q.blocking || q.charging !== null || this.foes > 0;
+      this.idle = busy ? 0 : this.idle + dt; if (this.idle > 9 && !this.packs.some((k) => k.mood === 'stalk' || k.mood === 'watch')) this.sheath();
+    } else if (a.wolves.length) { a.wolves = a.wolves.filter((w) => !w.alive && (w.t += dt) < 4); }
+    this.calm = this.foes ? 0 : this.calm + dt;
+    if (this.calm > 6 && q.hp > 0 && q.hp < 100) q.hp = Math.min(100, q.hp + 5 * dt);
+    if (!this.armed) q.stamina = Math.min(100, q.stamina + 20 * dt);
+    return out;
+  }
+
+  private spawn(k: Pack): void {
+    const n = k.den.n;
+    for (let i = 0; i < n; i++) {
+      let x = k.x, z = k.z; for (let j = 0; j < 12; j++) { const a = this.rng.range(0, TAU), d = this.rng.range(1.5, 7), u = k.x + Math.cos(a) * d, v = k.z + Math.sin(a) * d; if (this.open(u, v)) { x = u; z = v; break; } }
+      const old = i === 0 && k.den.old, w = new Wolf(this.id++, x, z, old ? k.den.hp * 2.2 : Math.round(k.den.hp * this.rng.range(0.9, 1.12)), this.rng, this.timid);
+      w.size = old ? 1.28 : this.rng.range(0.92, 1.06); if (old) w.name = k.den.old!; w.yaw = this.rng.range(0, TAU); w.to(this.rng.next() < 0.5 ? 'lie' : 'idle'); k.wolves.push(w);
+    }
+  }
+  /** 這裡站得了狼嗎？ */
+  private open(x: number, z: number): boolean { const h = wild(x, z); return beyond(x, z) > 12 && h > WATER + 0.1 && field(x, h + 0.8, z) > 0.7 && Math.abs(wild(x + 1, z) - h) < 0.55 && Math.abs(wild(x, z + 1) - h) < 0.55; }
+  private point(k: Pack, r: number): [number, number] { for (let j = 0; j < 10; j++) { const a = this.rng.range(0, TAU), d = this.rng.range(r * 0.3, r), x = k.den.x + Math.cos(a) * d, z = k.den.z + Math.sin(a) * d; if (this.open(x, z)) return [x, z]; } return [k.den.x, k.den.z]; }
+  private turnTo(k: Pack, m: Mood, t: number): void { k.mood = m; k.t = t; k.lost = 0; }
+
+  private live(k: Pack, dt: number): void {
+    const t = this.town, p = t.player, far = Math.hypot(k.x - p.pos[0], k.z - p.pos[2]);
+    if (far > AWAKE && k.mood !== 'hunt') { if (k.wolves.length) { k.wolves = []; k.x = k.den.x; k.z = k.den.z; this.turnTo(k, 'rest', 12); } return; }
+    if (!k.wolves.length) { if (t.day < k.back || far < 45) return; this.spawn(k); }
+    k.bored = Math.max(0, k.bored - dt); k.t -= dt;
+    const pack = k.wolves, n = pack.length, night = t.hour > 19 || t.hour < 5;
+    k.x = pack.reduce((a, w) => a + w.pos[0], 0) / n; k.z = pack.reduce((a, w) => a + w.pos[2], 0) / n;
+    const at: V3 = [k.x, this.timid.height(k.x, k.z), k.z];
+    const foot = p.mode === 'walk' && !t.riding && t.outside && this.arena.player.act !== 'dead', fast = Math.hypot(p.vel[0], p.vel[2]) > 4.4;
+    const near = Math.min(...pack.map((w) => Math.hypot(w.pos[0] - p.pos[0], w.pos[2] - p.pos[2]))), sense = (p.crouched > 0.5 ? 7 : fast ? 25 : 17) * (k.mood === 'rest' ? 0.7 : 1) * (night ? 1.25 : 1) * (t.fog > 0.5 ? 0.7 : 1);
+    const big = Math.hypot(t.titan.x - k.x, t.titan.z - k.z) < 30;
+
+    if (k.mood === 'hunt') {
+      const left = pack.filter((w) => w.alive);
+      if (!left.length) { k.wolves = []; k.back = t.day + 2; this.say('cleared', at, k); this.turnTo(k, 'rest', 20); return; }
+      // 追不到、離巢太遠、或打不過了就撤
+      k.lost = !this.armed || this.arena.over || Math.abs(p.pos[1] - at[1]) > 3.5 || near > 30 ? k.lost + dt : 0;
+      const weak = left.length === 1 && n > 1 && left[0]!.scared && !left[0]!.attacking && left[0]!.size < 1.2;
+      if (k.lost > 5 || Math.hypot(k.x - k.den.x, k.z - k.den.z) > 110 || big || weak) { k.wolves = left; this.arena.wolves = this.arena.wolves.filter((w) => !left.includes(w)); this.turnTo(k, 'leave', 30); k.bored = 40; this.say('leave', at, k); }
+      return;
+    }
+    if (big && k.mood !== 'leave') { k.bored = 30; this.turnTo(k, 'leave', 12); }
+    if (foot && near < sense && k.bored <= 0 && (k.mood === 'rest' || k.mood === 'roam')) { this.turnTo(k, 'watch', this.rng.range(1.6, 2.8)); this.say('notice', at, k); }
+
+    switch (k.mood) {
+      case 'rest':
+        pack.forEach((w) => { w.t += dt; w.speed = 0; if (w.state !== 'lie' && w.state !== 'idle' && w.state !== 'howl') w.to('idle'); if (w.state === 'howl' && w.t > 2.6) w.to('idle'); if (w.state === 'idle' && w.t > 9 + (w.id % 5) * 2 && !night) w.to('lie'); });
+        if (k.t <= 0) { if (night && this.rng.next() < 0.6) { pack[0]!.to('howl'); this.say('howl', at, k); } k.goal = this.point(k, k.den.r * (night ? 1.5 : 1)); this.turnTo(k, 'roam', 26); }
+        break;
+      case 'roam': case 'leave': {
+        const home = k.mood === 'leave', [gx, gz] = home ? [k.den.x, k.den.z] : k.goal, pace = home ? 5.2 : 1.25; let done = 0;
+        pack.forEach((w, i) => { if (w.state === 'howl' && w.t < 2.6) { w.t += dt; return; } const a = i * 2.3, r = i ? 1.6 + (i % 3) * 1.1 : 0, d = w.stroll(dt, gx + Math.cos(a) * r, gz + Math.sin(a) * r, pace + (i % 2) * 0.12), s = d < 1 ? 'idle' : home ? 'trot' : 'walk'; if (w.state !== s) w.to(s); if (d < 1.2) done++; });
+        if (done >= n || k.t <= 0) { if (home) pack.forEach((w) => { w.hp = w.max; w.scared = false; }); this.turnTo(k, 'rest', this.rng.range(12, 34)); }
+        break;
+      }
+      case 'watch': // 再近也會先瞪你一下
+        k.lost += dt;
+        pack.forEach((w) => { if (w.state !== 'alert') w.to('alert'); w.look(dt, p.pos[0], p.pos[2]); });
+        if (!foot || near > sense + 9) this.turnTo(k, 'rest', 8); else if (near < 6 && k.lost > 0.8) this.hunt(k, at); else if (k.t <= 0) this.turnTo(k, 'stalk', this.rng.range(6, 12));
+        break;
+      case 'stalk': {
+        // 跟著走，保持距離，盡量待在你看不到的那一側
+        const back = p.still > 1 ? 0 : 0.5, facing = Math.abs(turn(Math.atan2(k.x - p.pos[0], k.z - p.pos[2]), this.sight)) < 0.7;
+        pack.forEach((w, i) => { const a = this.sight + Math.PI + (i - (n - 1) / 2) * 0.75 + Math.sin(k.t * 0.5 + i) * 0.3, r = 11.5 + (i % 2) * 1.8 - back, x = p.pos[0] + Math.sin(a) * r, z = p.pos[2] + Math.cos(a) * r, d = Math.hypot(x - w.pos[0], z - w.pos[2]); if (d > 1.6) { w.stroll(dt, x, z, clamp(d * 0.8, 1.2, 5.6)); const s = w.speed > 2.6 ? 'trot' : 'walk'; if (w.state !== s) w.to(s); } else { if (w.state !== 'alert') w.to('alert'); w.look(dt, p.pos[0], p.pos[2]); } });
+        if (!foot || near > 34) { k.lost += dt; if (k.lost > 4) { k.bored = 20; this.turnTo(k, 'leave', 30); this.say('leave', at, k); } break; }
+        k.lost = 0;
+        // 白天、數量不多、而你握著劍正對著牠們：有時牠們會算了
+        if (k.t <= 0) { if (this.armed && facing && !night && n <= 2 && this.rng.next() < 0.5) { k.bored = 60; this.turnTo(k, 'leave', 30); this.say('leave', at, k); } else this.hunt(k, at); }
+        else if (near < 5) this.hunt(k, at);
+        break;
+      }
+    }
+  }
+  /** 玩家面向的方向（世界角度，0 為 +z）。 */
+  sight = 0;
+  private hunt(k: Pack, at: V3): void {
+    this.turnTo(k, 'hunt', 0); this.arena.wave = this.town.hour > 19 || this.town.hour < 5 ? 5 : 2;
+    for (const w of k.wolves) { w.to('enter'); this.arena.wolves.push(w); }
+    this.say('hunt', at, k); this.draw();
+  }
+}

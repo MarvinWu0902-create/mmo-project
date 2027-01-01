@@ -1,4 +1,4 @@
-import { height, RADIUS, walk } from './field.ts';
+import { FIELD, height, RADIUS, walk, type Terrain } from './field.ts';
 import { BLADE, PARRY, type Dir, type Pose, type SkillId } from './moves.ts';
 import { Player, type Input } from './player.ts';
 import { Rng } from './rng.ts';
@@ -12,7 +12,7 @@ export interface GameEvent {
 }
 /** 練習用的樁，各代表一種材質。 */
 export interface Post { id: number; pos: V3; stuff: Stuff; wobble: number }
-export type Mode = 'practice' | 'hunt';
+export type Mode = 'practice' | 'hunt' | 'wild';
 
 /** 玩家中心到狼身體表面的最小水平距離。 */
 export const GAP = 0.72;
@@ -21,7 +21,7 @@ export const GAP = 0.72;
 export const wolvesIn = (wave: number): number => Math.min(3, 1 + Math.floor((wave - 1) / 2));
 
 export class Arena {
-  readonly player = new Player();
+  readonly player: Player;
   wolves: Wolf[] = [];
   posts: Post[] = [];
   wave = 0;
@@ -36,7 +36,8 @@ export class Arena {
   private blade: [V3, V3] | null = null;
   private readonly rng: Rng;
 
-  constructor(readonly mode: Mode, seed = 1) {
+  constructor(readonly mode: Mode, seed = 1, land: Terrain = FIELD) {
+    this.player = new Player(land);
     this.rng = new Rng(seed);
     if (mode === 'practice') {
       const kinds: Stuff[] = ['wood', 'fur', 'shell', 'stone', 'metal'];
@@ -69,6 +70,8 @@ export class Arena {
     if (this.mode === 'hunt' && !this.over) this.waves(dt);
     return this.events;
   }
+  /** 歸根之後重新站起來。 */
+  revive(hp: number): void { const p = this.player; p.end(); p.hp = hp; p.stamina = 100; p.blocking = false; this.wolves = []; this.blade = null; }
 
   private cut(): void {
     const p = this.player, m = p.move;
