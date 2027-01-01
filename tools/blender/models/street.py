@@ -670,7 +670,7 @@ def scatter(rng):
 def export(out):
     layout = dict(solids=[], spots=[])
     tris = {}
-    for name, f, ao, lod in (('inn', inn, dict(strength=.55, reach=.8), (1, .34)), ('inn-in', interior, dict(strength=.62, reach=.7, floor=False), (1, .42)), ('street', street, dict(strength=.55, reach=1.0), (.56, .28)), ('yard', yard, dict(strength=.5, reach=.5, floor=False), (.64, .36))):
+    for name, f, ao, lod in (('inn', inn, dict(strength=.55, reach=.8), (1, .34)), ('inn-in', interior, dict(strength=.62, reach=.7, floor=False), (1, .42)), ('street', street, dict(strength=.55, reach=1.0), (.56, .28)), ('yard', yard, dict(strength=.5, reach=.5, floor=False), (.61, .36))):
         m = Model(21)
         f(m)
         layout['solids'] += [q for q in m.solids]
