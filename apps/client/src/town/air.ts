@@ -1,7 +1,7 @@
-import type { Spot, Town, TownMap } from '@hengmu/core';
+import type { Room, Spot, Town, TownMap } from '@hengmu/core';
 import { Rng } from '@hengmu/core';
 import * as THREE from 'three';
-import { air, pane, solid } from '../look.ts';
+import { air, pane } from '../look.ts';
 import { hours, type Hour, type Stage } from '../stage.ts';
 
 const NIGHT: Hour = { ...hours[3]!, key: '#9cc4d8', power: 1.55, sky: '#8fb0c4', ground: '#564a68', fill: 1.55, rim: '#a8d4dc' };
@@ -32,6 +32,9 @@ export class Air {
   night = 0;
   blaze = 0;
   private readonly time = { value: 0 };
+  /** 眼前這間屋子的範圍，雨不會落進去。 */
+  private readonly dryA = { value: new THREE.Vector3() };
+  private readonly dryB = { value: new THREE.Vector3() };
   private readonly shafts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly sources: { c: THREE.Vector3; w: number; h: number; out?: THREE.Vector3; seed: number }[] = [];
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -44,20 +47,22 @@ export class Air {
   private readonly flame: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly fireAt = new THREE.Vector3();
   private readonly pool: { light: THREE.PointLight; spot: number; k: number }[] = [];
-  private readonly lamps: { at: THREE.Vector3; indoor: boolean; up: boolean; on: () => number; color: string; reach: number }[] = [];
+  private readonly lamps: { at: THREE.Vector3; indoor: boolean; room: string; up: boolean; on: () => number; color: string; reach: number }[] = [];
   private readonly rng = new Rng(77);
   private frame = 0;
-  bedlamp = 1; 
+  private order: number[] = [];
+  private wetLamps: typeof this.lamps = [];
+  bedlamp = 1;
 
   constructor(private readonly stage: Stage, private readonly root: THREE.Group, map: TownMap, private readonly town: Town, private readonly low: boolean) {
     const rng = this.rng, V = (s: Spot) => new THREE.Vector3(...s.pos);
     const inn = map.inside;
-    air.roomA.value.set(inn.x0 + 0.08, 0.2, inn.z0 + 0.06); air.roomB.value.set(inn.x1 - 0.08, 6.12, inn.z1 - 0.06);
+    void inn;
     air.dim.value = 0.9;
     this.far();
 
     // 光柱：穿過上環樹根，以及從窗戶照進屋裡
-    for (const [x, z, w] of [[-3.4, 9.5, 1.5], [3.2, 12.6, 2.0], [-8.6, 7.4, 1.3], [7.5, 7.7, 1.2], [-8.4, -1.2, 1.8], [0.2, 6.4, 1.0]] as const) this.sources.push({ c: new THREE.Vector3(x, 0, z), w, h: 15, seed: rng.next() * 9 });
+    for (const [x, z, w] of [[-3.4, 9.5, 1.5], [3.2, 12.6, 2.0], [-8.6, 7.4, 1.3], [7.5, 7.7, 1.2], [-8.4, -1.2, 1.8], [0.2, 6.4, 1.0], [70, 25, 2.2], [82, 38, 2.6], [76, 21, 1.8], [89, 30, 1.9], [165, -19, 2.4], [156, -28, 2.0], [175, -27, 1.8], [158, 64, 2.4], [172, 77, 2.2], [165, 82, 1.8], [44, 13, 1.8], [126, 15, 2.0], [103, 30, 2.4], [103, 0, 2.2], [103, 66, 2.0], [60, -30, 1.6], [140, 52, 1.8]] as const) this.sources.push({ c: new THREE.Vector3(x, 0, z), w, h: 19, seed: rng.next() * 9 });
     for (const s of map.spots) if (s.kind === 'pane' && s.room !== 'up') this.sources.push({ c: V(s), w: s.w!, h: 3.4, out: new THREE.Vector3(Math.sin((s.yaw * Math.PI) / 180), 0, Math.cos((s.yaw * Math.PI) / 180)), seed: rng.next() * 9 });
     const g = new THREE.BufferGeometry(), n = this.sources.length;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
@@ -80,9 +85,9 @@ export class Air {
     for (let i = 0; i < count; i++) { const q = [rng.next(), rng.next(), rng.next()]; rp.push(...q, ...q); rs.push(0, 1); }
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('tip', new THREE.Float32BufferAttribute(rs, 1));
-    const dry = 'bool dry(vec3 p){ return p.x > -5.6 && p.x < 5.6 && p.z > -4.3 && p.z < 4.75 && p.y < 9.0; }';
+    const dry = 'uniform vec3 uA, uB; bool dry(vec3 p){ return p.x > uA.x && p.x < uB.x && p.z > uA.z && p.z < uB.z && p.y > uA.y && p.y < uB.y + 2.5; }';
     this.rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color() }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() } },
+      transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color() }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uA: this.dryA, uB: this.dryB },
       vertexShader: `attribute float tip; uniform float uTime, uWind; uniform vec3 uEye; varying float vA; varying vec3 vP;
         void main(){ vec3 box = vec3(17.0, 12.0, 17.0), v = vec3(1.2 + uWind * 3.0, -13.0, 0.8);
           float fall = uTime * (0.85 + 0.3 * position.y); vec3 q = position * box + v * fall;
@@ -95,11 +100,9 @@ export class Air {
     this.drops = this.points(low ? 110 : 260, '#ffffff', `vec3 c = uEye + vec3((position.x - 0.5) * 15.0, 0.0, (position.z - 0.5) * 15.0); float id = position.y * 9.0 + uTime * (2.2 + position.x);
         float life = fract(id); vec2 j = fract(sin(vec2(floor(id) * 12.9 + position.x * 91.0, floor(id) * 78.2 + position.z * 37.0)) * 4375.5) - 0.5;
         vec3 p = vec3(floor(c.x) + j.x * 3.0, 0.035, floor(c.z) + j.y * 3.0); vK = (1.0 - life) * step(0.5, uPower + 0.5 * position.y); size = 0.05 + life * 0.2;
-        if (p.x > -5.6 && p.x < 5.6 && p.z > -4.3 && p.z < 4.75) vK = 0.0;`, 'float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d); gl_FragColor = vec4(uColor, ring * vK * uPower * 0.6);', false, 0.45);
-    this.flies = this.points(low ? 26 : 60, '#ffe08a', `vec3 p = position + vec3(sin(uTime * 0.5 + seed * 6.0), sin(uTime * 0.8 + seed * 9.0) * 0.5, cos(uTime * 0.43 + seed * 4.0)) * 0.9; vK = smoothstep(0.1, 0.8, sin(uTime * 1.3 + seed * 20.0)); size = 0.11;`, 'gl_FragColor = vec4(uColor * (smoothstep(0.5, 0.0, d) * 0.5 + smoothstep(0.14, 0.05, d)) * vK * uPower, 1.0);', true,
-      1, () => (rng.next() < 0.6 ? [rng.range(-12, -5.8), rng.range(0.35, 1.9), rng.range(-4.6, 4.5)] : [rng.range(-10, 11), rng.range(0.5, 2.4), rng.range(6, 15.5)]));
-    this.motes = this.points(low ? 60 : 160, '#ffe6b0', `vec3 p = position + vec3(sin(uTime * 0.11 + seed * 7.0) * 0.5, mod(uTime * 0.02 + seed, 1.0) * 1.2 - 0.6, cos(uTime * 0.09 + seed * 5.0) * 0.5); vK = 0.5 + 0.5 * sin(uTime * 0.7 + seed * 30.0); size = 0.022;`, 'gl_FragColor = vec4(uColor * smoothstep(0.5, 0.1, d) * vK * uPower, 1.0);', true,
-      1, () => [rng.range(-4.7, 4.7), rng.next() < 0.6 ? rng.range(0.6, 2.9) : rng.range(3.9, 5.7), rng.range(-1, 3.6)]);
+        if (p.x > uA.x && p.x < uB.x && p.z > uA.z && p.z < uB.z) vK = 0.0;`, 'float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d); gl_FragColor = vec4(uColor, ring * vK * uPower * 0.6);', false, 0.45);
+    this.flies = this.points(low ? 26 : 60, '#ffe08a', `vec3 box = vec3(34.0, 1.0, 34.0); vec3 q = vec3(uEye.x, 0.0, uEye.z) + (fract(position - vec3(uEye.x, 0.0, uEye.z) / box) - 0.5) * box; q.y = 0.3 + position.y * 2.1; vec3 p = q + vec3(sin(uTime * 0.5 + seed * 6.0), sin(uTime * 0.8 + seed * 9.0) * 0.5, cos(uTime * 0.43 + seed * 4.0)) * 0.9; vK = smoothstep(0.1, 0.8, sin(uTime * 1.3 + seed * 20.0)); size = 0.11;`, 'gl_FragColor = vec4(uColor * (smoothstep(0.5, 0.0, d) * 0.5 + smoothstep(0.14, 0.05, d)) * vK * uPower, 1.0);', true);
+    this.motes = this.points(low ? 60 : 160, '#ffe6b0', `vec3 box = vec3(9.0, 3.0, 9.0); vec3 q = uEye + (fract(position - uEye / box) - 0.5) * box; vec3 p = q + vec3(sin(uTime * 0.11 + seed * 7.0) * 0.5, mod(uTime * 0.02 + seed, 1.0) * 1.2 - 0.6, cos(uTime * 0.09 + seed * 5.0) * 0.5); vK = 0.5 + 0.5 * sin(uTime * 0.7 + seed * 30.0); size = 0.022;`, 'gl_FragColor = vec4(uColor * smoothstep(0.5, 0.1, d) * vK * uPower, 1.0);', true);
     const vents = map.spots.filter((s) => s.kind === 'smoke' || s.kind === 'steam');
     this.smoke = this.points(vents.length * (low ? 5 : 9), '#e8ddd0', `float life = fract(uTime * 0.085 + seed); vec3 p = position + vec3((uWind * 2.2 + 0.25) * life * life * 3.0 + sin(seed * 40.0 + life * 5.0) * 0.25 * life, life * 3.6, 0.3 * life); float inn = step(position.y, 3.0);
         if (inn > 0.5) p = position + vec3(sin(seed * 30.0 + life * 7.0) * 0.07, life * 0.9, 0.0); vK = sin(life * 3.14) * (1.0 - life * 0.5) * mix(1.0, 0.5, inn); size = mix(0.25 + life * 1.5, 0.12 + life * 0.3, inn);`, 'gl_FragColor = vec4(uColor, smoothstep(0.5, 0.36, d) * vK * uPower * 0.42);', false,
@@ -132,33 +135,34 @@ export class Air {
     root.add(this.shafts, this.rain, this.drops, this.flies, this.motes, this.smoke, this.leaves, this.flame);
 
     // 燈：數量固定，只點亮最近的幾盞
-    for (const s of map.spots) if (s.kind === 'lamp') this.lamps.push({ at: V(s).add(new THREE.Vector3(0, s.indoor ? -0.25 : 0, s.tall || s.indoor ? 0 : 0.55)), indoor: !!s.indoor, up: !!s.up, on: s.indoor ? () => 0.6 + 0.4 * this.night : () => this.night * (town.lamp ? 1 : 0.0), color: s.indoor ? '#ffd09a' : '#ffbe78', reach: s.indoor ? 13 : s.tall ? 11 : 8 });
-    this.lamps.push({ at: this.fireAt.clone().add(new THREE.Vector3(0.75, 0.45, 0)), indoor: true, up: false, on: () => (0.85 + 0.12 * Math.sin(this.time.value * 11) + 0.1 * Math.sin(this.time.value * 17.3)) * (1 + this.blaze * 0.8), color: '#ff8a3c', reach: 7 });
+    for (const s of map.spots) if (s.kind === 'lamp') this.lamps.push({ at: V(s).add(new THREE.Vector3(0, s.indoor ? -0.25 : 0, s.tall || s.indoor ? 0 : 0.55)), indoor: !!s.indoor, room: town.roomAt(s.pos[0], s.pos[2], s.pos[1])?.id ?? '', up: !!s.up, on: s.indoor ? () => 0.6 + 0.4 * this.night : () => this.night * (town.lamp ? 1 : 0.0), color: s.indoor ? '#ffd09a' : '#ffbe78', reach: s.indoor ? 13 : s.tall ? 11 : 8 });
+    this.lamps.push({ at: this.fireAt.clone().add(new THREE.Vector3(0.75, 0.45, 0)), indoor: true, room: 'inn', up: false, on: () => (0.85 + 0.12 * Math.sin(this.time.value * 11) + 0.1 * Math.sin(this.time.value * 17.3)) * (1 + this.blaze * 0.8), color: '#ff8a3c', reach: 7 });
     const bed = map.spots.find((s) => s.id === 'bedlamp');
-    if (bed) this.lamps.push({ at: V(bed).add(new THREE.Vector3(0.1, 0.25, 0.1)), indoor: true, up: true, on: () => this.bedlamp, color: '#ffc070', reach: 6 });
+    if (bed) this.lamps.push({ at: V(bed).add(new THREE.Vector3(0.1, 0.25, 0.1)), indoor: true, room: 'inn', up: true, on: () => this.bedlamp, color: '#ffc070', reach: 6 });
     for (let i = 0; i < (low ? 3 : 5); i++) { const light = new THREE.PointLight('#ffb35c', 0, 9, 1.6); root.add(light); this.pool.push({ light, spot: -1, k: 0 }); }
   }
 
-  /** 遠景：上環的巨根、城裡其他屋頂、迷宮塔。 */
+  private readonly haze: { u: { value: THREE.Color }; k: { value: number }; base: number }[] = [];
+  /** 遠景：橫越天空的巨根、城外的草原、迷宮塔。離得遠，直接畫成帶霧氣的剪影。 */
   private far(): void {
-    const rng = this.rng, add = (g: THREE.BufferGeometry, c: string, x = 0, y = 0, z = 0) => { const m = solid(g, c, false); m.castShadow = m.receiveShadow = false; m.position.set(x, y, z); this.root.add(m); return m; };
-    const tube = (pts: [number, number, number][], r: number, c: string) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 36, r, 8), c);
-    tube([[44, -4, -30], [36, 20, -40], [14, 34, -52], [-14, 38, -58], [-40, 26, -60], [-58, -3, -52]], 2.9, '#8a6650');
-    tube([[-52, -3, 30], [-50, 22, 14], [-30, 40, 2], [4, 46, 6], [34, 36, 20], [52, 12, 34], [56, -4, 40]], 2.2, '#8d6c58');
-    tube([[-40, 30, 60], [-12, 44, 34], [6, 47, 8], [22, 42, -24], [46, 28, -50]], 1.5, '#84604c');
-    add(new THREE.CircleGeometry(90, 40).rotateX(-Math.PI / 2), '#b39a68', 0, -0.06, 0);
-    const tower = new THREE.CylinderGeometry(6.5, 9, 74, 18, 14), p = tower.getAttribute('position');
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.09 * Math.sin(a * 5 + y * 0.12) + 0.05 * Math.sin(y * 0.55); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
-    tower.computeVertexNormals();
-    add(tower, '#7b6470', 20, 30, -78);
-    const roofs = ['#8a4f42', '#2f7f7a', '#4f6f8a', '#7d7350', '#5f5a68'];
-    for (let i = 0; i < 46; i++) {
-      const a = (i / 46) * Math.PI * 2 + rng.range(-0.04, 0.04), r = rng.range(29, 54), x = Math.cos(a) * r, z = Math.sin(a) * r + 6, w = rng.range(5, 8), d = rng.range(5, 7), h = rng.range(4, 8);
-      if (x < -20 && Math.abs(z - 9) < 16) continue;      // 城門外是草原
-      const body = add(new THREE.BoxGeometry(w, h, d), rng.pick(['#dcc8a0', '#d2b992', '#c9b694']), x, h / 2 - 0.2, z);
-      const roof = add(new THREE.CylinderGeometry(0.01, d * 0.78, d * 0.62, 4, 1).rotateY(Math.PI / 4).scale(w / d + 0.1, 1, 1), rng.pick(roofs), x, h + d * 0.3 - 0.2, z);
-      body.rotation.y = roof.rotation.y = rng.range(-0.3, 0.3) + (i % 2) * 1.57;
-    }
+    const add = (g: THREE.BufferGeometry, c: string, k: number, x = 102, y = 0, z = 7) => {
+      const u = { value: new THREE.Color() }, kk = { value: k }, m = new THREE.MeshLambertMaterial({ fog: false, color: c });
+      // 先照一般方式受光，再混入空氣的顏色，遠處才有體積又不搶眼
+      m.onBeforeCompile = (s) => { s.uniforms.uHaze = u; s.uniforms.uK = kk; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHaze; uniform float uK;').replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight * 0.62, uHaze, uK);\n#include <opaque_fragment>'); };
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y, z); o.renderOrder = -5; o.frustumCulled = false;
+      this.haze.push({ u, k: kk, base: k }); this.root.add(o);
+    };
+    const tube = (pts: [number, number, number][], r: number, c: string, k: number) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 44, r, 9), c, k);
+    tube([[190, -10, -150], [150, 70, -170], [40, 118, -190], [-70, 128, -180], [-170, 84, -170], [-220, -10, -150]], 9, '#6b4c40', 0.55);
+    tube([[-230, -10, 110], [-200, 76, 60], [-110, 126, 10], [10, 142, 20], [120, 116, 70], [200, 40, 130], [215, -12, 150]], 6.5, '#74543f', 0.48);
+    tube([[-150, 90, 210], [-40, 138, 120], [30, 146, 20], [90, 128, -90], [170, 84, -180]], 4.6, '#6e5046', 0.55);
+    tube([[210, -10, 30], [190, 66, 90], [110, 104, 180], [-30, 96, 220], [-140, 30, 210], [-170, -10, 200]], 5.5, '#6b4c40', 0.62);
+    const land = new THREE.RingGeometry(1, 300, 64, 1).rotateX(-Math.PI / 2);
+    add(land, '#9a8a4c', 0.42, 102, -0.4, 7);
+    const tower = new THREE.CylinderGeometry(17, 24, 210, 20, 18), p = tower.getAttribute('position');
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.09 * Math.sin(a * 5 + y * 0.06) + 0.05 * Math.sin(y * 0.3); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+    add(tower, '#55475a', 0.6, 150, 90, -230);
   }
 
   private points(n: number, color: string, vert: string, frag: string, add: boolean, flat = 1, place?: (i: number) => readonly number[]): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
@@ -167,28 +171,35 @@ export class Air {
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('seed', new THREE.Float32BufferAttribute(s, 1));
     const o = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uView: { value: 600 } },
-      vertexShader: `attribute float seed; uniform float uTime, uPower, uWind, uView; uniform vec3 uEye; varying float vK; void main(){ float size; ${vert} vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = size * uView / max(0.1, -m.z); }`,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uView: { value: 600 }, uA: this.dryA, uB: this.dryB },
+      vertexShader: `attribute float seed; uniform float uTime, uPower, uWind, uView; uniform vec3 uEye, uA, uB; varying float vK; void main(){ float size; ${vert} vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = size * uView / max(0.1, -m.z); }`,
       fragmentShader: `uniform vec3 uColor; uniform float uPower; varying float vK; void main(){ vec2 q = gl_PointCoord - 0.5; q.y /= ${flat.toFixed(2)}; float d = length(q); ${frag}\n#include <colorspace_fragment>\n }`,
     }));
     o.frustumCulled = false; o.renderOrder = 6;
     return o;
   }
 
-  update(dt: number, eye: THREE.Vector3, inside: boolean, glowing: (v: number) => void): void {
-    const t = this.town, st = this.stage;
+  update(dt: number, eye: THREE.Vector3, room: Room | null, glowing: (v: number) => void): void {
+    const t = this.town, st = this.stage, inside = room !== null;
+    // 室內範圍：取最近的一間
+    let close = room, best = 18;
+    if (!close) for (const r of t.rooms) { const d = Math.hypot(Math.max(r.x0 - eye.x, 0, eye.x - r.x1), Math.max(r.z0 - eye.z, 0, eye.z - r.z1)); if (d < best) { best = d; close = r; } }
+    if (close) { const g = close.id === 'inn' ? 0.08 : 0; air.roomA.value.set(close.x0 + g, close.y0, close.z0 + g); air.roomB.value.set(close.x1 - g, close.id === 'inn' ? 6.12 : close.top, close.z1 - g); this.dryA.value.set(close.x0 - 0.5, close.y0 - 0.3, close.z0 - 0.5); this.dryB.value.set(close.x1 + 0.5, close.top, close.z1 + 0.6); } else { air.roomB.value.set(-999, -999, -999); this.dryB.value.set(-999, -999, -999); }
     this.time.value += dt; this.frame++;
     air.time.value = this.time.value; air.wind.value = t.wind; air.wet.value = t.wet;
     const h = (this.hour = blend(t.hour, t.rain, t.fog));
     this.night = THREE.MathUtils.smoothstep(Math.min(Math.abs(t.hour - 24), Math.abs(t.hour)) * -1, -6.6, -4.6) ;
     this.blaze = Math.max(0, this.blaze - dt / 14);
-    st.setHour(h, 15);
+    st.setHour(h, 18);
     glowing(h.glow);
-    const near = 24 - t.rain * 12 - t.fog * 21, far = 125 - t.rain * 55 - t.fog * 96;
+    const near = 34 - t.rain * 20 - t.fog * 31, far = 210 - t.rain * 110 - t.fog * 176;
     const fog = (st.scene.fog ??= new THREE.Fog('#fff')) as THREE.Fog;
     fog.color.set(h.low); fog.near = near; fog.far = far;
     air.sky.value.set(h.low).lerp(A.set(h.top), 0.4);
     pane.night.value = this.night;
+    const veil = Math.min(1, t.rain * 0.6 + t.fog);
+    A.set(h.low).lerp(B.set(h.top), 0.62);
+    for (const q of this.haze) { q.u.value.copy(A); q.k.value = q.base + (1 - q.base) * veil * 0.92; }
 
     // 光柱的位置隨著光的方向移動
     const dir = new THREE.Vector3(...h.dir).normalize(), pos = this.shafts.geometry.getAttribute('position') as THREE.BufferAttribute, kk = this.shafts.geometry.getAttribute('k') as THREE.BufferAttribute;
@@ -220,25 +231,28 @@ export class Air {
       const up = l.p.y > 0.06 || gust > 0.75;
       if (up) { l.p.x += gust * 3.6 * dt; l.p.z += Math.sin(this.time.value + l.r * 3) * 0.6 * dt; l.p.y += (Math.sin(this.time.value * 1.7 + l.r * 2) * 0.9 * gust - 0.45 + (gust > 0.75 ? 0.35 : 0)) * dt; }
       l.p.y = Math.max(0.05, l.p.y);
-      if (l.p.x > 12.6) { l.p.x = -12.6; l.p.y = 1 + (l.r % 3.5); }
+      if (l.p.x > eye.x + 13) { l.p.x -= 26; l.p.y = 1 + (l.r % 3.5); } else if (l.p.x < eye.x - 13) l.p.x += 26;
+      if (l.p.z > eye.z + 13) l.p.z -= 26; else if (l.p.z < eye.z - 13) l.p.z += 26;
       if (l.p.y < 0.07) e.set(0, l.r, 0); else e.set(this.time.value * 2.3 + l.r, l.r, this.time.value * 1.7);
-      const hide = Math.abs(l.p.x) < 5.3 && l.p.z < 4.3 ? 0 : l.s;
+      const hide = t.roomAt(l.p.x, l.p.z, 1) ? 0 : l.s;
       this.leaves.setMatrixAt(i, m.compose(l.p, q.setFromEuler(e), sc.setScalar(hide)));
     });
     this.leaves.instanceMatrix.needsUpdate = true;
 
     // 燈光分配
     const up = eye.y > 4;
-    const order = this.lamps.map((l, i) => ({ i, d: l.at.distanceTo(eye) + (l.indoor !== inside ? 7 : 0) + (l.indoor && inside && l.up !== up ? 7 : 0) + (l.on() < 0.05 ? 60 : 0) })).sort((x, y) => x.d - y.d).slice(0, this.pool.length).map((x) => x.i);
+    if (this.frame % 6 === 1) this.order = this.lamps.map((l, i) => ({ i, d: l.at.distanceTo(eye) + (l.room !== (room?.id ?? '') ? 7 : 0) + (l.indoor && inside && l.up !== up ? 7 : 0) + (l.on() < 0.05 ? 60 : 0) })).sort((x, y) => x.d - y.d).slice(0, this.pool.length).map((x) => x.i);
+    const order = this.order;
     for (const s of this.pool) {
       if (!order.includes(s.spot)) { s.k = Math.max(0, s.k - dt * 3); if (s.k === 0) { s.spot = order.find((i) => !this.pool.some((z) => z.spot === i)) ?? -1; if (s.spot >= 0) { s.light.position.copy(this.lamps[s.spot]!.at); s.light.color.set(this.lamps[s.spot]!.color); s.light.distance = this.lamps[s.spot]!.reach; } } }
       else s.k = Math.min(1, s.k + dt * 3);
       s.light.intensity = s.spot < 0 ? 0 : this.lamps[s.spot]!.on() * s.k * (this.lamps[s.spot]!.indoor ? (this.lamps[s.spot]!.reach > 9 ? 8.5 : this.lamps[s.spot]!.up ? 1.5 : 4.5) : this.lamps[s.spot]!.reach > 9 ? 7 : 3.2);
     }
-    const wetLamps = this.lamps.filter((l) => !l.indoor).sort((x, y) => x.at.distanceTo(eye) - y.at.distanceTo(eye));
+    if (this.frame % 6 === 1) this.wetLamps = this.lamps.filter((l) => !l.indoor && l.at.distanceTo(eye) < 40).sort((x, y) => x.at.distanceTo(eye) - y.at.distanceTo(eye)).slice(0, 4);
+    const wetLamps = this.wetLamps;
     air.lamps.value.forEach((v, i) => { const l = wetLamps[i]; if (l) v.set(l.at.x, l.at.y, l.at.z, l.on()); else v.w = 0; });
     const every = this.low ? 3 : 2;
     st.renderer.shadowMap.needsUpdate = this.frame % every === 1;
-    if (this.frame % every === 1) st.follow(eye.x, 0, eye.z, 15);
+    if (this.frame % every === 1) st.follow(eye.x, Math.max(0, eye.y - 2), eye.z, 18);
   }
 }

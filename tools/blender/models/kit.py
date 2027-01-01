@@ -229,6 +229,14 @@ def sign_hang(m, icon, color='#c79a50'):
             m.box(o + [0, .06, 0], (.016, .1, .34), color, bevel=.004)
             m.box(o + [0, -.04, 0], (.016, .12, .14), color, bevel=.004)
             m.box(o + [0, -.14, 0], (.016, .08, .26), color, bevel=.004)
+        elif icon == '草':
+            for k in range(5):
+                a = (k - 2) * .5
+                m.ball(o + [0, -.02 + .1 * math.cos(a), .15 * math.sin(a)], (.014, .1, .04), color, n=6, m=4, R=rot('x', math.degrees(a)))
+            m.box(o + [0, -.14, 0], (.014, .2, .02), color, bevel=0)
+        elif icon == '書':
+            for q in (-1, 1):
+                m.box(o + [0, 0, q * .09], (.016, .24, .16), color, bevel=.004, R=rot('x', q * 8))
         elif icon == '線':
             m.lathe([(.001, -.008), (.14, -.008), (.14, .008), (.001, .008)], color, c=o, R=rot('z', 90), n=14, smooth=False)
             m.beam(o + [s * .01, -.2, -.2], o + [s * .01, .2, .2], .014, .02, '#f0e2c0', bevel=0)
@@ -509,9 +517,12 @@ def house(m, w, d, floors, roof_color, wall_color, door, windows, sign=None, ove
         for s in (-1, 1):
             with m.at((s * (w / 2 - .02), y, out / 2), s * 90):
                 frame_grid(m, d, h, (-d / 2 + .1, 0, d / 2 - .1), (.08, h - .12))
-                if f:
-                    with m.at((-d * .25, 1.4, .05)):
-                        window_square(m, .7, .85, .1)
+                for q in ((-d * .25, d * .25) if f else ((-d * .25) * s,)):
+                    if f or m.r.random() < .8:
+                        with m.at((q, 1.4, .05)):
+                            (window_square if f or m.r.random() < .6 else window_diamond)(m, .7, .85, .1)
+                            if m.r.random() < .3:
+                                shutters(m, .7, .85, roof_color)
         y += h
         if f < floors - 1:
             with m.at((0, y, z - (0 if f == 0 else 0))):

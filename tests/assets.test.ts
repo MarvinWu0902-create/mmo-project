@@ -41,8 +41,8 @@ test('十名角色共用關節與動作，可以互換髮型', () => {
   expect(read('wolf.glb').animations!.map((a) => a.name)).toEqual(expect.arrayContaining(['待機', '警戒', '行走', '撲擊', '奔跑', '橫移', '撲擊預備', '騰空', '落地', '咬擊', '受擊', '破綻', '倒下']));
 });
 
-test('單一檔案不超過 2.5 MB，整條街的場景檔不超過 3.5 MB', () => {
-  for (const f of readdirSync(dir)) expect(readFileSync(new URL(f, dir)).length, f).toBeLessThan(/^(street|yard)\.glb$/.test(f) ? 3.5e6 : 2.5e6);
+test('單一檔案不超過 2.5 MB，整條街與整組民宅的場景檔不超過 4.2 MB', () => {
+  for (const f of readdirSync(dir)) expect(readFileSync(new URL(f, dir)).length, f).toBeLessThan(/^(street|yard|city-houses)\.glb$/.test(f) ? 4.2e6 : 2.5e6);
 });
 
 test('街角的面數預算', () => {

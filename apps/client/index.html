@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>恆木試玩</title>
-<meta name="claude:search" content="原創第一人稱遊戲《恆木》的試玩版。可以走進餘燈酒館與街角，和居民說話、坐下、舉杯、敲鐘，感受日夜與天氣；也能揮劍對抗一波波鬃尾狼。支援鍵盤滑鼠與手機觸控，畫面為手繪卡通風格。">
+<meta name="claude:search" content="原創第一人稱遊戲《恆木》的試玩版。可以走進一座有五百名居民的城，逛商店、跑腿、和人說話，感受日夜與天氣；也能揮劍對抗一波波鬃尾狼。支援鍵盤滑鼠與手機觸控，畫面為手繪卡通風格。">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;600&display=swap">
 <link rel="stylesheet" href="/src/game/style.css">
@@ -22,6 +22,7 @@
   <p id="found"></p>
   <div id="say" hidden><b id="who"></b><p id="words"></p></div>
   <button id="use" type="button" hidden></button>
+  <button id="mapBtn" type="button">地圖</button>
   <i id="arrowL" class="arrow"></i><i id="arrowR" class="arrow"></i>
   <div id="hurt"></div>
   <button id="stop" type="button">暫停</button>
@@ -37,7 +38,7 @@
     <button type="button" id="strike" class="big">揮砍</button>
   </div>
 </div>
-<div id="page" hidden><article><h2 id="pageTitle"></h2><div id="pageText"></div><button type="button">闔上</button></article></div>
+<div id="page" hidden><article><h2 id="pageTitle"></h2><div id="pageText"></div><button type="button" id="shut">闔上</button></article></div>
 <main id="menu">
   <div id="panel">
     <h1 id="title">恆木</h1>

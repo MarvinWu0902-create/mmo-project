@@ -31,7 +31,7 @@ export class Stage {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 20), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false,
+      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
       uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, time: { value: 0 } },
       vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       // 天空是上一層的樹根，根縫之間有琥珀流動。
@@ -53,6 +53,8 @@ export class Stage {
           #include <colorspace_fragment>
         }`,
     }));
+    this.dome.renderOrder = -10;
+    this.dome.frustumCulled = false;
     this.scene.add(this.sun, this.sun.target, this.hemi, this.dome, this.lamps);
   }
 

@@ -60,7 +60,7 @@ export function setOutline(distance: number, scale = 1): void {
   outlineWidth.value = distance * 0.0016 * scale;
 }
 
-export function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
+export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, ...(map ? { map, transparent: true } : {}) });
   // 受擊時閃白，每個材質各自控制
   const flash = { value: 0 };
@@ -68,6 +68,7 @@ export function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = rim;
     s.uniforms.uFlash = flash;
+    if (color) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${color}`);
     swaying(s);
     Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm });
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${SWAY}\n${WHERE}`);
@@ -139,7 +140,7 @@ function glass(see: boolean): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: see, opacity: 0.2, depthWrite: !see });
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = pane.night; s.uniforms.uSky = pane.sky; s.uniforms.uTime = air.time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${WHERE}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uTime; uniform vec3 uSky; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', see
         ? 'diffuseColor.a = 0.1 + 0.1 * smoothstep(0.4, 0.6, fract((vAt.x + vAt.z) * 0.7 + vAt.y * 0.9));\noutgoingLight = mix(uSky, vec3(1.0, 0.72, 0.36), uNight * 0.6);\n#include <opaque_fragment>'
@@ -209,3 +210,40 @@ export function paint(geo: THREE.BufferGeometry, color: string): void {
   for (let i = 0; i < n; i++) c.toArray(a, i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
 }
+
+const HASH = 'float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }';
+/** 鋪面的花樣直接在著色器裡算，再大的城也不佔模型面數。 */
+const PAVE: Record<string, string> = {
+  cobble: `{ vec2 g = vAt.xz; float row = floor(g.y / 0.27); float w = 0.31 + 0.13 * hh(vec2(row, 3.0)); float off = hh(vec2(row, 7.0)) * 4.0; float col = floor((g.x + off) / w); vec2 f = vec2(fract((g.x + off) / w) * w, fract(g.y / 0.27) * 0.27);
+    float id = hh(vec2(col, row)); vec2 e = min(f, vec2(w, 0.27) - f); float gap = smoothstep(0.01, 0.026, min(e.x, e.y) - 0.008 * hh(vec2(row, col)));
+    float far = smoothstep(9.0, 30.0, distance(vAt, cameraPosition)); vec3 stone = mix(mix(vec3(0.37, 0.29, 0.20), vec3(0.235, 0.205, 0.225), step(0.62, id)), vec3(0.31, 0.255, 0.21), step(0.84, id)) * (0.9 + 0.2 * hh(vec2(row, col + 9.0)));
+    diffuseColor.rgb = mix(mix(vec3(0.15, 0.11, 0.09), stone, gap), vec3(0.30, 0.238, 0.178), far); }`,
+  flag: `{ vec2 g = vAt.xz; vec2 c = floor(g / 1.1); vec2 f = fract(g / 1.1); float id = hh(c); if (id > 0.6) { f = fract(f * 2.0); c += floor(fract(g / 1.1) * 2.0) * 0.37; } vec2 e = min(f, 1.0 - f); float gap = smoothstep(0.012, 0.035, min(e.x, e.y));
+    float far = smoothstep(12.0, 38.0, distance(vAt, cameraPosition)); vec3 stone = mix(vec3(0.38, 0.31, 0.22), vec3(0.285, 0.25, 0.23), hh(c + 2.0)); diffuseColor.rgb = mix(mix(vec3(0.19, 0.14, 0.11), stone, gap), vec3(0.33, 0.275, 0.21), far); }`,
+  dirt: '{ float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); diffuseColor.rgb = mix(vec3(0.33, 0.23, 0.14), vec3(0.40, 0.29, 0.185), 0.5 + 0.5 * n) * (0.94 + 0.12 * hh(floor(vAt.xz * 7.0))); }',
+  grass: '{ float n = sin(vAt.x * 0.9 + sin(vAt.z * 0.7) * 2.0) * sin(vAt.z * 1.1 + sin(vAt.x * 0.5) * 2.0); diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.09), vec3(0.33, 0.31, 0.12), 0.5 + 0.5 * n) * (0.9 + 0.2 * hh(floor(vAt.xz * 5.0))); }',
+};
+export function paving(kind: string): THREE.MeshToonMaterial {
+  const m = toon(undefined, PAVE[kind] ?? PAVE.cobble);
+  const inner = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HASH}`); };
+  m.customProgramCacheKey = () => `pave-${kind}`;
+  return m;
+}
+/** 運河水面：映出天色，帶著緩慢的波紋。 */
+export function water(): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color: '#4f8f90' });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTime: air.time, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm, uWet: air.wet });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWet; uniform vec3 uSky, uWarm; uniform vec4 uLamp[4]; varying vec3 vAt;')
+      .replace('#include <opaque_fragment>', `vec3 eye = normalize(vAt - cameraPosition); float w = sin(vAt.z * 2.1 + uTime * 0.8 + sin(vAt.x * 1.7 + uTime * 0.5)) * 0.5 + sin(vAt.x * 3.7 - uTime * 0.6 + vAt.z * 0.8) * 0.5;
+        float gr = pow(1.0 - clamp(-eye.y, 0.0, 1.0), 2.0); vec3 deep = vec3(0.06, 0.19, 0.19) * (0.35 + dot(uSky, vec3(0.4))); outgoingLight = mix(deep, uSky * 0.92, 0.2 + 0.6 * gr);
+        outgoingLight += uSky * smoothstep(0.72, 0.86, w) * 0.28; vec3 back = reflect(eye, normalize(vec3(w * 0.05, 1.0, w * 0.07)));
+        for (int i = 0; i < 4; i++) { vec3 d = uLamp[i].xyz - vAt; float far = length(d); d /= far; float side = length(normalize(back.xz + 1e-4) - normalize(d.xz + 1e-4)); outgoingLight += uWarm * uLamp[i].w * exp(-side * side * 50.0) * smoothstep(0.6, 0.0, abs(back.y - d.y)) / (1.0 + far * 0.1); }
+        #include <opaque_fragment>`);
+  };
+  return m;
+}
+/** 給大量複製的模型使用：材質與描邊。 */
+export const many = { toon: shared.toon, glow: shared.glow, glass: shared.shade, clear: shared.clear, line: shared.line };

@@ -392,16 +392,19 @@ def street(m):
     for z in (-3.5, 3.5):
         with m.at((-12.8, 0, z), 90):
             K.buttress(m)
-    with m.at((-1, 0, -5.4)):
-        K.stone_wall(m, 25, 2.7, t=.4)
-        m.solid((0, 1.4, 0), (25, 2.8, .5))
-        for x in (-9, 8.4):
-            with m.at((x, .1, .25)):
-                K.ivy(m, 3.0, 2.6, 100)
+    # 後牆留一個缺口，通往晾衣巷
+    for x0, x1 in ((-13.4, 5.5), (8.3, 11.6)):
+        with m.at(((x0 + x1) / 2, 0, -5.4)):
+            K.stone_wall(m, x1 - x0, 2.7, t=.4)
+            m.solid((0, 1.4, 0), (x1 - x0, 2.8, .5))
+    with m.at((-10, .1, -5.15)):
+        K.ivy(m, 3.0, 2.6, 100)
+    # 東側石拱，通往長街
     with m.at((12.6, 0, 13.6), -90):
-        K.stone_wall(m, 6.2, 3.3, [(-1.1, 1.1, 0, 2.5)], t=.5)
-        K.door_double(m, 2.1, 2.45, '#6b5544')
-        m.solid((0, 1.6, 0), (6.2, 3.2, .6))
+        K.stone_wall(m, 6.2, 3.3, [(-1.3, 1.3, 0, 2.6)], t=.5)
+        K.arch_stones(m, 2.5, 2.6, .55)
+        for s in (-1, 1):
+            m.solid((s * 2.2, 1.6, 0), (1.8, 3.2, .6))
     with m.at((0, 0, 0)):
         K.root_arch(m, [(-11.6, -.6, 3.0), (-11.2, 2.6, 3.6), (-9.6, 6.2, 5.2), (-5, 9.0, 8.2), (1.5, 9.9, 10.8), (7.4, 8.4, 13.2), (10.4, 5, 15.0), (11.2, 1.6, 15.9), (11.4, -.6, 16.3)], .75, .42)
     m.solid((-11.4, 2, 3.2), (1.9, 4, 1.9))
@@ -416,7 +419,7 @@ def street(m):
 
 def yard(m):
     """地面、廣場與戶外擺設。"""
-    m.add([(-17, -.02, -6), (17, -.02, -6), (17, -.02, 24), (-17, -.02, 24)], [(3, 2, 1, 0)], '#a08463', jitter=0)
+    m.add([(-13, -.02, -6.2), (13, -.02, -6.2), (13, -.02, 24), (-13, -.02, 24)], [(3, 2, 1, 0)], '#a08463', jitter=0)
     inside = lambda x, z: abs(x) < W / 2 + .1 and abs(z) < D / 2 + .1
 
     def skip(x, z):
@@ -635,8 +638,8 @@ def things():
 
 
 NODES = dict(bar=(-2.4, -1.72), barEnd=(-.25, -1.75), barOut=(-.1, -.3), hall=(.5, 1.0), t1=(-1.25, 1.05), t2=(1.55, 2.3), doorIn=(.6, 2.9), doorOut=(.6, 5.0), sweep=(-1.5, 5.7), bench=(-2.9, 5.5), plaza=(-.5, 7.9), well=(-5.3, 8.8), turnoff=(-6.9, 5.9),
-             notice=(-8.2, 6.5), gate=(-11.4, 9), bell=(2.9, 9.6), stall=(7.7, 10.4), bakery=(-8.4, 15.0), cart=(-3.1, 12.1), middle=(0, 13.6), h3=(5.2, 14.4), smith=(9.6, 7.4), alley=(6.9, 5.0), alleyEnd=(7.0, -2.6), garden=(-8.5, 2.0), tablet=(4.1, 10.6), fork=(4.6, 8.2))
-EDGES = 'bar-barEnd barEnd-barOut barOut-hall hall-t1 hall-t2 hall-doorIn t2-doorIn doorIn-doorOut doorOut-sweep sweep-bench bench-notice sweep-plaza doorOut-plaza plaza-well plaza-bell plaza-fork well-notice well-gate notice-gate notice-turnoff turnoff-garden plaza-cart cart-bakery cart-middle middle-h3 plaza-middle h3-stall bell-tablet tablet-stall stall-smith fork-smith fork-alley fork-bell alley-alleyEnd gate-bakery doorOut-fork'
+             notice=(-8.2, 6.5), gate=(-11.4, 9), bell=(2.9, 9.6), stall=(7.7, 10.4), bakery=(-8.4, 15.0), cart=(-3.1, 12.1), middle=(0, 13.6), h3=(5.2, 13.7), gap=(10.9, 13.6), smith=(9.6, 7.4), alley=(6.9, 5.0), alleyEnd=(7.0, -2.6), garden=(-8.5, 2.0), tablet=(4.1, 10.6), fork=(4.6, 8.2))
+EDGES = 'bar-barEnd barEnd-barOut barOut-hall hall-t1 hall-t2 hall-doorIn t2-doorIn doorIn-doorOut doorOut-sweep sweep-bench bench-notice sweep-plaza doorOut-plaza plaza-well plaza-bell plaza-fork well-notice well-gate notice-gate notice-turnoff turnoff-garden plaza-cart cart-bakery cart-middle middle-h3 plaza-middle h3-stall h3-gap bell-tablet tablet-stall stall-smith fork-smith fork-alley fork-bell alley-alleyEnd gate-bakery doorOut-fork'
 
 
 def scatter(rng):
@@ -670,7 +673,7 @@ def scatter(rng):
 def export(out):
     layout = dict(solids=[], spots=[])
     tris = {}
-    for name, f, ao, lod in (('inn', inn, dict(strength=.55, reach=.8), (1, .34)), ('inn-in', interior, dict(strength=.62, reach=.7, floor=False), (1, .42)), ('street', street, dict(strength=.55, reach=1.0), (.56, .28)), ('yard', yard, dict(strength=.5, reach=.5, floor=False), (.61, .36))):
+    for name, f, ao, lod in (('inn', inn, dict(strength=.55, reach=.8), (1, .34)), ('inn-in', interior, dict(strength=.62, reach=.7, floor=False), (1, .42)), ('street', street, dict(strength=.55, reach=1.0), (.54, .28)), ('yard', yard, dict(strength=.5, reach=.5, floor=False), (.61, .36))):
         m = Model(21)
         f(m)
         layout['solids'] += [q for q in m.solids]
