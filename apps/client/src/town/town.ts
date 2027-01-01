@@ -224,11 +224,12 @@ export class TownView {
     this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
+    if ((off < 42) !== this.cornerNear) { this.cornerNear = off < 42; if (this.cornerNear) { for (const o of this.stowed) o.visible = true; this.stowed.length = 0; } else for (const [k, o] of Object.entries(this.props)) if (o.visible && !k.startsWith('held-')) { this.stowed.push(o); o.visible = false; } }
     if (this.low && (off < 16) !== this.cornerShade) { this.cornerShade = off < 16; for (const c of this.corner) c.full.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.cast ??= m.castShadow; m.castShadow = this.cornerShade && (m.userData.cast as boolean); }); }
     for (const p of this.greens) p.visible = p.boundingSphere!.center.distanceTo(this.eye) < p.boundingSphere!.radius + (this.low ? 26 : 38);
     this.cat.update(g, t, this.eye);
     this.birds.update(g, t, this.eye, t.residents.filter((r) => Math.abs(r.pos[0]) < 14 && r.pos[2] < 18 && r.pos[2] > 4).map((r) => r.pos), (q) => { this.sound.at('flap', 0.7, q.toArray()).catch(() => {}); });
-    for (const d of this.doors) { d.o.visible = Math.hypot(d.o.position.x - this.eye.x, d.o.position.z - this.eye.z) < 60; if (!d.o.visible) continue; const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
+    for (const d of this.doors) { d.o.visible = Math.hypot(d.o.position.x - this.eye.x, d.o.position.z - this.eye.z) < 32; if (!d.o.visible) continue; const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
     this.air.update(g, this.eye, t.room, (glow) => setMood(this.air.hour.rim, glow));
     air.foot.value.copy(this.at);
     this.sounds();
@@ -236,6 +237,7 @@ export class TownView {
     this.signs(g);
   }
 
+  private cornerNear = true; private readonly stowed: THREE.Object3D[] = [];
   private cornerShade = true;
   private cling = 0; private readonly face = v();
   private look(dt: number): void {

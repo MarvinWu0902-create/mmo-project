@@ -50,6 +50,9 @@ const WHERE = `vAt = (modelMatrix *
   #ifdef USE_INSTANCING
   instanceMatrix *
   #endif
+  #ifdef USE_BATCHING
+  batchingMatrix *
+  #endif
   vec4(transformed, 1.0)).xyz;`;
 
 export function setMood(rimColor: string, glowPower: number): void {
