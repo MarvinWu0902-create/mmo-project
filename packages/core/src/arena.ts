@@ -29,6 +29,8 @@ export class Arena {
   score = { kills: 0, parries: 0, hits: 0, taken: 0, evades: 0 };
   /** 手機的彈反時間稍長，補償觸控延遲。 */
   parryWindow = PARRY;
+  /** 劍的熟練帶來的加成：傷害倍率，以及一劍多掃到幾個目標。 */
+  might = 1; sweep = 0;
   private pause = 1.2;
   private lastAttack = -9;
   private nextId = 1;
@@ -86,7 +88,7 @@ export class Arena {
       const mid = (i: 0 | 1): V3 => [0, 1, 2].map((a) => last[i][a]! + (now[i][a]! - last[i][a]!) * t) as V3;
       const a = mid(0), b = mid(1);
       for (const w of this.wolves) {
-        if (!w.alive || p.hits.has(w.id) || p.hits.size >= m.targets) continue;
+        if (!w.alive || p.hits.has(w.id) || p.hits.size >= m.targets + this.sweep) continue;
         const s = w.body();
         const head = segments(a, b, s.head, s.head), body = segments(a, b, s.a, s.b);
         const top = head.d < 0.27;
@@ -95,7 +97,7 @@ export class Arena {
         const broken = w.state === 'broken';
         const heavy = p.landed(), counter = p.counter > 0;
         p.counter = 0;
-        const damage = Math.round(m.damage * (1 + 0.15 * p.bonus) * (top ? 1.3 : 1) * (broken ? 1.5 : 1) * (heavy || counter ? 1.5 : 1));
+        const damage = Math.round(m.damage * this.might * (1 + 0.15 * p.bonus) * (top ? 1.3 : 1) * (broken ? 1.5 : 1) * (heavy || counter ? 1.5 : 1));
         const fx = w.pos[0] - p.pos[0], fz = w.pos[2] - p.pos[2], d = Math.hypot(fx, fz) || 1;
         w.shove(fx / d, fz / d, m.push * (heavy || counter ? 4 : 1.1));
         const r = w.hurt(damage, heavy || counter);

@@ -79,6 +79,7 @@ export const DEEDS: Record<string, Deed> = {
   grain: { label: '找', name: '找到根粒' },
   ride: { label: '乘', name: '站上馱山獸' },
   tide: { label: '看', name: '遇見根潮' },
+  craft: { label: '練', name: '練出一階熟練' },
   lamp5: { label: '點', name: '點亮地底的舊燈' },
   pith: { label: '碰', name: '碰到門後的光' },
   road: { label: '幫忙', name: '插手路上的事' },
