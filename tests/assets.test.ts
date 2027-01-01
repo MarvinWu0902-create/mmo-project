@@ -38,7 +38,7 @@ test('八名角色共用關節與動作，可以互換髮型', () => {
     expect(joints(g)).toEqual(joints(all[0]!));
     expect(g.animations!.map((a) => a.name)).toEqual(['待機', '招呼', '說話', '行走']);
   }
-  expect(read('wolf.glb').animations!.map((a) => a.name)).toEqual(['待機', '警戒', '行走', '撲擊']);
+  expect(read('wolf.glb').animations!.map((a) => a.name)).toEqual(expect.arrayContaining(['待機', '警戒', '行走', '撲擊', '奔跑', '橫移', '撲擊預備', '騰空', '落地', '咬擊', '受擊', '破綻', '倒下']));
 });
 
 test('單一檔案不超過 2.5 MB', () => {

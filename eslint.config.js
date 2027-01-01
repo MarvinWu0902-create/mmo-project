@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/public/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', '**/public/**', 'test-results/**'] },
   ...tseslint.configs.recommended,
   {
     // 規則核心要能在伺服器執行，也要能重播，所以不准碰畫面、時鐘和亂數。
