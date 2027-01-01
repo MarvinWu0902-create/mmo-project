@@ -63,6 +63,22 @@
    "hair": "長直髮",
    "color": "#d9b98a",
    "eyes": 3
+  },
+  {
+   "id": "zhudan",
+   "name": "竹擔",
+   "job": "送貨員",
+   "hair": "高馬尾",
+   "color": "#54352b",
+   "eyes": 2
+  },
+  {
+   "id": "yadou",
+   "name": "芽豆",
+   "job": "孩子",
+   "hair": "短鮑伯",
+   "color": "#7a4a2c",
+   "eyes": 1
   }
  ],
  "hair": [

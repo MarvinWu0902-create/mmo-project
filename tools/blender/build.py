@@ -30,8 +30,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     jobs = {'sword': lambda: static('sword'), 'tavern': lambda: static('tavern')}
     try:
-        from models import people, wolf
+        from models import people, street, wolf
         jobs['wolf'] = lambda: wolf.export(OUT)
+        jobs['street'] = lambda: street.export(OUT)
         jobs['people'] = lambda: people.export(OUT)
     except ImportError:
         pass

@@ -15,6 +15,41 @@ export function boost(v: number): void {
   charge.value = v;
 }
 
+/** 風、雨、室內：所有模型共用。頂點色的透明度存放擺動量（1 不動，越小越會擺）。 */
+export const air = {
+  time: { value: 0 }, wind: { value: 0.3 }, wet: { value: 0 }, foot: { value: new THREE.Vector3(0, -99, 0) },
+  /** 室內範圍，以及室內的環境光比例。 */
+  roomA: { value: new THREE.Vector3(1, 1, 1) }, roomB: { value: new THREE.Vector3(-1, -1, -1) }, dim: { value: 0.5 },
+  sky: { value: new THREE.Color('#ffffff') }, lamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, warm: { value: new THREE.Color('#ffb45a') },
+};
+const SWAY = `vec3 transformed = position;
+  #ifdef USE_COLOR_ALPHA
+  float flex = 1.0 - color.a;
+  if (flex > 0.004) {
+    #ifdef USE_INSTANCING
+    mat3 turn = mat3(instanceMatrix); vec3 at = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz; vec3 root = (modelMatrix * instanceMatrix[3]).xyz;
+    #else
+    mat3 turn = mat3(1.0); vec3 at = (modelMatrix * vec4(position, 1.0)).xyz; vec3 root = at;
+    #endif
+    float g = sin(uTime * 1.6 + at.x * 0.55 + at.z * 0.35) + 0.5 * sin(uTime * 3.7 + at.x * 1.7 + at.y * 2.0) + uWind * 0.9;
+    vec3 bend = vec3(g * 0.2, -abs(g) * 0.03, g * 0.09) * flex * (0.25 + uWind * 1.3);
+    #ifdef USE_INSTANCING
+    vec2 away = root.xz - uFoot.xz; float near = (1.0 - smoothstep(0.1, 0.75, length(away))) * step(abs(root.y - uFoot.y), 0.5);
+    bend += vec3(normalize(away + 0.001).x, -0.5, normalize(away + 0.001).y) * near * min(flex, 0.5) * 0.9;
+    #endif
+    transformed += transpose(turn) * bend / max(dot(turn[0], turn[0]), 0.01);
+  }
+  #endif`;
+const swaying = (s: THREE.WebGLProgramParametersWithUniforms): void => {
+  s.uniforms.uTime = air.time; s.uniforms.uWind = air.wind; s.uniforms.uFoot = air.foot;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind; uniform vec3 uFoot; varying vec3 vAt;');
+};
+const WHERE = `vAt = (modelMatrix *
+  #ifdef USE_INSTANCING
+  instanceMatrix *
+  #endif
+  vec4(transformed, 1.0)).xyz;`;
+
 export function setMood(rimColor: string, glowPower: number): void {
   rim.value.set(rimColor);
   glow.value = glowPower;
@@ -33,17 +68,44 @@ export function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = rim;
     s.uniforms.uFlash = flash;
+    swaying(s);
+    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm });
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${SWAY}\n${WHERE}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uFlash;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim; uniform vec4 uLamp[4]; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
-        outgoingLight += uRim * diffuseColor.rgb * smoothstep(0.58, 0.74, edge) * up * 0.55;
+        vec3 inA = smoothstep(uRoomA - 0.05, uRoomA + 0.05, vAt), inB = 1.0 - smoothstep(uRoomB - 0.05, uRoomB + 0.05, vAt);
+        float room = inA.x * inA.y * inA.z * inB.x * inB.y * inB.z;
+        outgoingLight -= reflectedLight.indirectDiffuse * room * (1.0 - uDim);
+        outgoingLight += uRim * diffuseColor.rgb * smoothstep(0.58, 0.74, edge) * up * 0.55 * (1.0 - room * 0.75);
+        float flatness = smoothstep(0.55, 0.95, inverseTransformDirection(normalize(normal), viewMatrix).y);
+        float soak = uWet * (1.0 - room);
+        if (soak > 0.01) {
+          // 濕潤：顏色變深，平面映出天空與燈火
+          vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, vec3(0.0, 1.0, 0.0));
+          float pool = flatness * smoothstep(0.25, 0.75, 0.5 + 0.28 * sin(vAt.x * 1.9 + sin(vAt.z * 1.3) * 1.7) + 0.28 * sin(vAt.z * 2.3 + sin(vAt.x * 0.9) * 2.0));
+          float grazing = pow(1.0 - saturate(-eye.y), 3.0);
+          outgoingLight *= 1.0 - 0.34 * soak * (0.45 + 0.55 * flatness);
+          outgoingLight = mix(outgoingLight, uSky, soak * pool * (0.1 + 0.62 * grazing));
+          for (int i = 0; i < 4; i++) {
+            vec3 d = uLamp[i].xyz - vAt; float far = length(d); d /= far;
+            float side = length(normalize(back.xz + 1e-4) - normalize(d.xz + 1e-4));
+            outgoingLight += uWarm * uLamp[i].w * soak * flatness * (0.35 + pool) * exp(-side * side * 90.0) * smoothstep(0.5, 0.0, abs(back.y - d.y)) / (1.0 + far * 0.12);
+          }
+        }
+        #ifdef SKINNED_FILL
+        outgoingLight += diffuseColor.rgb * 0.17 * (1.0 - 0.5 * uWet);
+        #endif
         outgoingLight += (vec3(0.5, 0.2, 0.05) + outgoingLight * 0.9) * uFlash;
         #include <opaque_fragment>`);
   };
   return m;
 }
+
+/** 居民用的材質：逆光時臉也看得清楚。 */
+function folk(): THREE.MeshToonMaterial { const m = toon(); m.defines = { ...m.defines, SKINNED_FILL: '' }; return m; }
 
 function glowing(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -61,19 +123,39 @@ function line(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWide = outlineWidth;
+    swaying(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uWide;')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * uWide;');
+      .replace('#include <begin_vertex>', `${SWAY}\n${WHERE}\ntransformed += normalize(normal) * uWide;`);
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>',
       'outgoingLight = outgoingLight * 0.2 + vec3(0.012, 0.006, 0.014);\n#include <opaque_fragment>');
   };
   return m;
 }
 
-const shared = { toon: toon(), glow: glowing(), line: line() };
+/** 玻璃：see 為 true 時看得穿（走得進去的房子），否則映出天色，入夜透出燈光。 */
+export const pane = { night: { value: 0 }, sky: air.sky };
+function glass(see: boolean): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: see, opacity: 0.2, depthWrite: !see });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uNight = pane.night; s.uniforms.uSky = pane.sky; s.uniforms.uTime = air.time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uTime; uniform vec3 uSky; varying vec3 vAt;')
+      .replace('#include <opaque_fragment>', see
+        ? 'diffuseColor.a = 0.1 + 0.1 * smoothstep(0.4, 0.6, fract((vAt.x + vAt.z) * 0.7 + vAt.y * 0.9));\noutgoingLight = mix(uSky, vec3(1.0, 0.72, 0.36), uNight * 0.6);\n#include <opaque_fragment>'
+        : `float id = fract(sin(dot(floor(vAt.xz * 0.6 + vAt.y * 0.31), vec2(12.9, 78.2))) * 43758.5);
+           float lit = uNight * step(0.28, id) * (0.93 + 0.07 * sin(uTime * 3.0 + id * 40.0));
+           float shine = smoothstep(0.42, 0.5, fract((vAt.x + vAt.z) * 0.8 + vAt.y * 0.8)) * 0.35;
+           outgoingLight = mix(uSky * (0.3 + shine), vec3(1.0, 0.66, 0.3) * 1.15, lit);
+           #include <opaque_fragment>`);
+  };
+  return m;
+}
+
+const shared = { clear: glass(true), shade: glass(false), toon: toon(), folk: folk(), glow: glowing(), line: line() };
 
 /** 把載入的模型換成共同畫風。faces 提供臉部貼圖，hair 為髮色，own 則使用獨立材質以便閃白。 */
-export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE.Texture>; hair?: string; own?: boolean } = {}): THREE.MeshToonMaterial | undefined {
+export function dress(root: THREE.Object3D, opts: { folk?: boolean; faces?: Record<string, THREE.Texture>; hair?: string; own?: boolean; see?: boolean; outline?: boolean } = {}): THREE.MeshToonMaterial | undefined {
   const mine = opts.own ? toon() : undefined;
   const found: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) found.push(o as THREE.Mesh); });
@@ -85,6 +167,7 @@ export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE
       mesh.renderOrder = 2;
       continue;
     }
+    if (tag === 'glass') { mesh.material = opts.see ? shared.clear : shared.shade; continue; }
     mesh.material = tag === 'glow' ? shared.glow : mine ?? shared.toon;
     if (tag === 'hair') {
       const m = toon();
@@ -93,7 +176,7 @@ export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE
     }
     mesh.castShadow = tag !== 'glow';
     mesh.receiveShadow = tag !== 'glow';
-    if (tag === 'glow') continue;
+    if (tag === 'glow' || opts.outline === false) continue;
     let ink = shared.line;
     if (tag === 'hair') {
       ink = line();
@@ -107,6 +190,7 @@ export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE
     shell.frustumCulled = false;
     mesh.add(shell);
   }
+  if (opts.folk) root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial | undefined; if (m?.type === 'MeshToonMaterial' && m.userData.flash) { if (m === shared.toon) (o as THREE.Mesh).material = shared.folk; else m.defines = { ...m.defines, SKINNED_FILL: '' }; } });
   return mine;
 }
 
