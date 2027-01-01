@@ -51,7 +51,7 @@ export class Fx {
   }
 
   ring(at: [number, number, number], color: string, size: number, life: number, flat = false): void {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     m.position.set(...at);
     if (flat) m.rotation.x = -Math.PI / 2;
     this.scene.add(m);

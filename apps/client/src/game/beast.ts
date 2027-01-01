@@ -21,6 +21,8 @@ export class Beast {
   flash = 0;
   /** 受擊的短暫停頓，只停這隻狼的動作，不停整個畫面。 */
   hold = 0;
+  // 被打歪的角度與彈回速度
+  private readonly tilt = { x: 0, z: 0, vx: 0, vz: 0 };
   gone = false;
 
   constructor(private readonly scene: THREE.Scene, source: GLTF, readonly wolf: Wolf) {
@@ -46,6 +48,15 @@ export class Beast {
     this.from.copy(this.to);
   }
 
+  /** 依劍的方向把狼打歪。power 為 1 左右，重擊更大。 */
+  knock(dir: string | undefined, yaw: number, power: number): void {
+    const side = dir === 'left' ? 1 : dir === 'right' ? -1 : 0, away = dir === 'up' ? 0.9 : 0.5;
+    // 由玩家的左右前後換成狼自己的方向
+    const a = this.root.rotation.y - yaw;
+    this.tilt.vz += (side * Math.cos(a) - away * Math.sin(a)) * 5.2 * power;
+    this.tilt.vx += -(away * Math.cos(a) + side * Math.sin(a)) * 3.6 * power * (dir === 'down' ? -0.9 : 1);
+  }
+
   /** 每個規則步驟後記錄位置，畫面在兩步之間補間。 */
   snap(): void { this.from.copy(this.to); this.to.set(this.wolf.pos[0], this.wolf.pos[1] + this.wolf.air, this.wolf.pos[2]); }
 
@@ -60,8 +71,13 @@ export class Beast {
     if (w.state === 'enter' || w.state === 'close' || w.state === 'feint') a.timeScale = THREE.MathUtils.clamp(w.speed / 5, 0.7, 1.3);
     this.hold = Math.max(0, this.hold - dt);
     this.mixer.update(this.hold > 0 ? dt * 0.08 : dt);
-    this.flash = Math.max(0, this.flash - dt * 9);
-    (this.skin.userData.flash as { value: number }).value = this.flash * 0.75;
+    this.flash = Math.max(0, this.flash - dt * 8);
+    (this.skin.userData.flash as { value: number }).value = this.flash * 0.55;
+    const q = this.tilt, h = Math.min(dt, 1 / 30);
+    q.vx += (-q.x * 210 - q.vx * 15) * h; q.vz += (-q.z * 210 - q.vz * 15) * h;
+    q.x = THREE.MathUtils.clamp(q.x + q.vx * h, -0.42, 0.42); q.z = THREE.MathUtils.clamp(q.z + q.vz * h, -0.42, 0.42);
+    this.root.rotation.order = 'YXZ';
+    this.root.rotation.x = q.x; this.root.rotation.z = q.z;
     const warn = w.state === 'crouch';
     this.mark.visible = warn;
     if (warn) {

@@ -159,3 +159,48 @@ describe('平衡：勝負由技術決定', () => {
   });
   test('彈反時間符合設計', () => expect(PARRY).toBe(0.16));
 });
+
+describe('資深玩家檢查', () => {
+  test('鏡頭永遠不會進到狼的身體裡', () => {
+    for (const bot of [() => still, () => masher(), (s: number) => reader(s), (s: number) => reader(s, 0.25, 0.05, false)]) for (let s = 1; s <= 6; s++) {
+      const a = new Arena('hunt', s);
+      const b = (bot as (n: number) => ReturnType<typeof reader>)(s);
+      let e: ReturnType<Arena['step']> = [], worst = 9;
+      while (a.time < 60 && !a.over) {
+        e = a.step(DT, b(a, DT, e));
+        for (const w of a.wolves) {
+          if (!w.alive) continue;
+          const [fx, fz] = w.forward, dx = a.player.pos[0] - w.pos[0], dz = a.player.pos[2] - w.pos[2];
+          const k = Math.min(1, Math.max(-0.75, dx * fx + dz * fz));
+          worst = Math.min(worst, Math.hypot(dx - fx * k, dz - fz * k));
+        }
+      }
+      expect(worst).toBeGreaterThan(0.45);
+    }
+  }, 30000);
+  test('連中三下，第三下加重並把狼打退', () => {
+    const { a, w } = duel(1.9);
+    w.hp = 1000;
+    const hits = run(a, 2, (t) => ({ attack: Math.floor(t / DT) % 6 === 0 ? 'left' : null, pitch: -0.3, z: 0.3 })).filter((e) => e.type === 'hit');
+    expect(hits.slice(0, 3).map((e) => e.heavy)).toEqual([false, false, true]);
+    expect(hits[2]!.damage!).toBeGreaterThan(hits[0]!.damage! * 1.3);
+  });
+  test('閃過攻擊後的第一擊加重', () => {
+    const { a, w } = duel();
+    bite(w);
+    const e = run(a, 0.9, (t) => ({ x: 1, dodge: Math.abs(t - TELL.bite + 0.05) < DT * 0.6 }));
+    if (e.some((x) => x.type === 'evade')) expect(a.player.counter).toBeGreaterThan(0);
+    a.player.counter = 1;
+    w.to('broken'); w.hp = 1000; a.player.pos = [0, 0, 0]; w.pos = [0, 0, -1.9]; a.player.end();
+    expect(run(a, 0.5, (t) => ({ attack: t === 0 ? 'left' : null, pitch: -0.3 })).find((x) => x.type === 'hit')!.counter).toBe(true);
+  });
+  test('兩隻狼的預告一定錯開', () => {
+    const a = new Arena('hunt', 4);
+    a.wave = 6;
+    const b = reader(4);
+    const starts: number[] = [];
+    let e: ReturnType<Arena['step']> = [];
+    while (a.time < 90 && !a.over) { e = a.step(DT, b(a, DT, e)); for (const x of e) if (x.type === 'warn') starts.push(a.time); }
+    for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!).toBeGreaterThan(0.4);
+  });
+});
