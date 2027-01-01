@@ -1,5 +1,5 @@
-import { DEEDS, EXCUSE, HAIL, NAMES, PAGES, TALK, type Talk } from '@hengmu/content';
-import { EYE, FixedClock, LIVES, Town, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { converse, DEEDS, EXCUSE, GOODS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { buildCity, EYE, FixedClock, LIVES, populate, Town, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -9,7 +9,9 @@ import { air, dress, setMood } from '../look.ts';
 import type { Sound } from '../sound.ts';
 import type { Stage } from '../stage.ts';
 import { Air, hourName } from './air.ts';
+import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
+import { Crowd } from './crowd.ts';
 import { Person } from './person.ts';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -19,7 +21,7 @@ const KEY = 'hengmu-town';
 interface Target { id: string; use: string; label: string; pos: THREE.Vector3; range: number; go(): void }
 /** 進行中的動作：依時間回傳雙手位置。 */
 interface Motion { t: number; time: number; move(t: number, k: number): { r?: THREE.Vector3; l?: THREE.Vector3; thumb?: THREE.Vector3; curl?: number; lcurl?: number }; done?: () => void; cues: { at: number; run(): void }[]; item?: THREE.Object3D; free?: boolean }
-export interface Ui { prompt(label: string): void; note(text: string): void; talk(name: string, text: string): void; page(title: string, text: string[]): void; status(text: string): void; found(n: number, all: number, name: string): void }
+export interface Ui { prompt(label: string): void; note(text: string): void; talk(name: string, text: string): void; page(title: string, text: string[]): void; status(text: string): void; found(n: number, all: number, name: string): void; call(text: string): void; sheet(title: string, nodes: HTMLElement[]): () => void }
 
 /** 餘燈街角。規則在 core 的 Town，這裡負責畫面、聲音與雙手。 */
 export class TownView {
@@ -38,7 +40,15 @@ export class TownView {
   private motion: Motion | null = null;
   private readonly hands: { r: Grasp; l: Grasp } = { r: { pos: v(), thumb: v(0, 1, 0), curl: 0.3, k: 0 }, l: { pos: v(), thumb: v(0, 1, 0), curl: 0.3, k: 0 } };
   private target: Target | null = null;
-  private chat: { id: string; talk: Talk; line: number; t: number } | null = null;
+  private chat: { id: string; talk: { mood: number; text: string[] }; line: number; t: number } | null = null;
+  city!: City;
+  private cityView!: CityView; private crowd!: Crowd;
+  private corner: { full: THREE.Object3D; lite: THREE.Object3D | null; inner: boolean }[] = [];
+  private readonly who = new Map<string, Citizen>();
+  /** 隨身的錢、東西、包裹與交情。 */
+  readonly purse = { coins: 12, bag: {} as Record<string, number>, bond: {} as Record<string, number>, met: {} as Record<string, number>, runs: 0 };
+  parcel: { item: string; from: string; to: string; room: boolean; pay: number } | null = null;
+  private district = ''; private bellHour = -1; private clang = 0;
   private readonly heard = new Map<string, number>();
   private readonly waves = new Map<string, number>();
   private readonly cue = { rang: 0, badge: false, chord: 0, bell: 0, lid: 0, chest: 0, barrel: 0, sips: 0, pages: 0 };
@@ -48,30 +58,42 @@ export class TownView {
 
   constructor(private readonly stage: Stage, private readonly sound: Sound, private readonly input: Controls, private readonly set: Settings, private readonly ui: Ui, private readonly calm: boolean) {
     try { for (const k of JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]) if (k in DEEDS) this.done.add(k); } catch { /* 無法讀取時從頭開始 */ }
+    try { const s = JSON.parse(localStorage.getItem(`${KEY}-purse`) ?? '{}') as Partial<typeof this.purse>; if (Number.isFinite(s.coins)) this.purse.coins = Math.max(0, Math.floor(s.coins!)); if (Number.isFinite(s.runs)) this.purse.runs = s.runs!; for (const k of ['bag', 'bond', 'met'] as const) if (s[k] && typeof s[k] === 'object') for (const [a, b] of Object.entries(s[k]!)) if (Number.isFinite(b) && b > 0) this.purse[k][a] = Math.floor(b); for (const a of Object.keys(this.purse.bag)) if (!GOODS.some((g) => g.id === a)) delete this.purse.bag[a]; } catch { /* 同上 */ }
   }
 
   async load(base: string, low: boolean, progress: (n: number, all: number) => void): Promise<void> {
+    this.low = low;
     const loader = new GLTFLoader(), q = low ? '-lod1' : '';
     const cast = (await (await fetch(`${base}people.json`)).json()) as { people: { id: string; hair: string; color: string; eyes: number }[]; hair: string[] };
-    this.map = (await (await fetch(`${base}street.json`)).json()) as TownMap;
+    const street = (await (await fetch(`${base}street.json`)).json()) as TownMap;
+    this.city = buildCity(street, (await (await fetch(`${base}city.json`)).json()) as Record<string, Template>);
+    this.map = this.city.map;
+    const people = populate(this.city, 495);
+    for (const c of people) this.who.set(c.id, c);
     const folk = Object.keys(LIVES).map((id) => cast.people.find((p) => p.id === id)!);
-    const files = [`inn${q}`, `inn-in${q}`, `street${q}`, `yard${q}`, 'things', 'plants', ...folk.map((p) => `person-${p.id}`), ...folk.map((p) => `hair-${cast.hair.indexOf(p.hair)}`)];
+    const files = [`inn${q}`, `inn-in${q}`, `street${q}`, `yard${q}`, 'things', 'plants', ...folk.map((p) => `person-${p.id}`), ...folk.map((p) => `hair-${cast.hair.indexOf(p.hair)}`), ...cast.people.map((p) => `person-${p.id}-lod1`), ...cast.hair.map((_, i) => `hair-${i}-lod1`), 'figures',
+      'city-houses', 'city-houses-lod1', 'city-houses-lod2', 'city-shops', 'city-shops-lod1', 'city-shops-lod2', 'city-rooms', 'city-rooms-lod1', 'city-marks', 'city-marks-lod1', 'city-marks-lod2', 'city-goods', 'city-goods-lod1', ...(low ? [] : ['inn-lod1', 'street-lod1', 'yard-lod1'])]
+      .filter((n) => !low || !['city-houses', 'city-shops', 'city-rooms', 'city-marks'].includes(n));
     let n = 0;
     const got = await Promise.all(files.map((f) => loader.loadAsync(`${base}${f}.glb`).then((g) => { progress(++n, files.length); return g; })));
+    const file = (n: string) => got[files.indexOf(n)]!;
     const tex = async (name: string) => { const t = await new THREE.TextureLoader().loadAsync(`${base}${name}.png`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
     const skins = await Promise.all(folk.map((p) => Promise.all([tex(`eyes-${p.eyes}`), tex('mouth')])));
-    this.town = new Town(this.map, 7);
+    this.town = new Town(this.map, 7, this.city.rooms, people);
+    this.town.ground.soil = (x, z) => { for (let i = this.city.patches.length - 1; i >= 0; i--) { const p = this.city.patches[i]!; if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p.kind === 'grass' || p.kind === 'dirt' ? p.kind : null; } return 'dirt'; };
     for (let i = 0; i < 4; i++) {
       const g = got[i]!.scene;
       dress(g, { see: i < 2, outline: !(low && i === 3) });
       g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).type === 'MeshBasicMaterial') m.castShadow = false; });
       this.root.add(g);
+      this.corner.push({ full: g, lite: null, inner: i === 1 });
     }
+    if (!low) for (const [i, n] of [[0, 'inn-lod1'], [2, 'street-lod1'], [3, 'yard-lod1']] as const) { const g = file(n).scene; dress(g, { see: i === 0, outline: false }); g.visible = false; this.root.add(g); this.corner[i]!.lite = g; }
     // 可拿起的東西
     const things = got[4]!.scene;
     dress(things);
     const copy = (name: string): THREE.Object3D => { const o = things.getObjectByName(name)!.clone(); o.position.set(0, 0, 0); return o; };
-    for (const d of this.map.doors) { const o = copy(d.model); o.position.set(...d.pos); o.rotation.y = (d.yaw * Math.PI) / 180; this.root.add(o); this.doors.push({ o, id: d.id }); }
+    for (const d of this.map.doors) { const o = copy(d.model); o.position.set(...d.pos); o.rotation.y = (d.yaw * Math.PI) / 180; if (d.w > 1 && d.model === 'roomdoor') o.scale.x = d.w / 0.94; this.root.add(o); this.doors.push({ o, id: d.id }); }
     for (const s of this.map.spots) if (s.kind === 'thing' && s.model) { const o = copy(s.model); o.position.set(...s.pos); o.rotation.y = (s.yaw * Math.PI) / 180; this.root.add(o); this.props[s.id!] = o; }
     const chest = this.spot('chest'), lid = copy('chestlid'), badge = copy('badge');
     lid.position.set(chest.pos[0], chest.pos[1] + 0.4, chest.pos[2] - 0.23); badge.position.set(chest.pos[0] + 0.05, chest.pos[1] + 0.41, chest.pos[2]); badge.rotation.x = -1.3; badge.visible = false;
@@ -85,32 +107,45 @@ export class TownView {
       const life = LIVES[p.id]!;
       const who = new Person(this.root, got[6 + i]!, got[6 + folk.length + i]!, skins[i]![0], skins[i]![1], p.color, life.tall, { mug: copy('mug'), broom: copy('broom'), box: copy('box'), cloth: copy('cloth'), spear: copy('spear') });
       this.people.set(p.id, who);
+      if (p.id === 'azhen') who.armed = true;
     });
+    const eyes = await Promise.all([0, 1, 2, 3].map((k) => tex(`eyes-${k}`)));
+    const extra = (): { mug: THREE.Object3D; broom: THREE.Object3D; box: THREE.Object3D; cloth: THREE.Object3D; spear: THREE.Object3D } => ({ mug: copy('mug'), broom: copy('broom'), box: copy('box'), cloth: copy('cloth'), spear: copy('spear') });
+    this.crowd = new Crowd(this.root, people, new Map(cast.people.map((p) => [p.id, file(`person-${p.id}-lod1`)])), cast.hair.map((_, k) => file(`hair-${k}-lod1`)), eyes, await tex('mouth'), file('figures'), extra, low);
+    const set = (n: string, k: number[]) => k.map((q) => file(`city-${n}${q ? `-lod${q}` : ''}`));
+    this.cityView = new CityView(this.city, low ? { houses: set('houses', [1, 1, 2]), shops: set('shops', [1, 1, 2]), rooms: set('rooms', [1]), marks: set('marks', [1, 1, 2]), goods: set('goods', [0, 1]) } : { houses: set('houses', [0, 1, 2]), shops: set('shops', [0, 1, 2]), rooms: set('rooms', [0, 1]), marks: set('marks', [0, 1, 2]), goods: set('goods', [0, 1]) }, low);
+    this.root.add(this.cityView.root);
     const bed = this.map.spots.find((s) => s.kind === 'cat')!;
     this.cat = new Cat(this.root, copy, v(...bed.pos));
     this.birds = new Birds(this.root, copy);
     this.air = new Air(this.stage, this.root, this.map, this.town, low);
+    this.town.settle(320);
     this.stage.scene.add(this.root);
     this.root.visible = false;
   }
 
   private plant(src: THREE.Object3D, low: boolean): void {
     const groups = new Map<string, TownMap['plants']>();
-    this.map.plants.forEach((p, i) => { if (low && i % 3 === 0 && p[0] !== 'sapling') return; (groups.get(p[0]) ?? groups.set(p[0], []).get(p[0])!).push(p); });
+    this.map.plants.forEach((p, i) => { if (low && i % 2 === 0 && p[0] !== 'sapling') return; const k = `${p[0]}|${Math.floor(p[1] / 34)}|${Math.floor(p[3] / 34)}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); });
+    const mats = new Map<THREE.Material, THREE.Material>();
     dress(src, { outline: false });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    for (const [name, list] of groups) src.getObjectByName(name)!.traverse((o) => {
+    for (const [key, list] of groups) src.getObjectByName(key.split('|')[0]!)!.traverse((o) => {
+      const name = key.split('|')[0]!;
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const mat = mesh.material as THREE.Material, two = mat.clone();
-      two.onBeforeCompile = mat.onBeforeCompile; two.userData = mat.userData; two.side = THREE.DoubleSide;
+      const mat = mesh.material as THREE.Material;
+      let two = mats.get(mat);
+      if (!two) { two = mat.clone(); two.onBeforeCompile = mat.onBeforeCompile; two.userData = mat.userData; two.side = THREE.DoubleSide; mats.set(mat, two); }
       const inst = new THREE.InstancedMesh(mesh.geometry, two, list.length);
       list.forEach(([, x, y, z, a, s], i) => inst.setMatrixAt(i, m.compose(v(x, y, z), q.setFromAxisAngle(UP, (a * Math.PI) / 180), v(s, s, s))));
-      inst.frustumCulled = false; inst.receiveShadow = true; inst.castShadow = name === 'bush' || name === 'sapling';
-      this.root.add(inst);
+      inst.computeBoundingSphere(); inst.receiveShadow = true; inst.castShadow = name === 'bush' || name === 'sapling';
+      this.root.add(inst); this.greens.push(inst);
     });
   }
 
+  private low = false;
+  private readonly greens: THREE.InstancedMesh[] = [];
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
   /** 走進街角。 */
   begin(): void {
@@ -119,14 +154,14 @@ export class TownView {
     this.input.yaw = -0.28; this.input.pitch = 0.05;
     void this.ambience();
   }
-  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } else { const i = this.map.inside; air.roomA.value.set(i.x0 + 0.08, 0.2, i.z0 + 0.06); air.roomB.value.set(i.x1 - 0.08, 6.12, i.z1 - 0.06); } }
+  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
 
   private async ambience(): Promise<void> {
     if (this.loops.wind) return;
     const s = this.sound, fire = this.map.spots.find((q) => q.kind === 'fire')!.pos;
     this.loops.wind = () => {};
     const load = async (key: string, sec: number, room: boolean, p?: readonly number[]) => { this.loops[key] = await s.ambient(key, sec, room, p); };
-    await Promise.all([load('wind', 9, false), load('birds', 14, false), load('crickets', 9, false, [-8, 0.3, 0]), load('rain', 8, false), load('rain-roof', 8, true), load('fire', 9, true, fire), load('crowd', 15, true, [0, 1.4, 0.5]), load('tune', (48 * 60) / 84, true, [-3.8, 1.2, 3])]);
+    await Promise.all([load('wind', 9, false), load('birds', 14, false), load('crickets', 9, false), load('rain', 8, false), load('brook', 9, false), this.sound.ambient('crowd', 15, false, [80, 2, 36]).then((h) => { this.loops.market = h; }), load('rain-roof', 8, true), load('fire', 9, true, fire), load('crowd', 15, true, [0, 1.4, 0.5]), load('tune', (48 * 60) / 84, true, [-3.8, 1.2, 3])]);
     await s.warm(['step-wood-1', 'step-stone-1', 'step-grass-1', 'step-dirt-1', 'step-water-1', 'step-mud-1', 'door-open', 'door-close', 'knock', 'sit', 'sip', 'crunch', 'mug', 'page', 'lute-1', 'lute-2', 'lute-3', 'lute-4', 'splash', 'winch', 'bell-big', 'lid', 'chest', 'lamp-on', 'spark', 'push', 'sweep', 'coin', 'meow', 'purr', 'say-1', 'say-2', 'say-3', 'say-4', 'flap']);
   }
 
@@ -148,7 +183,8 @@ export class TownView {
     this.look(live ? dt : 0);
     const g = live ? dt : 0;
     for (const r of t.residents) {
-      const who = this.people.get(r.id)!;
+      const who = this.people.get(r.id);
+      if (!who) continue;
       who.seatH = r.seat !== null ? t.seats[r.seat]!.h : who.seatH;
       const w = Math.max(0, (this.waves.get(r.id) ?? 0) - g);
       this.waves.set(r.id, w);
@@ -156,14 +192,19 @@ export class TownView {
       who.root.visible = !far;
       if (!far) who.update(g, r, this.eye, w > 0 ? 1 : 0);
     }
+    this.crowd.update(g, t, this.eye, this.input.yaw);
+    this.cityView.update(g, this.eye, this.input.yaw, t.wind);
+    const off = Math.hypot(this.eye.x, this.eye.z - 8);
+    for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
+    for (const p of this.greens) p.visible = p.boundingSphere!.center.distanceTo(this.eye) < p.boundingSphere!.radius + (this.low ? 26 : 38);
     this.cat.update(g, t, this.eye);
-    this.birds.update(g, t, this.eye, t.residents.map((r) => r.pos), (q) => { this.sound.at('flap', 0.7, q.toArray()).catch(() => {}); });
-    for (const d of this.doors) { const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
-    this.air.update(g, this.eye, t.indoors, (glow) => setMood(this.air.hour.rim, glow));
+    this.birds.update(g, t, this.eye, t.residents.filter((r) => Math.abs(r.pos[0]) < 14 && r.pos[2] < 18 && r.pos[2] > 4).map((r) => r.pos), (q) => { this.sound.at('flap', 0.7, q.toArray()).catch(() => {}); });
+    for (const d of this.doors) { d.o.visible = Math.hypot(d.o.position.x - this.eye.x, d.o.position.z - this.eye.z) < 60; if (!d.o.visible) continue; const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
+    this.air.update(g, this.eye, t.room, (glow) => setMood(this.air.hour.rim, glow));
     air.foot.value.copy(this.at);
     this.sounds();
     this.focus(live);
-    this.ui.status(`${hourName(t.hour)}　${{ clear: '晴', fog: '霧', rain: '樹脂雨', wind: '強風' }[t.weather]}`);
+    this.signs(g);
   }
 
   private look(dt: number): void {
@@ -196,21 +237,25 @@ export class TownView {
 
   // ---- 聲音 ----
   private sounds(): void {
-    const t = this.town, l = this.loops, out = t.indoors ? 0 : 1, gap = t.doors[0]!.k, day = 1 - this.air.night;
+    const t = this.town, l = this.loops, out = t.indoors ? 0 : 1, gap = t.room ? (t.doors.find((d) => d.id === (t.room!.id === 'inn' ? 'front' : t.room!.id))?.k ?? 0) : Math.max(0, ...t.doorsNear(this.eye.x, this.eye.z).map((d) => d.k)), day = 1 - this.air.night;
     this.inside += ((1 - out) - this.inside) * 0.12;
     this.sound.listen(this.eye.x, this.eye.y, this.eye.z, this.input.yaw, this.inside, gap);
-    l.wind?.(0.1 + t.wind * 0.5); l.birds?.(0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)); l.crickets?.(0.85 * this.air.night * (1 - t.rain * 0.8));
+    l.wind?.(0.1 + t.wind * 0.5); l.birds?.(0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)); const quiet = t.room && t.room.id !== 'inn' ? 0.12 : 1;
+    l.market?.((t.hour > 6.5 && t.hour < 20 ? 0.9 : 0.12) * (1 - t.rain * 0.5)); l.brook?.(0.55 * Math.exp(-Math.max(0, Math.abs(this.eye.x - 103.5) - 3) / 9) * (t.indoors ? 0.3 : 1));
+    l.crickets?.(0.85 * this.air.night * (1 - t.rain * 0.8));
     l.rain?.(t.rain * 0.55); l['rain-roof']?.(t.rain * 0.4 * this.inside); l.fire?.(1.1 + this.air.blaze); 
     const late = t.hour > 23 || t.hour < 7;
-    l.crowd?.(late ? 0.05 : 0.3 + 0.25 * this.air.night); l.tune?.(late ? 0 : t.hour > 16.5 ? 0.62 : 0.28);
+    l.crowd?.(quiet * (late ? 0.05 : 0.3 + 0.25 * this.air.night)); l.tune?.(late ? 0 : t.hour > 16.5 ? 0.62 : 0.28);
   }
   private voice(id: string, p: readonly number[], gain = 0.75): void {
-    const rate = { heling: 1.04, muchuan: 0.72, zhudan: 0.82, yadou: 1.42, azhen: 0.78 }[id] ?? 1;
+    const rate = { heling: 1.04, muchuan: 0.72, zhudan: 0.82, yadou: 1.42, azhen: 0.78 }[id] ?? this.who.get(id)?.voice ?? 1;
     this.sound.at(`say-${1 + Math.floor(Math.random() * 4)}`, gain, [p[0]!, p[1]! + 1.4, p[2]!], rate * (0.96 + Math.random() * 0.08), this.indoor(p)).catch(() => {});
   }
-  private indoor(p: readonly number[]): boolean { const i = this.map.inside; return p[0]! > i.x0 && p[0]! < i.x1 && p[2]! > i.z0 && p[2]! < i.z1; }
+  private indoor(p: readonly number[]): boolean { return this.town.roomAt(p[0]!, p[2]!, p[1]) !== null; }
+  nameOf(id: string): string { return NAMES[id] ?? this.who.get(id)?.name ?? ''; }
 
   private react(e: TownEvent): void {
+    if (e.at && Math.hypot(e.at[0] - this.eye.x, e.at[2] - this.eye.z) > 22 && e.type !== 'lamp') return;
     const s = (n: string, g: number, rate = 1) => { this.sound.at(n, g, e.at!, rate, this.indoor(e.at!)).catch(() => {}); };
     switch (e.type) {
       case 'door': s(e.on ? 'door-open' : 'door-close', 0.8); break;
@@ -221,12 +266,16 @@ export class TownView {
       case 'lamp': s('lamp-on', e.on ? 0.9 : 0.5); break;
       case 'greet': {
         if (this.chat || this.motion) break;
-        const list = HAIL[e.id!]!, k = list[Math.floor(Math.random() * list.length)]!;
-        this.waves.set(e.id!, 1.9); this.people.get(e.id!)!.mood = k.mood; this.resident(e.id!).talking = 1.1;
-        this.voice(e.id!, e.at!); this.ui.talk(NAMES[e.id!]!, k.text); this.dry = 3;
+        const c = this.who.get(e.id!);
+        // 陌生人大多只是點點頭，熟人才會主動開口
+        if (c && Math.random() > 0.12 + Math.min(0.7, (this.purse.bond[c.id] ?? 0) * 0.2)) { if (Math.random() < 0.3) this.crowd.wave(c.id); break; }
+        if (c) this.crowd.wave(c.id);
+        const list = HAIL[e.id!] ?? [{ mood: 1, text: hail({ ...c!, job: c!.job }, this.scene(c!), Math.floor(Math.random() * 9)) }], k = list[Math.floor(Math.random() * list.length)]!;
+        this.waves.set(e.id!, 1.9); const body = this.people.get(e.id!); if (body) body.mood = k.mood; this.resident(e.id!).talking = 1.1;
+        this.voice(e.id!, e.at!); this.ui.talk(this.nameOf(e.id!), k.text); this.dry = 3;
         break;
       }
-      case 'excuse': this.voice(e.id!, e.at!); this.resident(e.id!).talking = 0.9; if (!this.chat) { this.ui.talk(NAMES[e.id!]!, EXCUSE[e.id!]!); this.dry = 2.2; } break;
+      case 'excuse': this.voice(e.id!, e.at!); this.resident(e.id!).talking = 0.9; if (!this.chat) { this.ui.talk(this.nameOf(e.id!), EXCUSE[e.id!] ?? ['借過一下。', '不好意思，借過。', '讓讓，謝謝。'][Math.floor(Math.random() * 3)]!); this.dry = 2.2; } break;
     }
   }
   private resident(id: string) { return this.town.residents.find((r) => r.id === id)!; }
@@ -250,12 +299,14 @@ export class TownView {
   // ---- 眼前的目標 ----
   private targets(): Target[] {
     const t = this.town, out: Target[] = [], add = (id: string, use: string, pos: THREE.Vector3, go: () => void, range = 2.0, label = DEEDS[use]!.label) => out.push({ id, use, label, pos, range, go });
-    for (const d of t.doors) { const closed = !d.open; add(d.id, 'door', v(d.mid[0], d.mid[1] + 1.05, d.mid[2]), () => this.door(d.id, v(...d.mid)), 1.9, closed ? '推開' : '關上'); }
-    if (t.player.seat === null) t.seats.forEach((s, i) => { if (!s.by) add(s.id, 'sit', v(s.pos[0], s.pos[1] + 0.06, s.pos[2]), () => { t.sit(i); this.mark('sit'); const a = (s.yaw * Math.PI) / 180; this.input.yaw = a + Math.PI; }, 2.0); });
-    for (const r of t.residents) { const h = LIVES[r.id]!.tall * (r.seated ? 0.72 : 0.84); add(r.id, 'talk', v(r.pos[0], r.pos[1] + h, r.pos[2]), () => this.say(r.id), 2.7, `和${NAMES[r.id]}說話`); }
+    const px = this.now.x, pz = this.now.z, far = (a: number, b: number) => Math.abs(a - px) > 3.6 || Math.abs(b - pz) > 3.6;
+    for (const d of t.doorsNear(px, pz)) { const closed = !d.open; add(d.id, 'door', v(d.mid[0], d.mid[1] + 1.05, d.mid[2]), () => this.door(d.id, v(...d.mid)), 1.9, closed ? '推開' : '關上'); }
+    if (t.player.seat === null) t.seats.forEach((s, i) => { if (!s.by && !far(s.pos[0], s.pos[2])) add(s.id, 'sit', v(s.pos[0], s.pos[1] + 0.06, s.pos[2]), () => { t.sit(i); this.mark('sit'); const a = (s.yaw * Math.PI) / 180; this.input.yaw = a + Math.PI; }, 2.0); });
+    for (const r of t.residents) { if (far(r.pos[0], r.pos[2]) || r.away) continue; const h = r.life.tall * (r.seated ? 0.72 : 0.84); add(r.id, 'talk', v(r.pos[0], r.pos[1] + h, r.pos[2]), () => this.say(r.id), 2.7, this.nameFor(r.id)); }
+    if (this.parcel && !this.parcel.room) { const r = this.resident(this.parcel.to); if (r.away && !far(r.pos[0], r.pos[2])) { const at = v(r.pos[0], r.pos[1] + 1.3, r.pos[2]); add('parcel', 'errand', at, () => { this.hear('knock', 1, at); this.leave(`門開了一條縫，${this.nameOf(r.id)}把東西接進去，遞出`); }, 2.8, '敲門交出包裹'); } }
     add('cat', 'pet', this.cat.at.clone().add(v(0, 0.16, 0)), () => this.pet(), 1.95, '摸橘子');
     for (const s of this.map.spots) {
-      if (s.kind !== 'thing' || (s.use === 'chest' && this.cue.chest > 0)) continue;
+      if (s.kind !== 'thing' || far(s.pos[0], s.pos[2]) || (s.use === 'chest' && this.cue.chest > 0)) continue;
       const pos = v(...s.pos);
       if (s.use === 'ring') pos.y -= 1.0; if (s.use === 'draw') pos.y -= 0.3;
       add(s.id!, s.use!, pos, () => this.deed(s, pos), s.use === 'ring' ? 2.3 : 1.95, s.use === 'lamp' ? (this.air.bedlamp > 0.5 ? '吹熄燈' : '點燈') : undefined);
@@ -263,6 +314,7 @@ export class TownView {
     if (this.props.badge!.visible) add('badge', 'badge', this.props.badge!.position.clone(), () => this.badge(), 2);
     return out;
   }
+  private nameFor(id: string): string { const c = this.who.get(id); return !c ? `和${NAMES[id]}說話` : this.purse.met[id] ? `和${c.name}說話` : `和${{ child: '孩子', climber: '登環者' }[c.job as string] ?? JOB_NAMES[c.job]}說話`; }
   private focus(live: boolean): void {
     this.target = null;
     if (live && !this.motion && !this.chat) {
@@ -271,17 +323,18 @@ export class TownView {
       for (const q of this.targets()) {
         d.copy(q.pos).sub(this.eye);
         const len = d.length();
-        if (len > q.range || this.town.walled([this.eye.x, 0, this.eye.z], [q.pos.x, 0, q.pos.z]) && q.use !== 'door' && q.use !== 'knock') continue;
+        if (len > q.range || this.town.walled([this.eye.x, this.now.y + 0.6, this.eye.z], [q.pos.x, Math.max(q.pos.y, this.now.y + 0.6), q.pos.z]) && q.use !== 'door' && q.use !== 'knock') continue;
         const off = Math.acos(THREE.MathUtils.clamp(d.dot(f) / len, -1, 1)), cone = 0.3 + 0.16 / Math.max(len, 0.5);
-        const score = off / cone + len * 0.06 + (q.use === 'sit' ? 0.12 : 0);
+        const score = off / cone + len * 0.06 + (q.use === 'sit' ? 0.12 : q.use === 'shop' ? -0.1 : 0);
         if (off < cone && score < best) { best = score; this.target = q; }
       }
     }
-    this.ui.prompt(this.chat ? (this.chat.line < this.chat.talk.text.length - 1 ? '繼續' : '結束') : this.target?.label ?? (this.town.player.seat !== null && !this.motion ? '站起來' : ''));
+    this.ui.prompt(this.chat ? (this.chat.line < this.chat.talk.text.length - 1 ? '繼續' : '結束') : this.target?.label ?? (this.offer ? `送東西給${this.nameOf(this.offer.id)}` : this.town.player.seat !== null && !this.motion ? '站起來' : ''));
   }
   use(): void {
     if (this.chat) { this.nextLine(); return; }
     if (this.motion) return;
+    if (this.offer && (!this.target || this.target.id === this.offer.id)) { this.gift(this.offer.id); return; }
     if (this.target) this.target.go();
     else if (this.town.player.seat !== null) this.town.sit(null);
   }
@@ -295,6 +348,15 @@ export class TownView {
   // ---- 對話 ----
   private say(id: string): void {
     const r = this.resident(id), t = this.town, n = this.heard.get(id) ?? 0;
+    const c = this.who.get(id);
+    if (this.parcel && !this.parcel.room && this.parcel.to === id) { this.deliver(id); return; }
+    if (c) {
+      const talk = converse(c, this.scene(c), Number(id.slice(1)));
+      this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep();
+      this.chat = { id, talk, line: -1, t: 0 }; r.hail = 240; r.asked = 0.5;
+      this.mark('talk'); this.nextLine();
+      return;
+    }
     const late = t.hour >= 20 || t.hour < 5, fits = (q: Talk) => !q.when || (q.when === 'badge' && this.cue.badge && !this.heard.has(`${id}-badge`)) || (q.when === 'rang' && this.cue.rang > 0) || (q.when === 'rain' && t.rain > 0.3) || (q.when === 'fog' && t.fog > 0.4) || (q.when === 'wind' && t.wind > 0.7) || (q.when === 'night' && late) || (q.when === 'early' && t.hour >= 5 && t.hour < 9.5) || (q.when === 'dusk' && t.hour >= 16.5 && t.hour < 20) || (q.when === 'day' && !late);
     const list = TALK[id]!, asleep = r.act === 'nap' && r.seated;
     const pick = asleep && list.some((q) => q.when === 'nap') ? list.find((q) => q.when === 'nap')! : (() => { const ok = list.filter((q) => q.when !== 'nap' && fits(q)), first = ok.find((q) => q.when === 'badge' || q.when === 'rang'); return first && !(first.when === 'rang' && n % 2) ? first : ok.filter((q) => q.when !== 'badge')[n % ok.filter((q) => q.when !== 'badge').length]!; })();
@@ -311,12 +373,148 @@ export class TownView {
     c.line++; c.t = 0;
     const text = c.talk.text[c.line];
     if (text === undefined) { this.endTalk(); return; }
-    this.people.get(c.id)!.mood = c.talk.mood;
+    const body = this.people.get(c.id) ?? this.crowd.get(c.id);
+    if (body) body.mood = c.talk.mood;
     r.talking = text.startsWith('……') ? 0 : Math.min(3.2, 0.5 + text.length * 0.075);
     if (r.talking) this.voice(c.id, r.pos);
-    this.ui.talk(NAMES[c.id]!, text);
+    this.ui.talk(this.nameOf(c.id), text);
   }
-  private endTalk(): void { const c = this.chat; this.chat = null; if (c) { const r = this.resident(c.id); r.asked = 0; r.talking = 0; } this.ui.talk('', ''); }
+  /** 說完話之後，可以送對方東西。 */
+  private afterTalk(id: string): void { if (!Object.keys(this.purse.bag).length || this.now.distanceTo(v(...this.resident(id).pos)) > 3) return; this.offer = { id, t: 6 }; }
+  private offer: { id: string; t: number } | null = null;
+  private endTalk(): void { if (this.chat && this.chat.line >= this.chat.talk.text.length) this.afterTalk(this.chat.id); const c = this.chat; this.chat = null; if (c) { const r = this.resident(c.id); r.asked = 0; r.talking = 0; } this.ui.talk('', ''); }
+  private scene(c: Citizen): Scene {
+    const t = this.town, r = t.rng;
+    return { hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, bond: this.purse.bond[c.id] ?? 0, times: this.purse.met[c.id] ?? 0, parcel: this.parcel?.item ?? null, badge: this.cue.badge, name: (id) => this.nameOf(id), kind: (id) => JOB_NAMES[this.who.get(id)?.job ?? 'elder']!, shop: () => r.pick(this.city.rooms.slice(1)).name, street: this.streetAt() };
+  }
+  private keep(): void { try { localStorage.setItem(`${KEY}-purse`, JSON.stringify(this.purse)); } catch { /* 無法儲存時只保留到離開 */ } }
+
+  // ---- 買賣、跑腿、送禮 ----
+  private row(label: string, note: string, right: string, go: (() => void) | null): HTMLElement {
+    const b = document.createElement('button'), a = document.createElement('span'), s = document.createElement('small'), r = document.createElement('b');
+    b.type = 'button'; b.className = 'row'; a.textContent = label; s.textContent = note; r.textContent = right; a.append(s); b.append(a, r);
+    if (go) b.onclick = (e) => { e.stopPropagation(); go(); }; else b.disabled = true;
+    return b;
+  }
+  private text(s: string, cls = ''): HTMLElement { const p = document.createElement('p'); p.textContent = s; p.className = cls; return p; }
+  private shop(id: string): void {
+    const room = this.city.rooms.find((r) => r.id === id)!, keeper = this.town.residents.find((r) => this.who.get(r.id)?.keeper === id), here = keeper?.act === 'tend';
+    this.mark('shop');
+    if (!here && this.parcel?.room && this.parcel.to === id) { this.leave(`老闆不在。你把${this.parcel.item}放在櫃檯上，旁邊壓著說好的`); return; }
+    if (!here) { this.ui.note(room.kind === 'home' ? '桌上留著一張字條：「去買東西，馬上回來。」' : '老闆不在，櫃檯上蓋著一塊布。白天再來。'); return; }
+    if (keeper) this.voice(keeper.id, keeper.pos);
+    const c = this.who.get(keeper!.id)!;
+    this.purse.met[c.id] = (this.purse.met[c.id] ?? 0) + 1;
+    const draw = (say: string): void => {
+      const nodes: HTMLElement[] = [this.text(`${c.name}：「${say}」`), this.text(`身上有 ${this.purse.coins} 枚銅葉`, 'coins')];
+      if (this.parcel?.room && this.parcel.to === id) nodes.push(this.row(`交出${this.parcel.item}`, '你送到了', `得 ${this.parcel.pay}`, () => { shut(); this.deliver(c.id); }));
+      for (const g of GOODS.filter((q) => q.shop === room.kind)) nodes.push(this.row(g.name, g.note, `${g.price}`, this.purse.coins >= g.price ? () => { this.purse.coins -= g.price; this.purse.bag[g.id] = (this.purse.bag[g.id] ?? 0) + 1; this.hear('coin', 0.9, this.eye); this.mark('buy'); this.keep(); shut(); draw(['拿好，別摔了。', '謝謝惠顧。', '眼光不錯。'][this.purse.coins % 3]!); } : null));
+      if (!this.parcel) { const e = this.errand(room, c); nodes.push(this.row(`接跑腿：${e.item}`, `送到${e.label}`, `賺 ${e.pay}`, () => { this.parcel = { item: e.item, from: id, to: e.to, room: e.room, pay: e.pay }; this.mark('errand'); shut(); this.ui.note(`收下了${e.item}。左上角會指出方向。`); })); }
+      const shut = this.ui.sheet(room.name, nodes);
+    };
+    draw(SHOP_TALK[room.kind] ?? '慢慢看。');
+  }
+  private jobs = new Map<string, { item: string; to: string; room: boolean; pay: number; label: string; until: number }>();
+  /** 每家店同一時間只有一件跑腿，過一陣子才換。 */
+  private errand(from: Room, c: Citizen) {
+    const old = this.jobs.get(from.id);
+    if (old && this.town.time < old.until) return old;
+    const r = this.town.rng, room = r.next() < 0.55, shops = this.city.rooms.filter((q) => q.id !== from.id && q.keeper && q.kind !== 'home');
+    const q = r.pick(shops), friend = this.who.get(r.next() < 0.5 ? c.friend : r.pick([...this.who.keys()]))!, far = room ? [q.x0, q.z0] : [friend.home.x, friend.home.z];
+    const e = { item: r.pick(PARCELS), to: room ? q.id : friend.id, room, pay: 3 + Math.round(Math.hypot(far[0]! - from.x0, far[1]! - from.z0) / 22), label: room ? `${q.name}的櫃檯` : `${friend.name}（${JOB_NAMES[friend.job]}）手上`, until: this.town.time + 400 };
+    this.jobs.set(from.id, e);
+    return e;
+  }
+  private deliver(id: string): void {
+    const p = this.parcel!;
+    this.parcel = null; this.jobs.delete(p.from);
+    this.purse.coins += p.pay; this.purse.runs++; this.purse.bond[id] = (this.purse.bond[id] ?? 0) + 1; this.keep();
+    this.hear('coin', 1, this.eye); this.mark('errand');
+    this.chat = { id, talk: { mood: 2, text: [`${p.item}？太好了，我等了一整天。`, `這是說好的 ${p.pay} 枚銅葉。路上辛苦了。`] }, line: -1, t: 0 };
+    this.resident(id).asked = 0.5; this.nextLine();
+  }
+  /** 收件人不在或睡了，東西留下，照樣拿到報酬。 */
+  private leave(say: string): void {
+    const p = this.parcel!;
+    this.parcel = null; this.jobs.delete(p.from);
+    this.purse.coins += p.pay; this.purse.runs++; if (!p.room) this.purse.bond[p.to] = (this.purse.bond[p.to] ?? 0) + 1;
+    this.keep(); this.hear('coin', 1, this.eye); this.mark('errand');
+    this.ui.note(`${say} ${p.pay} 枚銅葉。`);
+  }
+  private gift(id: string): void {
+    this.offer = null;
+    const shut = this.ui.sheet(`送什麼給${this.nameOf(id)}？`, Object.entries(this.purse.bag).map(([k, n]) => { const g = GOODS.find((q) => q.id === k)!; return this.row(g.name, g.note, `有 ${n}`, () => {
+      shut(); if (n > 1) this.purse.bag[k] = n - 1; else delete this.purse.bag[k];
+      const c = this.who.get(id), b = (this.purse.bond[id] = (this.purse.bond[id] ?? 0) + 2);
+      this.keep(); this.mark('gift'); this.crowd.wave(id); this.waves.set(id, 1.9);
+      this.chat = { id, talk: { mood: 2, text: [c ? thanks(c, b) : '給我的？那我就不客氣了。', ...(b >= 4 && b < 6 ? ['以後有什麼事，來找我。'] : [])] }, line: -1, t: 0 };
+      this.resident(id).asked = 0.5; this.nextLine();
+    }); }));
+  }
+
+  // ---- 街名、時鐘與地圖 ----
+  private streetAt(): string {
+    const t = this.town, x = this.now.x, z = this.now.z;
+    if (t.room) return t.room.name;
+    const d = this.city.districts.find((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1);
+    return d?.name ?? this.city.streets.find((s) => x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)?.name ?? '根前城';
+  }
+  private target3(): [number, number] | null {
+    const p = this.parcel;
+    if (!p) return null;
+    if (p.room) { const r = this.city.rooms.find((q) => q.id === p.to)!; return [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]; }
+    const r = this.resident(p.to); return [r.pos[0], r.pos[2]];
+  }
+  private signs(dt: number): void {
+    const t = this.town, street = this.streetAt();
+    if (street !== this.district) { if (this.district && !['餘燈', '餘燈街角'].includes(street) && this.lastCall < t.time - 6) { this.ui.call(street); this.lastCall = t.time; } this.district = street; }
+    let line = `${street}　${hourName(t.hour)}　${{ clear: '晴', fog: '霧', rain: '樹脂雨', wind: '強風' }[t.weather]}　銅葉 ${this.purse.coins}`;
+    const q = this.target3();
+    if (q) {
+      const a = Math.atan2(-(q[0] - this.now.x), -(q[1] - this.now.z)) - this.input.yaw, k = Math.round((((-a * 4) / Math.PI) % 8) + 8) % 8, p = this.parcel!;
+      line += `\n${'↑↗→↘↓↙←↖'[k]} ${Math.round(Math.hypot(q[0] - this.now.x, q[1] - this.now.z))} 公尺　送${p.item}給${p.room ? this.city.rooms.find((r) => r.id === p.to)!.name : this.nameOf(p.to)}`;
+    }
+    this.ui.status(line);
+    // 燈堂在每個時段開始時敲鐘；鐵匠鋪白天有打鐵聲
+    const slot = [4.8, 9.5, 16, 19.8].findLastIndex((h) => t.hour >= h);
+    if (slot !== this.bellHour) { if (this.bellHour !== -1) for (let i = 0; i < 3; i++) setTimeout(() => { this.sound.at('bell-big', 16, [165, 14, -33], 0.62).catch(() => {}); }, i * 2600); this.bellHour = slot; }
+    this.clang -= dt;
+    if (this.clang < 0) {
+      this.clang = 0.7 + (Math.random() < 0.25 ? 2.5 : 0);
+      if (t.hour > 7 && t.hour < 18.5) { const s = this.city.rooms.filter((r) => r.kind === 'smithy').map((r) => ({ r, d: Math.hypot((r.x0 + r.x1) / 2 - this.now.x, (r.z0 + r.z1) / 2 - this.now.z) })).sort((a, b) => a.d - b.d)[0]; if (s && s.d < 34) this.sound.at('hit-metal', 0.7, [(s.r.x0 + s.r.x1) / 2, 1, (s.r.z0 + s.r.z1) / 2], 1.25 + Math.random() * 0.1, true).catch(() => {}); }
+    }
+    if (this.offer) { this.offer.t -= dt; if (this.offer.t < 0 || this.chat) this.offer = null; }
+  }
+  private lastCall = -99;
+  /** 手繪風的城鎮地圖。 */
+  openMap(): void {
+    const c = document.createElement('canvas'), s = 4, W = 234, off = [15, 110] as const;
+    c.width = W * s; c.height = W * s; c.className = 'map';
+    const x = c.getContext('2d')!, X = (a: number) => (a + off[0]) * s, Z = (b: number) => (b + off[1]) * s, rect = (a: number, b: number, d: number, e: number, col: string) => { x.fillStyle = col; x.fillRect(X(a), Z(d), (b - a) * s, (e - d) * s); };
+    rect(-15, 219, -110, 124, '#8d7a62'); rect(-13, 217, -108, 122, '#d9c394');
+    for (const p of this.city.patches) rect(p.x0, p.x1, p.z0, p.z1, { cobble: '#efe0b8', flag: '#f6ebcb', grass: '#b9bf7c', dirt: '#cbb080', plank: '#cbb080' }[p.kind]);
+    rect(-9, 12, 4.5, 16, '#efe0b8'); rect(100, 107, -108, 122, '#7fb0ac');
+    for (const p of this.city.placed) if (p.kind === 'bridge') rect(97, 110, p.z - 2.5, p.z + 2.5, '#efe0b8');
+    for (const h of this.city.homes) { const side = h.yaw % 180 !== 0; rect(h.x - (side ? 3 : 3.1), h.x + (side ? 3 : 3.1), h.z - (side ? 3.1 : 3), h.z + (side ? 3.1 : 3), h.room && this.city.rooms.find((r) => r.id === h.room)!.kind !== 'home' ? '#c9673c' : '#a58a6a'); }
+    rect(-5, 5, -3.7, 3.7, '#2f7f7a');
+    x.textAlign = 'center'; x.fillStyle = '#3a2230'; x.strokeStyle = '#fdf4df'; x.lineJoin = 'round';
+    const label = (t: string, a: number, b: number, size: number) => { x.font = `700 ${size}px "Noto Sans TC", "PingFang TC", sans-serif`; x.lineWidth = size / 4; x.strokeText(t, X(a), Z(b)); x.fillText(t, X(a), Z(b)); };
+    // 店名互相避開
+    const boxes: [number, number, number, number][] = [];
+    for (const r of this.city.rooms) {
+      if (r.kind === 'home') continue;
+      const a = (r.x0 + r.x1) / 2, w = r.name.length * 2.15 + 0.6, tries = [r.z0 - 0.6, r.z1 + 3.9, r.z0 - 4.6, r.z1 + 7.9, r.z0 - 8.6];
+      const fit = tries.find((q) => boxes.every(([m, n, o, p]) => a + w / 2 < m || a - w / 2 > n || q < o || q - 4 > p)) ?? tries[0]!;
+      boxes.push([a - w / 2, a + w / 2, fit - 4, fit]);
+      label(r.name, a, fit, 17);
+    }
+    for (const [t, a, b] of [['根心廣場', 76, 31], ['燈堂臺', 165, -30], ['根鬚園', 165, 70], ['運河', 103.5, -25], ['長街', 46, 14.6], ['城門', -4, 21]] as const) label(t, a, b, 30);
+    const q = this.target3();
+    if (q) { x.fillStyle = '#d6452f'; x.beginPath(); x.arc(X(q[0]), Z(q[1]), 13, 0, 7); x.fill(); x.lineWidth = 5; x.stroke(); }
+    x.save(); x.translate(X(this.now.x), Z(this.now.z)); x.rotate(-this.input.yaw); x.fillStyle = '#1f7f79'; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -24); x.lineTo(15, 16); x.lineTo(0, 7); x.lineTo(-15, 16); x.closePath(); x.stroke(); x.fill(); x.restore();
+    const bag = Object.entries(this.purse.bag).map(([k, n]) => `${GOODS.find((g) => g.id === k)!.name}${n > 1 ? ` ×${n}` : ''}`).join('、');
+    this.ui.sheet('根前城', [c, this.text('綠色箭頭是你，橘色房子是商店' + (q ? '，紅點是要送的地方' : '')), this.text(`背包：${bag || '空的'}`), this.text(`認識 ${Object.keys(this.purse.met).length} 人，跑腿 ${this.purse.runs} 次`)]);
+  }
   get busy(): boolean { return this.chat !== null || this.motion !== null; }
 
   // ---- 雙手 ----
@@ -384,6 +582,11 @@ export class TownView {
         this.start({ time: 1.9, item: log, move: (t) => { const k = THREE.MathUtils.smoothstep(t, 0.3, 0.9), q = this.front(0.16, -0.3, 0.42).lerp(this.near(p.clone().add(v(-0.35, -0.16, 0))), k); if (t < 1.05) { log.position.copy(q); log.rotation.set(0, this.input.yaw + 1.3, 0.1); } else log.position.lerp(p.clone().add(v(-0.62, -0.32, 0)), 0.2); return { r: q, curl: t < 1.05 ? 1 : 0.2 }; }, cues: [{ at: 1.05, run: () => { this.hear('spark', 1.2, p); this.air.blaze = 1; this.note(use); } }] });
         break;
       }
+      case 'shop': this.shop(s.id!.split('@')[1]!); break;
+      case 'tome': this.tap(p, 0.85, () => { this.hear('page', 0.8, p); const q = TOMES[c.pages++ % TOMES.length]!; this.ui.page(q.title, q.text); this.mark(use); }, 0.5, false, 0.3); break;
+      case 'hammer': this.start({ time: 1.2, move: (t) => { const k = THREE.MathUtils.smoothstep(t, 0.3, 0.6) * (1 - THREE.MathUtils.smoothstep(t, 0.66, 0.74)); return { r: p.clone().add(v(0, 0.12 + k * 0.34, 0)), curl: 1 }; }, cues: [{ at: 0.75, run: () => { this.hear('hit-metal', 1.2, p); this.note(use); } }] }); break;
+      case 'brew': this.start({ time: 2.4, move: (t) => ({ r: p.clone().add(v(Math.sin(t * 4) * 0.08, 0.1, Math.cos(t * 4) * 0.08)), curl: 0.9 }), cues: [{ at: 0.5, run: () => { this.hear('splash', 0.3, p, 0.7); this.note(use); } }] }); break;
+      case 'cloth': case 'bridge': this.tap(p, 2.0, () => this.note(use), 0.45, use === 'bridge', 0.25); break;
       case 'bowl': case 'smell': case 'tree': this.tap(use === 'tree' ? this.near(p) : p, 2.2, () => { this.note(use); if (use === 'tree') this.hear('heart', 0.8, p, 0.6); }, 0.45, false, use === 'tree' ? 0.03 : 0.3); break;
       case 'lamp': this.tap(p.clone().add(v(0, 0.1, 0)), 0.9, () => { this.air.bedlamp = this.air.bedlamp > 0.5 ? 0 : 1; this.hear('lamp-on', 0.8, p); this.mark(use); this.ui.note(this.air.bedlamp ? '火苗晃了一下，站穩了。' : '吹熄了。窗外的光慢慢浮出來。'); }); break;
       case 'doorlamp': this.tap(p, 1.3, () => { this.hear('lamp-on', 1, p); this.town.light(true); this.note(use); }); break;
@@ -405,7 +608,9 @@ export class TownView {
       case 'push': this.start({ time: 1.3, move: (t) => ({ r: p.clone().add(v(0, 0.76, 0)).add(this.side(0.13 + Math.sin(t * 9) * 0.02)), l: p.clone().add(v(0, 0.76, 0)).add(this.side(-0.13 + Math.sin(t * 9) * 0.02)), curl: 0.2 }), cues: [{ at: 0.3, run: () => { c.barrel = 1.2; this.hear('push', 0.9, p); this.note(use); } }] }); break;
     }
   }
-  setHour(h: number): void { this.town.hour = h; this.town.light(h >= 18 || h < 6.2); }
+  /** 畫面跑不動時降低城市的精細度，回傳是否還能再降。 */
+  ease(): boolean { if (this.cityView.detail < 0.45) return false; this.cityView.detail *= 0.82; this.crowd.detail = this.cityView.detail; return true; }
+  setHour(h: number): void { const jump = Math.abs(h - this.town.hour) > 0.8; this.town.hour = h; if (jump) this.town.settle(320); this.bellHour = -1; this.town.light(h >= 18 || h < 6.2); }
   setWeather(w: Weather): void { this.town.setWeather(w); }
   place(p: V3, yaw: number, pitch = 0): void { this.town.player.pos = [...p]; this.town.player.seat = null; this.town.player.vel = [0, 0, 0]; this.now.set(...p); this.prev.copy(this.now); this.eyeY = p[1] + EYE; this.input.yaw = yaw; this.input.pitch = pitch; }
 }

@@ -1,4 +1,6 @@
 export * from './arena.ts';
+export * from './citizens.ts';
+export * from './city.ts';
 export { FixedClock } from './clock.ts';
 export * from './field.ts';
 export * from './moves.ts';

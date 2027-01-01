@@ -16,6 +16,11 @@ export class Rng {
     return min + (max - min) * this.next();
   }
 
+  /** 整數，包含兩端。 */
+  int(min: number, max: number): number {
+    return min + Math.floor(this.next() * (max - min + 1));
+  }
+
   pick<T>(items: readonly T[]): T {
     if (items.length === 0) throw new Error('不能從空清單挑選');
     return items[Math.floor(this.next() * items.length)] as T;

@@ -88,7 +88,16 @@ export const DEEDS: Record<string, Deed> = {
   apple: { label: '拿一顆果子', name: '拿果子', say: ['攤子上寫著：登環者請自取，記得回來。'] },
   push: { label: '搖一搖木桶', name: '搖木桶', say: ['還有半桶，晃起來很沉。'] },
   smell: { label: '湊近聞花', name: '聞花', say: ['有點像蜜，又有點像剛鋸開的木頭。'] },
-  tree: { label: '貼上樹根', name: '聽樹根', say: ['把手貼上去。很慢、很深，有東西在流。'] },
+  shop: { label: '看看櫃檯', name: '逛店' },
+  buy: { label: '買', name: '買東西' },
+  errand: { label: '接跑腿', name: '跑腿' },
+  gift: { label: '送東西', name: '送禮' },
+  hammer: { label: '敲一下鐵砧', name: '打鐵', say: ['手一震，火星跳到鞋邊。', '聲音很亮，鐵匠點了點頭。'] },
+  brew: { label: '攪一攪藥鍋', name: '熬藥', say: ['聞起來像雨後的樹皮。', '底下有一片葉子一直不肯沉。'] },
+  cloth: { label: '摸布料', name: '摸布料', say: ['粗的是灰麥布，滑的是水絲。', '布角繡著很小的年輪。'] },
+  tome: { label: '翻開一本書', name: '讀書' },
+  bridge: { label: '扶著橋欄看水', name: '看運河', say: ['水慢慢往北流，倒影跟不太上。', '橋下有魚，影子比身體大。'] },
+  tree: { label: '貼上樹根', name: '聽樹根', say: ['把手貼上去。很慢、很深，有東西在流。', '樹皮是暖的。'] },
 };
 
 export const PAGES: Record<string, { title: string; text: string[] }[]> = {

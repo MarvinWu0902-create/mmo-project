@@ -60,7 +60,7 @@ function lens(extra = 0): void {
   const a = innerWidth / innerHeight, h = THREE.MathUtils.degToRad(set.fov + extra);
   const v = 2 * Math.atan(Math.tan(h / 2) / Math.max(a, 1));
   stage.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(a < 1 ? Math.max(v, h * 0.92) : v), 40, 105);
-  stage.camera.near = 0.04; stage.camera.far = 220;
+  stage.camera.near = 0.05; stage.camera.far = 460;
   stage.camera.updateProjectionMatrix();
 }
 function quality(): void {
@@ -116,6 +116,8 @@ function begin(m: Mode): void {
 // ---- 餘燈街角 ----
 function talk(name: string, text: string): void { $('say').hidden = !text; $('who').textContent = name; $('words').textContent = text; }
 let noteAt = 0, reading = false;
+/** 開關清單時滑鼠鎖定會短暫中斷，這段時間不算離開遊戲。 */
+let sheetAt = -9999;
 function note(text: string): void { tip(text); noteAt = elapsed + 2.2 + text.length * 0.11; }
 function page(title: string, text: string[]): void {
   reading = true;
@@ -132,17 +134,32 @@ function page(title: string, text: string[]): void {
   };
   addEventListener('keydown', close, true); $('page').onclick = close;
 }
+/** 可以點選的清單：商店、送禮、地圖。回傳關閉用的函式。 */
+function sheet(title: string, nodes: HTMLElement[]): () => void {
+  reading = true;
+  input.enabled = false; input.clear();
+  sheetAt = performance.now();
+  document.exitPointerLock?.();
+  $('pageTitle').textContent = title;
+  $('pageText').replaceChildren(...nodes);
+  $('page').hidden = false;
+  const shut = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; sheetAt = performance.now(); if (phase === 'play') { input.enabled = true; void input.lock(); } };
+  const key = (e: KeyboardEvent) => { if (['Escape', 'KeyM', set.keys.use].includes(e.code)) { e.preventDefault(); e.stopPropagation(); shut(); } };
+  addEventListener('keydown', key, true);
+  $('page').onclick = (e) => { const t = e.target as HTMLElement; if (t.id === 'page' || t.id === 'shut') shut(); };
+  return shut;
+}
 let promptText = '';
 async function visit(): Promise<void> {
   if (arriving) return;
   arriving = true;
   try {
     if (!town) {
-      panel('餘燈街角', '正在點燈', el('p', '準備中', 'advice'));
+      panel('根前城', '正在點燈', el('p', '準備中', 'advice'));
       const t = new TownView(stage, sound, input, set, {
         prompt(s) { const q = s && !input.touch ? `${keyName(set.keys.use)}　${s}` : s; if (q !== promptText) { promptText = q; $('use').textContent = q; $('use').hidden = !q; } },
         note, talk, page, status(s) { if ($('tally').textContent !== s) $('tally').textContent = s; },
-        found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); },
+        found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
       }, calm);
       t.hero = hero;
       await t.load(`${import.meta.env.BASE_URL}assets/`, low(), (n, all) => { $('lead').textContent = `正在點燈 ${n} / ${all}`; });
@@ -154,14 +171,14 @@ async function visit(): Promise<void> {
     sound.music('街角').catch(() => {});
     town.begin();
     play();
-    call(town.done.size ? '餘燈街角' : '根前城　餘燈街角');
+    call('根前城　餘燈街角');
     if (!town.done.size) note(input.touch ? '慢慢走就好。靠近東西，會出現可以做的事' : '慢慢走就好。看著東西，會出現可以做的事');
   } catch (e) { console.error(e); panel('載入失敗', '請檢查網路後再試', stack(btn('再試一次', () => void visit(), 'go'), btn('回主選單', menuHome))); } finally { arriving = false; }
 }
 function menuTown(): void {
   const t = town!, row = (names: [string, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, run] of names) d.append(btn(n, () => { run(); play(); })); return d; };
   const all = Object.entries(DEEDS), left = all.length - t.done.size;
-  panel('暫停', '餘燈街角', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
+  panel('暫停', '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
     el('h2', '換個時候'), row([['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
     el('h2', `親手做過 ${t.done.size} / ${all.length}`), el('p', t.done.size ? all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、') : '還沒有碰過任何東西', 'list'), el('p', left ? `還有 ${left} 件沒試過` : '全部試過了', 'list'),
@@ -186,10 +203,12 @@ function pause(): void {
   document.exitPointerLock?.();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (!input.locked && phase === 'play' && !input.touch && !reading) pause(); });
+document.addEventListener('pointerlockchange', () => { if (!input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.hush(true); } else sound.hush(false); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause(); });
 $('stop').onclick = pause;
+$('mapBtn').onclick = () => { if (phase === 'play' && place === 'town' && !reading) town?.openMap(); };
+addEventListener('keydown', (e) => { if (e.code === 'KeyM' && phase === 'play' && place === 'town' && !reading) { e.preventDefault(); town?.openMap(); } });
 $('use').onclick = () => { if (phase === 'play' && place === 'town') town?.use(); };
 
 // ---- 選單 ----
@@ -207,7 +226,7 @@ function stack(...b: HTMLElement[]): HTMLElement { const d = el('div', '', 'stac
 
 function help(): HTMLElement {
   const k = (a: Action) => keyName(set.keys[a]);
-  if (place === 'town' && phase !== 'menu') return list(input.touch ? [['移動', '左側搖桿，推到底快跑'], ['轉向', '在右側畫面滑動'], ['互動', '看著東西，點出現的按鈕']] : [['移動', `${k('forward')} ${k('left')} ${k('back')} ${k('right')}，${k('sprint')} 快跑`], ['互動', `${k('use')} 或滑鼠左鍵`], ['其他', `${k('jump')} 跳，${k('crouch')} 蹲，Esc 暫停`]]);
+  if (place === 'town' && phase !== 'menu') return list(input.touch ? [['移動', '左側搖桿，推到底快跑'], ['轉向', '在右側畫面滑動'], ['互動', '看著東西，點出現的按鈕']] : [['移動', `${k('forward')} ${k('left')} ${k('back')} ${k('right')}，${k('sprint')} 快跑`], ['互動', `${k('use')} 或滑鼠左鍵`], ['地圖', 'M'], ['其他', `${k('jump')} 跳，${k('crouch')} 蹲，Esc 暫停`]]);
   return list(input.touch
     ? [['移動', '左側搖桿，推到底衝刺'], ['轉向', '在右側畫面滑動'], ['揮砍', '點一下，或朝四個方向滑'], ['格擋', '按住；命中瞬間按下就是彈反'], ['連擊', '連中三下，第三下加重'], ['閃避', '閃過攻擊後，下一擊加重'], ['劍技', '按住到發亮再放開']]
     : [['移動', `${k('forward')} ${k('left')} ${k('back')} ${k('right')}，${k('sprint')} 衝刺`], ['揮砍', '左鍵，方向跟著滑鼠移動'], ['格擋', `按住${k('block')}；命中瞬間按下就是彈反`], ['閃避', `${k('dodge')}；閃過攻擊後，下一擊加重`], ['連擊', '連中三下，第三下加重'], ['劍技', `按住 ${k('dawn')} 或 ${k('gale')} 到發亮再放開`], ['其他', `${k('jump')} 跳，${k('crouch')} 蹲，Esc 暫停`]]);
@@ -218,7 +237,7 @@ function menuHome(): void {
   $('hud').hidden = true;
   sound.music('關').catch(() => {});
   clearFight(); go('field'); setHour(2);
-  panel('恆木', '初環試玩', stack(btn('走進餘燈街角', () => void visit(), 'go'), btn('對戰鬃尾狼', () => begin('hunt')), btn('先去練習場', () => begin('practice')), btn('設定', () => menuSet(menuHome))), help());
+  panel('恆木', '初環試玩', stack(btn('走進根前城', () => void visit(), 'go'), btn('對戰鬃尾狼', () => begin('hunt')), btn('先去練習場', () => begin('practice')), btn('設定', () => menuSet(menuHome))), help());
 }
 function menuPause(): void {
   panel('暫停', mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波` : '練習場', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuPause)), btn('重新開始', () => begin(mode)), btn('回主選單', menuHome)), help());
@@ -445,7 +464,9 @@ function tune(dt: number): void {
   fps.n++; fps.t += dt;
   if (fps.t < 1.5) return;
   const f = fps.n / fps.t;
-  if (f < 42 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.85); fit(); }
+  if (f < 42 && ratio > 0.9) { ratio = Math.max(0.9, ratio * 0.85); fit(); }
+  else if (f < 42 && place === 'town' && town?.ease()) { /* 先保住清晰度，再縮短遠景 */ }
+  else if (f < 36 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.85); fit(); }
   fps.n = fps.t = 0;
 }
 

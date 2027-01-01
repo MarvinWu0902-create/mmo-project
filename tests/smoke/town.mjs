@@ -1,4 +1,4 @@
-// 走進餘燈街角：推門、說話、25 種互動、日夜天氣與手機操作。用法：npm run build && npm run smoke:town
+// 走進根前城：推門、說話、34 種互動、日夜天氣與手機操作。用法：npm run build && npm run smoke:town
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -18,7 +18,7 @@ async function open(options) {
   page.on('response', (r) => { if (r.url().startsWith(url) && r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto(`${url}#test`);
   await page.waitForFunction('document.body.dataset.ready');
-  const b = page.getByRole('button', { name: '走進餘燈街角' });
+  const b = page.getByRole('button', { name: '走進根前城' });
   await (options.hasTouch ? b.tap() : b.click());
   await page.waitForFunction("game.town && game.phase === 'play'");
   return page;
@@ -38,11 +38,16 @@ try {
     const t = game.town, run = (s) => { for (let i = 0; i < s * 20; i++) t.advance(0.05, true); };
     const home = { potlid: [-4.4, 0.34, -2.5], chest: [-2.6, 3.54, -0.3], basin: [-0.6, 3.54, -2.6], bedlamp: [-3.1, 3.54, -2.3], lute: [1.3, 3.54, 2.5], journal: [-3.4, 3.54, 2.6] };
     const names = ['door', 'knock', 'sit', 'talk', 'lift', 'stoke', 'drink', 'eat', 'bowl', 'lamp', 'doorlamp', 'read', 'strum', 'wash', 'chest', 'badge', 'pet', 'draw', 'ring', 'notice', 'touch', 'apple', 'push', 'smell', 'tree'];
+    const at = { door: [0.6, 3.6], knock: [-0.1, 3.9], sit: [-2.4, 4.75], stoke: [-4, 1.5], drink: [-2.2, 1.9], eat: [-2.8, 1.5], bowl: [1.6, -2], doorlamp: [1.75, 4.05], pet: [-3.9, 5.6], draw: [-6.6, 10.4], ring: [1.6, 10.6], notice: [-8.9, 5.1], touch: [5, 11.9], apple: [9.3, 11.3], push: [3.7, 5.35], smell: [2, 4.5], tree: [-10.9, 4.1], talk: null, badge: [-2.6, -1] };
+    t.setHour(12);
     for (const u of names) {
+      // 先走到附近，眼前才會出現可以做的事
+      const g = at[u], who = t.town.residents.find((r) => r.id === 'azhen');
+      if (u === 'talk') { who.path = []; who.seat = null; who.task = { at: 'plaza', act: 'idle', time: 999 }; who.act = 'idle'; who.pos = [0, 0, 9]; }
+      const key = { lift: 'potlid', wash: 'basin', lamp: 'bedlamp', strum: 'lute', read: 'journal', chest: 'chest' }[u];
+      t.place(key ? home[key] : u === 'talk' ? [0, 0, 10] : [g[0], u === 'badge' ? 3.54 : 0, g[1] + 0.8], 0);
       const q = t.targets().find((z) => z.use === u);
       if (!q) continue;
-      const p = home[q.id] ?? [q.pos.x, q.pos.y > 3 ? 3.54 : 0, q.pos.z + 0.8];
-      t.place(p, 0);
       run(0.2); q.go(); run(5);
       if (t.chat) { for (let i = 0; i < 9 && t.chat; i++) { t.use(); run(0.5); } }
       if (!document.getElementById('page').hidden) document.getElementById('page').click();
@@ -52,6 +57,59 @@ try {
     return names.filter((n) => !t.done.has(n));
   });
   assert.deepEqual(left, [], '還有沒做成的互動');
+  // 城裡的事：六種店各走一間，買東西、接跑腿、送到、送禮、看地圖
+  const deeds = await pc.evaluate(async () => {
+    const t = game.town, run = (s) => { for (let i = 0; i < s * 20; i++) t.advance(0.05, true); }, page = document.getElementById('page'), rows = () => [...page.querySelectorAll('.row')], log = [];
+    t.setHour(10);
+    const near = (pos) => t.place([pos[0], 0.2, pos[2]], 0);
+    for (const kind of ['bakery', 'smithy', 'herbs', 'tailor', 'books']) {
+      const r = t.city.rooms.find((q) => q.kind === kind);
+      t.purse.coins = 30; t.parcel = null;
+      const n = t.city.map.nodes[`t${r.id}`];
+      near([n[0], 0, n[1]]); run(0.3);
+      if (t.town.room?.id !== r.id) { log.push(`${kind} 不在店內`); continue; }
+      const uses = { bakery: 'eat', smithy: 'hammer', herbs: 'brew', tailor: 'cloth', books: 'tome' }[kind], s = t.city.map.spots.find((q) => q.use === uses && q.id.endsWith(`@${r.id}`));
+      near(s.pos); const g = t.targets().find((q) => q.use === uses); if (!g) log.push(`${kind} 沒有 ${uses}`); else { g.go(); run(4); if (!page.hidden) page.click(); }
+      near([n[0], 0, n[1]]); run(0.2);
+      t.targets().find((q) => q.use === 'shop').go();
+      if (page.hidden) { log.push(`${kind} 沒有老闆`); continue; }
+      const before = t.purse.coins;
+      rows()[0].click();
+      if (t.purse.coins >= before) log.push(`${kind} 買東西沒扣錢`);
+      rows().find((b) => b.textContent.startsWith('接跑腿')).click();
+      if (!t.parcel) log.push(`${kind} 沒接到跑腿`);
+      run(0.2);
+      const p = { ...t.parcel }, coins = t.purse.coins;
+      if (p.room) {
+        const q = t.city.map.nodes[`t${p.to}`]; near([q[0], 0, q[1]]); run(0.2);
+        t.targets().find((z) => z.use === 'shop').go();
+        rows().find((b) => b.textContent.startsWith('交出'))?.click();
+      } else { const w = t.resident(p.to); w.act = 'idle'; w.path = []; w.seat = null; w.task = { at: 'plaza', act: 'idle', time: 99 }; w.pos = [-0.5, 0, 8]; t.place([-0.5, 0, 9], 0); t.say(p.to); }
+      for (let i = 0; i < 6 && t.chat; i++) { t.use(); run(0.5); }
+      if (t.purse.coins !== coins + p.pay) log.push(`${kind} 送到後沒拿到錢：${JSON.stringify(p)}`);
+    }
+    const c = [...t.who.values()].find((q) => t.resident(q.id).act !== 'home'), w = t.resident(c.id);
+    w.act = 'idle'; w.path = []; w.seat = null; w.task = { at: 'plaza', act: 'idle', time: 99 }; w.pos = [-0.5, 0, 8]; t.place([-0.5, 0, 9], 0);
+    t.say(c.id); for (let i = 0; i < 8 && t.chat; i++) { t.use(); run(0.4); }
+    if (!t.offer) log.push('說完話沒有送禮的選項'); else { t.gift(c.id); rows()[0].click(); run(0.5); if (!(t.purse.bond[c.id] >= 2)) log.push('送禮沒有增加交情'); }
+    for (let i = 0; i < 6 && t.chat; i++) { t.use(); run(0.4); }
+    // 收件人已經回家，在門口敲門也送得到
+    { t.setHour(2); const s = [...t.who.values()].find((q) => t.resident(q.id).away && q.home.y === 0), r = t.resident(s.id), coins = t.purse.coins; t.parcel = { item: '信', from: 'x', to: s.id, room: false, pay: 5 }; t.place([r.pos[0], 0, r.pos[2] + 0.1], 0); run(0.1); t.targets().find((q) => q.id === 'parcel')?.go(); if (t.purse.coins !== coins + 5) log.push('敲門送不到'); t.setHour(12); }
+    const rail = t.city.map.spots.find((q) => q.use === 'bridge'); t.place([rail.pos[0], 0.95, rail.pos[2] - 0.8], Math.PI); t.targets().find((q) => q.use === 'bridge').go(); run(3);
+    t.openMap(); if (!page.querySelector('canvas')) log.push('沒有地圖'); page.click();
+    return { log, done: t.done.size };
+  });
+  assert.deepEqual(deeds.log, []);
+  // 在城裡各處走動時的負擔
+  for (const [n, p, yaw, h] of [['street', [44, 0, 13.6], -1.57, 12], ['plaza', [68, 0, 18], -2.2, 12], ['bridge', [103.5, 0.95, 13.6], 1.2, 18], ['chapel', [165, 0, -6], 0, 8], ['night', [62, 0, 40], 0.3, 21]]) {
+    await pc.evaluate(([p, yaw, h]) => { const t = game.town; t.setHour(h); t.setWeather('clear'); t.place(p, yaw); for (let i = 0; i < 60; i++) t.advance(0.05, true); }, [p, yaw, h]);
+    await pc.waitForTimeout(900);
+    await pc.screenshot({ path: `${shots}city-${n}.png` });
+    assert.equal(await pc.evaluate('game.phase'), 'play', '關掉清單後不該跳出暫停');
+    const i = await pc.evaluate('game.info()');
+    console.log(n, i.calls, i.triangles);
+    assert.ok(i.triangles < 2000000 && i.calls < 650, `${n} 負擔過重：${i.calls} 次、${i.triangles} 面`);
+  }
   // 四種時段 × 四種天氣都畫得出來
   for (const [i, [h, w]] of [[7.4, 'fog'], [12.5, 'clear'], [17.4, 'wind'], [21, 'rain']].entries()) {
     await pc.evaluate(([h, w]) => { const t = game.town; t.setHour(h); t.setWeather(w); t.place([2.5, 0, 11.8], 0.5); for (let i = 0; i < 300; i++) t.advance(0.05, true); }, [h, w]);
@@ -59,7 +117,7 @@ try {
     await pc.screenshot({ path: `${shots}town-${i}.png` });
   }
   const info = await pc.evaluate('game.info()');
-  assert.ok(info.triangles < 1400000 && info.calls < 420, `負擔過重：${JSON.stringify(info)}`);
+  assert.ok(info.triangles < 2000000 && info.calls < 650, `負擔過重：${JSON.stringify(info)}`);
   await pc.evaluate("document.getElementById('stop').click()");
   await pc.getByRole('button', { name: '回主選單' }).click();
   await pc.getByRole('button', { name: '先去練習場' }).click();
@@ -72,6 +130,15 @@ try {
   await phone.waitForFunction("!document.getElementById('say').hidden");
   await phone.waitForTimeout(600);
   await phone.screenshot({ path: `${shots}town-phone.png` });
+  await phone.evaluate(() => { const t = game.town; t.endTalk(); t.setHour(12); t.place([68, 0, 18], -2.2, 0.1); });
+  await phone.waitForTimeout(1500);
+  const busy = await phone.evaluate('game.info()');
+  console.log('手機在廣場', busy.calls, busy.triangles);
+  assert.ok(busy.triangles < 900000 && busy.calls < 480, `手機負擔過重：${JSON.stringify(busy)}`);
+  await phone.locator('#mapBtn').tap();
+  await phone.waitForFunction("!document.getElementById('page').hidden");
+  await phone.screenshot({ path: `${shots}city-phone-map.png` });
+  await phone.locator('#shut').tap();
   await phone.locator('#stop').tap();
   await phone.waitForFunction("game.phase === 'pause'");
   await phone.screenshot({ path: `${shots}town-pause.png` });

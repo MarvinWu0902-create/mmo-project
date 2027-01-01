@@ -71,7 +71,7 @@ export class Person {
     root.position.set(r.pos[0], r.pos[1] + (h - hip + 0.1) * this.sit, r.pos[2]);
     root.rotation.y = r.yaw;
     const nap = act === 'nap' && seated;
-    this.bow += ((nap ? 0.62 : act === 'sweep' ? 0.2 : act === 'wipe' ? 0.24 : act === 'load' && !walking ? 0.5 : 0) - this.bow) * (1 - Math.exp(-4 * dt));
+    this.bow += ((nap ? 0.62 : act === 'sweep' ? 0.2 : act === 'pray' ? 0.3 : act === 'hammer' ? 0.28 : act === 'wipe' ? 0.24 : act === 'load' && !walking ? 0.5 : 0) - this.bow) * (1 - Math.exp(-4 * dt));
     b.spine!.rotateX(this.bow * 0.55); b.chest!.rotateX(this.bow * 0.45);
     if (act === 'play' && !walking) { const j = Math.abs(Math.sin(this.t * 5.2)); root.position.y += j * 0.12; }
     root.updateMatrixWorld(true);
@@ -93,13 +93,18 @@ export class Person {
     if (r.carry) { put('l', 0.17, 1.06, 0.3); put('r', -0.17, 1.06, 0.3); }
     else if (act === 'wipe') { const a = this.t * 2.6, rest = Math.sin(this.t * 0.35) > 0.55; put('r', rest ? -0.24 : -0.05 + Math.sin(a) * 0.2, 1.13 / this.k, rest ? 0.34 : 0.42 + Math.cos(a) * 0.06); put('l', 0.26, 1.13 / this.k, 0.36); }
     else if (act === 'sweep') { const a = Math.sin(this.t * 3.3); put('r', -0.05 + a * 0.16, 1.16, 0.26); put('l', 0.06 + a * 0.24, 0.9, 0.32); }
+    else if (act === 'hammer' && !walking) { const a = Math.max(0, Math.sin(this.t * 4.2)); put('r', -0.16, 0.92 + a * 0.42, 0.42 - a * 0.12); put('l', 0.14, 0.86, 0.42); }
+    else if (act === 'pray' && !walking) { put('l', 0.035, 1.2, 0.24); put('r', -0.035, 1.2, 0.24); }
+    else if (act === 'fish' && !walking) { const a = Math.sin(this.t * 0.7) * 0.02; put('l', 0.1, 1.02 + a, 0.34); put('r', -0.08, 0.95 + a, 0.24); }
+    else if (act === 'buy' && !walking && r.talking <= 0) { const a = Math.sin(this.t * 0.6) > 0.2 ? 1 : 0; put('r', -0.18, 1.05 + a * 0.12, 0.3 + a * 0.12); }
+    else if (act === 'tend' && !walking && r.talking <= 0) { const a = Math.sin(this.t * 0.31) > 0.1 ? Math.sin(this.t * 2.2) * 0.14 : 0; put('r', -0.18 + a, 1.13 / this.k, 0.38); put('l', 0.24, 1.13 / this.k, 0.36); }
     else if (act === 'load' && !walking) { put('l', 0.2, 0.72, 0.42); put('r', -0.2, 0.72, 0.42); }
     else if (seated && (act === 'drink' || act === 'sit' || act === 'chat' || nap) && r.talking <= 0) {
       const inside = r.pos[1] > 0.2;
       if (nap) { put('l', 0.12, table, 0.34); put('r', -0.12, table, 0.34); }
       else if (!inside) { put('l', 0.1, 0.56 / this.k, 0.26); put('r', -0.1, 0.56 / this.k, 0.26); }
       else { put('l', 0.18, table, 0.3); put('r', THREE.MathUtils.lerp(-0.16, -0.03, sip), THREE.MathUtils.lerp(table + 0.03, 1.16, sip), THREE.MathUtils.lerp(0.36, 0.17, sip), 1); }
-    } else if (act === 'guard' || (r.id === 'azhen' && !seated)) put('r', -0.3, 1.04, 0.16);
+    } else if (act === 'guard' || (this.armed && !seated && !walking)) put('r', -0.3, 1.04, 0.16);
     for (const s of ['l', 'r'] as const) {
       if (!used[s]) this.hold[s] = Math.max(0, this.hold[s] - dt * 3.5);
       const k = THREE.MathUtils.smoothstep(this.hold[s], 0, 1);
@@ -119,7 +124,7 @@ export class Person {
     }
     if (r.carry) { P.box.visible = true; P.box.position.copy(palm('l')).add(palm('r')).multiplyScalar(0.5).add(v(0, -0.2, 0.06)); }
     if (seated && act === 'drink' && r.pos[1] > 0.2 && r.talking <= 0) { P.mug.visible = true; P.mug.position.copy(palm('r')).add(v(0, -0.055, 0.03)); P.mug.rotation.set(-sip * 0.95, 0.3, 0); }
-    if (r.id === 'azhen' && !seated) { P.spear.visible = true; const g = palm('r'); P.spear.position.set(g.x, 1.13, g.z + 0.02); }
+    if (this.armed && !seated) { P.spear.visible = true; const g = palm('r'); P.spear.position.set(g.x, 1.13, g.z + 0.02); }
 
     // 看向玩家：頭先轉，身體不動
     const H = this.head.getWorldPosition(v()), to = eye.clone().sub(H), yaw = Math.atan2(to.x, to.z) - r.yaw, near = r.asked > 0 ? 1 : r.notice;
@@ -135,4 +140,6 @@ export class Person {
     this.sway.update(dt);
   }
   seatH = 0;
+  /** 拿長矛的守衛。 */
+  armed = false;
 }

@@ -666,6 +666,59 @@ def clips(sk):
     return out
 
 
+def posed(sk, a, c, t):
+    """依動作在 t 秒的姿勢移動頂點。"""
+    from forge.anim import euler
+    i = int(round(t / c['t'][-1] * (len(c['t']) - 1)))
+
+    def mat(q):
+        x, y, z, w = q
+        return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+    hip = sk.names[0]
+    R, P = sk.solve({j: mat(q[i]) for j, q in c['rot'].items()}, c['pos'][hip][i] - sk.pos[hip])
+    out, nor = np.zeros_like(a['P']), np.zeros_like(a['N'])
+    for k, w in enumerate(a['W']):
+        w = {w: 1.} if isinstance(w, str) else (w or {hip: 1.})
+        s = sum(w.values())
+        for j, v in w.items():
+            out[k] += v / s * (R[j] @ (a['P'][k] - sk.pos[j]) + P[j])
+            nor[k] += v / s * (R[j] @ a['N'][k])
+    return {**a, 'P': out, 'N': nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-6), 'W': [None] * len(a['W'])}
+
+
+def figures(out, tris):
+    """遠處的人影：四格走路加一格站立，含頭髮，不需要骨架。"""
+    styles = list(hair_styles().items())
+    g = Glb()
+    for spec in outfits():
+        p = Person(spec)
+        p.head()
+        spec['make'](p)
+        p.hands()
+        a = simplify(bake_ao(p.m.arrays(), strength=.4, reach=.12, rays=8, floor=False), 560, .07)
+        keep = [i for i, t in enumerate(a['T']) if a['M'][i] not in ('eyes', 'mouth')]
+        a['T'], a['M'] = a['T'][keep], a['M'][keep]
+        name, make = next(q for q in styles if q[0] == spec['hair'])
+        h = Hair(spec['color'], 3)
+        make(h)
+        hb = simplify(h.m.arrays(), 130, .05)
+        cs = {c['name']: c for c in clips(p.sk)}
+        for k, (n, t) in enumerate((('行走', 0), ('行走', .26), ('行走', .52), ('行走', .78), ('待機', 0))):
+            b = posed(p.sk, a, cs[n], t)
+            # 頭髮跟著頭部
+            hip = p.sk.names[0]
+            head = p.sk.pos['head']
+            q = {**hb, 'P': hb['P'] + head + [0, HC[1] - 1.392 + (cs[n]['pos'][hip][0][1] - p.sk.pos[hip][1]), 0]}
+            base = len(b['P'])
+            m = {f: np.concatenate([b[f], q[f]]) for f in ('P', 'N', 'C', 'UV', 'S', 'A')}
+            m['T'] = np.concatenate([b['T'], np.asarray(q['T']) + base])
+            m['M'] = np.array(['toon'] * len(m['T']))
+            m['W'] = [None] * len(m['P'])
+            g.mesh(f'{spec["id"]}-{k}', m)
+        tris[f'figure-{spec["id"]}'] = [len(a['T']) + len(hb['T'])]
+    g.save(out / 'figures.glb')
+
+
 def export(out):
     faces.export(out)
     tris, info = {}, []
@@ -676,7 +729,7 @@ def export(out):
         p.hands()
         a = bake_ao(p.m.arrays(), strength=.4, reach=.12, rays=16, floor=False)
         for i, (n, size) in enumerate(((0, 0), (5000, .02), (1200, .06))):
-            if i and spec['id'] != 'heling':
+            if i == 2 and spec['id'] != 'heling':
                 break
             b = a if i == 0 else simplify(a, n, size)
             g = Glb()
@@ -687,6 +740,7 @@ def export(out):
             g.save(out / f'person-{spec["id"]}{"" if i == 0 else f"-lod{i}"}.glb')
             tris.setdefault(spec['id'], []).append(len(b['T']))
         info.append({k: spec[k] for k in ('id', 'name', 'job', 'hair', 'color', 'eyes')})
+    figures(out, tris)
     # 第一人稱身體：沒有頭，避免擋住視線
     spec = next(q for q in outfits() if q['id'] == 'climber')
     p = Person(spec)
@@ -709,11 +763,14 @@ def export(out):
         make(h)
         a = bake_ao(h.m.arrays(), strength=.5, reach=.05, rays=12, floor=False)
         a['P'][:, 1] += HC[1] - 1.392      # 改以頭骨關節為原點
-        g = Glb()
-        g.skeleton(sk)
-        g.mesh(name, a, skinned=True)
-        g.save(out / f'hair-{i}.glb')
-        tris[name] = [len(a['T'])]
+        tris[name] = []
+        for q, n in enumerate((0, 1700)):
+            b = a if q == 0 or len(a['T']) <= n else simplify(a, n, .012)
+            g = Glb()
+            g.skeleton(sk)
+            g.mesh(name, b, skinned=True)
+            g.save(out / f'hair-{i}{"-lod1" if q else ""}.glb')
+            tris[name].append(len(b['T']))
     import json
     (out / 'people.json').write_text(json.dumps(dict(people=info, hair=list(hair_styles()), eyes=faces.EYES, mouths=faces.MOUTHS), ensure_ascii=False, indent=1) + '\n')
     return tris
