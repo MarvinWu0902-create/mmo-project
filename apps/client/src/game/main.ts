@@ -179,7 +179,7 @@ function menuTown(): void {
   const t = town!, row = (names: [string, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, run] of names) d.append(btn(n, () => { run(); play(); })); return d; };
   const all = Object.entries(DEEDS), left = all.length - t.done.size;
   panel('暫停', '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
-    el('h2', '換個時候'), row([['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
+    el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
     el('h2', `親手做過 ${t.done.size} / ${all.length}`), el('p', t.done.size ? all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、') : '還沒有碰過任何東西', 'list'), el('p', left ? `還有 ${left} 件沒試過` : '全部試過了', 'list'),
     help());

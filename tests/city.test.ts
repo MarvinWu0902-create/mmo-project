@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { converse, DEEDS, GOODS, PARCELS, TABOO, TOMES, type Scene } from '@hengmu/content';
-import { buildCity, land, populate, SIZE, Town, type Stroll, type Template, type TownMap } from '@hengmu/core';
+import { converse, CURIOS, DEEDS, FEASTS, GOODS, HELP, PARCELS, SIGHTS, TABOO, TOMES, type Scene } from '@hengmu/content';
+import { agenda, buildCity, feastOf, interior, land, LANDMARKS, openDay, populate, RECIPES, SCENES, SIZE, Town, type Stroll, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown;
 const base = json('street') as TownMap, parts = json('city') as Record<string, Template>;
 const city = buildCity(base, parts), people = populate(city, 495);
+openDay(city, parts, people, null, 1);
 const IDLE: Stroll = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: false };
 
 test('城的規模：面積為街角的一百倍，房屋、商店與居民都到齊', () => {
@@ -35,11 +36,42 @@ test('不是複製貼上：每棟房子都不同，左鄰右舍也不相像', ()
   const heights = city.homes.map((h) => h.y);
   expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(8);
 });
-test('街上隨時有事發生，而且各區不同', () => {
-  for (const h of [7.5, 10, 13, 17, 20]) expect(city.scenes.filter((s) => s.from <= h && s.to > h).length, `${h} 點`).toBeGreaterThan(8);
-  expect(new Set(city.scenes.map((s) => s.kind)).size).toBeGreaterThan(16);
-  for (const s of city.scenes) expect(s.cast.length, s.kind).toBeGreaterThan(0);
+test('二十五間室內都不同，家具全部放得下，走道不被擋住', () => {
+  const inside = city.homes.filter((h) => h.spec.front);
+  expect(inside.length).toBe(RECIPES.length);
+  const looks = inside.map((h) => { const i = interior(h.spec); expect(i.missing, h.spec.name).toEqual([]); expect(i.pieces.length, h.spec.name).toBeGreaterThan(h.spec.name === '空屋' ? 3 : 5); return [h.spec.w, h.spec.d, h.spec.front!.recipe.plan, h.spec.front!.recipe.floor, h.spec.front!.recipe.tone.join(), i.pieces.map((p) => p.k).sort().join()].join('|'); });
+  expect(new Set(looks).size).toBe(RECIPES.length);
+  // 同類的店，家具組合至少三成不一樣
+  for (const a of RECIPES) for (const b of RECIPES) if (a !== b && a.kind === b.kind) { const set = (q: typeof a) => new Set([...q.back, ...q.left, ...q.right, ...q.mid, ...q.hang]), x = set(a), y = set(b), both = [...x].filter((k) => y.has(k)).length; expect(both / new Set([...x, ...y]).size, `${a.name}、${b.name}`).toBeLessThan(0.7); }
+  const t = new Town(city.map, 1, city.rooms);
+  for (const q of city.rooms) for (const p of q.way.slice(0, -1)) { const n = city.map.nodes[`t${q.id}`]!; expect(t.ground.clear(n, q.way[0]!, q.y0 + 0.1, 0.17), `${q.name} 進櫃檯`).toBe(true); void p; }
+  for (const q of RECIPES) expect(CURIOS[q.name]?.length, q.name).toBeGreaterThan(1);
 });
+test('街上隨時有事發生，每天都不一樣', () => {
+  for (const h of [7.5, 10, 13, 17, 20]) expect(city.scenes.filter((s) => s.from <= h && s.to > h).length, `${h} 點`).toBeGreaterThan(8);
+  for (const s of city.scenes) { expect(s.cast.length, s.kind).toBeGreaterThan(0); expect(HELP[s.kind], s.kind).toBeDefined(); }
+  for (let d = 1; d < 13; d++) {
+    const a = agenda(city.sites, d), b = agenda(city.sites, d + 1);
+    expect(new Set([...a.values()]).size, `第 ${d} 天`).toBeGreaterThan(SCENES.length * 0.75);
+    expect([...a].filter(([id, k]) => b.get(id) === k).length / a.size, `第 ${d} 天與隔天`).toBeLessThan(0.2);
+  }
+  expect([1, 2, 3, 4, 5, 6].map(feastOf)).toEqual([null, '風箏日', null, '花祭', null, '提燈節']);
+  for (const k of LANDMARKS) expect(SIGHTS[k.id]!.length).toBeGreaterThan(1);
+  for (const t of [...Object.values(CURIOS).flat(), ...Object.values(SIGHTS).flat(), ...Object.values(FEASTS), ...Object.values(HELP).flatMap((h) => [...h.lines, h.after]), ...SCENES.flatMap((k) => k.lines)]) for (const w of TABOO) expect(t).not.toContain(w);
+});
+test('下雨時街頭散場，雨停後回來', () => {
+  const t = new Town(city.map, 5, city.rooms, people);
+  t.hour = 12; t.settle(320); t.player.pos = [90, 0, 27];
+  const at = () => t.residents.filter((r) => r.task?.out && r.act !== 'walk').length, before = at();
+  expect(before).toBeGreaterThan(60);
+  t.pace = 0; t.setWeather('rain');
+  for (let i = 0; i < 60 * 70; i++) t.step(1 / 60, IDLE);
+  expect(at()).toBeLessThan(before * 0.1);
+  expect(t.residents.filter((r) => r.act === 'shelter').length).toBeGreaterThan(40);
+  t.setWeather('clear');
+  for (let i = 0; i < 60 * 160; i++) t.step(1 / 60, IDLE);
+  expect(at()).toBeGreaterThan(before * 0.6);
+}, 60000);
 test('同一個種子得到同一座城', () => {
   expect(JSON.stringify(buildCity(base, parts).placed)).toBe(JSON.stringify(city.placed));
 });
@@ -66,8 +98,9 @@ test('從街角走到廣場、過橋、上燈堂臺', () => {
   go(`t${shop.id}`, 'chapelN');
   expect(t.room?.id).toBe(shop.id);
 });
-test('五百名居民過完一天，沒有人卡住，計算也夠快', () => {
+test.each([1, 4, 6])('五百名居民過完第 %i 天，沒有人卡住，計算也夠快', (day) => {
   const t = new Town(city.map, 3, city.rooms, people);
+  openDay(city, parts, people, t, day);
   t.player.pos = [90, 0, 27];
   const walk = new Map<string, number>(), stuck = new Map<string, string>();
   let busy = 0, outdoors = 0, n = 0;

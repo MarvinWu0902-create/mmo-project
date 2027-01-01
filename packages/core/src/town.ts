@@ -23,7 +23,7 @@ export interface TownMap {
 export type Weather = 'clear' | 'fog' | 'rain' | 'wind';
 export const WEATHERS: Weather[] = ['clear', 'fog', 'rain', 'wind'];
 export interface Stroll { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean }
-export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug'; id?: string; at?: V3; on?: boolean }
+export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn'; id?: string; at?: V3; on?: boolean }
 
 const STEP = 0.42, R = 0.27, RAD = Math.PI / 180;
 
@@ -46,21 +46,29 @@ function on(f: TownMap['floors'][number], x: number, z: number): boolean {
 }
 
 interface Solid { x: number; y: number; z: number; hx: number; hy: number; hz: number; c: number; s: number }
+const solid = ([x, y, z, hx, hy, hz, a]: number[]): Solid => ({ x: x!, y: y!, z: z!, hx: hx!, hy: hy!, hz: hz!, c: Math.cos(a! * RAD), s: Math.sin(a! * RAD) });
+function enter(g: Grid<Solid>, s: Solid): void { const ex = Math.abs(s.c) * s.hx + Math.abs(s.s) * s.hz + 0.7, ez = Math.abs(s.s) * s.hx + Math.abs(s.c) * s.hz + 0.7; g.add(s, s.x - ex, s.x + ex, s.z - ez, s.z + ez); }
 export class Ground {
   readonly solids: Solid[];
   private readonly near = new Grid<Solid>();
+  /** 當天才擺出來的東西。 */
+  private loose: Solid[] = [];
+  private extra = new Grid<Solid>();
   private readonly decks = new Grid<TownMap['floors'][number]>();
   private readonly slopes = new Grid<TownMap['ramps'][number]>();
   private readonly links = new Map<string, [string, number][]>();
   constructor(readonly map: TownMap) {
-    this.solids = map.solids.map(([x, y, z, hx, hy, hz, a]) => ({ x: x!, y: y!, z: z!, hx: hx!, hy: hy!, hz: hz!, c: Math.cos(a! * RAD), s: Math.sin(a! * RAD) }));
-    for (const s of this.solids) { const ex = Math.abs(s.c) * s.hx + Math.abs(s.s) * s.hz + 0.7, ez = Math.abs(s.s) * s.hx + Math.abs(s.c) * s.hz + 0.7; this.near.add(s, s.x - ex, s.x + ex, s.z - ez, s.z + ez); }
+    this.solids = map.solids.map(solid);
+    for (const s of this.solids) enter(this.near, s);
     for (const f of map.floors) this.decks.add(f, f.x0 - 0.3, f.x1 + 0.3, f.z0 - 0.3, f.z1 + 0.3);
     for (const f of map.ramps) this.slopes.add(f, f.x0, f.x1, f.z0, f.z1);
     const join = (a: string, b: string) => { const p = map.nodes[a], q = map.nodes[b]; if (!p || !q) throw new Error(`路線缺少節點 ${a} 或 ${b}`); const d = Math.hypot(p[0] - q[0], p[1] - q[1]); (this.links.get(a) ?? this.links.set(a, []).get(a)!).push([b, d]); };
     for (const [a, b] of map.edges) { join(a, b); join(b, a); }
   }
 
+  /** 換掉當天的障礙物。 */
+  swap(list: number[][]): void { this.loose = list.map(solid); this.extra = new Grid(); for (const s of this.loose) enter(this.extra, s); }
+  private around(x: number, z: number): readonly Solid[] { const a = this.near.at(x, z), b = this.extra.at(x, z); return b.length ? [...a, ...b] : a; }
   private base(x: number, z: number): number { return this.map.land?.(x, z) ?? 0; }
   /** 腳下的高度：不超過一步的最高平面。 */
   height(x: number, z: number, y: number): number {
@@ -72,7 +80,7 @@ export class Ground {
       if (v <= top) h = Math.max(h, v);
     }
     // 跳得上去的箱子與桶子也能站
-    for (const s of this.near.at(x, z)) { const t = s.y + s.hy; if (t > h && t <= y + 0.12 && this.inside(s, x, z, 0.02)) h = t; }
+    for (const s of this.around(x, z)) { const t = s.y + s.hy; if (t > h && t <= y + 0.12 && this.inside(s, x, z, 0.02)) h = t; }
     return h;
   }
 
@@ -99,7 +107,7 @@ export class Ground {
     const b = this.map.bounds;
     for (let k = 0; k < 3; k++) {
       let moved = false;
-      const list = this.near.at(x, z);
+      const list = this.around(x, z);
       for (let n = 0; n < list.length + extra.length; n++) {
         const s = n < list.length ? list[n]! : extra[n - list.length]!;
         if (s.y + s.hy <= y + STEP * (s.hy * 2 > 0.5 ? 0.3 : 1) || s.y - s.hy >= y + tall) continue;
@@ -160,9 +168,9 @@ export class Ground {
   }
 }
 
-export type Doing = 'idle' | 'walk' | 'wipe' | 'sweep' | 'drink' | 'sit' | 'chat' | 'guard' | 'look' | 'play' | 'wave' | 'load' | 'nap' | 'home' | 'hammer' | 'pray' | 'fish' | 'read' | 'buy' | 'tend' | 'lute' | 'dance' | 'clap' | 'tell' | 'listen' | 'drill' | 'hang' | 'argue' | 'chop' | 'crouch' | 'feast' | 'paint' | 'cover' | 'doze' | 'write' | 'stretch' | 'lantern';
+export type Doing = 'idle' | 'walk' | 'wipe' | 'sweep' | 'drink' | 'sit' | 'chat' | 'guard' | 'look' | 'play' | 'wave' | 'load' | 'nap' | 'home' | 'hammer' | 'pray' | 'fish' | 'read' | 'buy' | 'tend' | 'lute' | 'dance' | 'clap' | 'tell' | 'listen' | 'drill' | 'hang' | 'argue' | 'chop' | 'crouch' | 'feast' | 'paint' | 'cover' | 'doze' | 'write' | 'stretch' | 'lantern' | 'kite' | 'shelter';
 /** 一段行程：走到某處、做某事、做多久。seat 為座位附近的座標；face 為面向的座標。 */
-export interface Task { at: string; act: Doing; time: number; seat?: [number, number]; face?: [number, number]; carry?: boolean; run?: boolean; stand?: [number, number][]; cart?: boolean }
+export interface Task { at: string; act: Doing; time: number; seat?: [number, number]; face?: [number, number]; carry?: boolean; run?: boolean; stand?: [number, number][]; cart?: boolean; /** 露天的事，下雨就散。 */ out?: boolean }
 export interface Plan { from: number; tasks: Task[] }
 
 const BAR: Task[] = [
@@ -222,6 +230,10 @@ export class Resident {
   get carry(): boolean { return this.task.carry === true && this.act === 'walk'; }
   get seated(): boolean { return this.seat !== null && this.path.length === 0; }
 
+  /** 帶傘出門的人。 */
+  get brolly(): boolean { return this.lane !== 0 && Math.abs(this.lane * 1000) % 10 < 5; }
+  /** 新的一天：重新挑行程。昨天的座位可能已經收走。 */
+  renew(fixed: number): void { if (this.seat !== null && this.seat >= fixed) { this.seat = null; this.path = []; } this.plan = -1; if (this.task?.out) { this.from = []; this.choose(); } }
   /** 依時間挑選行程；天氣不好時，戶外閒坐的人會進屋。 */
   private choose(): void {
     const h = this.town.hour;
@@ -229,6 +241,8 @@ export class Resident {
     if (p < 0) p = this.life.plans.length - 1;
     if (p !== this.plan) { this.plan = p; this.index = -1; }
     const list = this.life.plans[p]!.tasks;
+    // 下雨時，露天的事先散了，找最近的屋簷躲
+    if (this.lane && this.town.rain > 0.35 && (list[(this.index + 1) % list.length]!.out || (!this.brolly && ['chat', 'look', 'play'].includes(list[(this.index + 1) % list.length]!.act)))) { this.go({ at: this.town.eaves(this.pos), act: 'shelter', time: 14, run: true }); return; }
     for (let k = 0; k < list.length; k++) {
       this.index = (this.index + 1) % list.length;
       const q = list[this.index]!;
@@ -284,7 +298,7 @@ export class Resident {
     if (next) {
       const last = this.path.length === 1, gx = next[0] - this.pos[0], gz = next[1] - this.pos[2], g = Math.hypot(gx, gz);
       if (g < (last ? 0.06 : 0.25)) { this.path.shift(); this.stuck = 0; if (!this.path.length) this.arrive(); return; }
-      let want = this.life.speed * (this.task.run && town.rain < 0.3 ? 1.7 : 1) * (last ? clamp(g * 2.2, 0.35, 1) : 1);
+      let want = this.life.speed * (this.task.run && (town.rain < 0.3 || this.task.act === 'shelter') ? 1.7 : 1) * (last ? clamp(g * 2.2, 0.35, 1) : 1);
       let a = Math.atan2(gx, gz);
       // 玩家擋在前面：先側身讓路，真的過不去就停下來
       const ahead = same && d < 1.25 && Math.abs(turn(a, toward)) < 1.0;
@@ -312,7 +326,7 @@ export class Resident {
     else if (this.task.face && this.act !== 'walk') this.face(Math.atan2(this.task.face[0] - this.pos[0], this.task.face[1] - this.pos[2]), dt, 4);
     if (this.voice <= 0 && this.act === 'chat') { this.voice = 2.2 + town.rng.next() * 3; this.talking = 1.5; town.say('say', this.id, this.pos); }
     if (this.voice <= 0 && this.act === 'sweep') { this.voice = 0.95; town.say('sweep', this.id, this.pos); }
-    if (this.t > this.task.time) this.choose();
+    if (this.t > this.task.time || (this.task.out && town.rain > 0.5)) this.choose();
   }
   private seatNear(): boolean { return this.seat !== null && this.path.length === 1; }
   private arrive(): void {
@@ -326,6 +340,7 @@ export class Resident {
 export interface Seat { id: string; pos: V3; yaw: number; h: number; by: string | null }
 export interface Door { id: string; pos: V3; mid: V3; yaw: number; w: number; max: number; open: boolean; k: number; hold: number }
 
+const chair = (s: Spot): Seat => ({ id: s.id!, pos: s.pos, yaw: s.yaw, h: s.h!, by: null });
 export class Town {
   readonly ground: Ground;
   readonly rng: Rng;
@@ -344,13 +359,30 @@ export class Town {
   private events: TownEvent[] = [];
   private lean = 0;
   private beat = 0;
+  private readonly fixed: number;
+  private readonly porches: [string, number, number][];
+  /** 第幾天。 */
+  day = 1;
+  /** 最近的門口。 */
+  eaves(p: V3): string { let best = 1e9, out = 'plaza'; for (const [k, x, z] of this.porches) { const d = Math.hypot(x - p[0], z - p[2]); if (d < best) { best = d; out = k; } } return out; }
+  /** 換上今天的障礙物與座位。 */
+  renew(solids: number[][], spots: Spot[]): void {
+    if (this.player.seat !== null && this.player.seat >= this.fixed) this.sit(null);
+    this.ground.swap(solids);
+    this.seats.length = this.fixed; this.seats.push(...spots.filter((s) => s.kind === 'seat').map(chair));
+    for (const r of this.residents) r.renew(this.fixed);
+    for (const s of this.seats) if (s.by && s.by !== 'player' && !this.residents.some((r) => r.id === s.by && r.seat !== null && this.seats[r.seat] === s)) s.by = null;
+    const [x, z] = this.ground.push(this.player.pos[0], this.player.pos[2], this.player.pos[1], 1.6, R); this.player.pos[0] = x; this.player.pos[2] = z;
+  }
 
   constructor(map: TownMap, seed = 1, rooms?: Room[], readonly people: readonly Citizen[] = []) {
     const m = map.inside;
-    this.rooms = rooms ?? [{ id: 'inn', kind: 'inn', name: '餘燈', ...m, y0: 0.2, top: 6.1, turn: [(m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, 1, 0], hw: (m.x1 - m.x0) / 2, hd: (m.z1 - m.z0) / 2 }];
+    this.rooms = rooms ?? [{ id: 'inn', kind: 'inn', name: '餘燈', ...m, y0: 0.2, top: 6.1, turn: [(m.x0 + m.x1) / 2, (m.z0 + m.z1) / 2, 1, 0], hw: (m.x1 - m.x0) / 2, hd: (m.z1 - m.z0) / 2, way: [], recipe: null }];
     this.ground = new Ground(map);
     this.rng = new Rng(seed);
-    this.seats = map.spots.filter((s) => s.kind === 'seat').map((s) => ({ id: s.id!, pos: s.pos, yaw: s.yaw, h: s.h!, by: null }));
+    this.seats = map.spots.filter((s) => s.kind === 'seat').map(chair);
+    this.fixed = this.seats.length;
+    this.porches = Object.entries(map.nodes).filter(([k]) => /^db\d/.test(k)).map(([k, p]) => [k, p[0], p[1]]);
     this.doors = map.doors.map((d) => {
       const a = d.yaw * RAD;
       return { id: d.id, pos: d.pos, yaw: d.yaw, w: d.w, max: d.open, mid: [d.pos[0] + (Math.cos(a) * d.w) / 2, d.pos[1], d.pos[2] - (Math.sin(a) * d.w) / 2], open: false, k: 0, hold: 0 };
@@ -425,6 +457,7 @@ export class Town {
     this.time += dt;
     const before = this.hour;
     this.hour = (this.hour + (dt / 60) * this.pace) % 24;
+    if (before < 4 && this.hour >= 4) { this.day++; this.say('dawn'); }
     if (before < 18 && this.hour >= 18) this.light(true);
     if (before < 6.2 && this.hour >= 6.2) this.light(false);
     this.next -= (dt / 60) * this.pace;

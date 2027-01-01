@@ -98,14 +98,37 @@ try {
     const rail = t.city.map.spots.find((q) => q.use === 'bridge'); t.place([rail.pos[0], 0.95, rail.pos[2] - 0.8], Math.PI); t.targets().find((q) => q.use === 'bridge').go(); run(3);
     // 街頭場景可以停下來看
     { t.setHour(12); const s = t.city.scenes.find((q) => q.from < 11 && q.to > 13); t.place([s.x + 0.6, s.y, s.z + 2], 0); run(0.1); const g = t.targets().find((q) => q.use === 'scene'); if (!g) log.push('場景看不到'); else { g.go(); if (!t.done.has('scene')) log.push('場景沒有反應'); } }
+    // 每間店的怪東西、每座地標都看得到；每種場景都能幫忙，而且隔天換新
+    t.setWeather('clear'); t.town.rain = 0;
+    for (const r of t.city.rooms) { if (r.id === 'inn') continue; const q = t.city.map.spots.find((z) => z.id === `curio@${r.id}`); near(q.pos); run(0.05); const g = t.targets().find((z) => z.id === q.id); if (!g) { log.push(`${r.name} 的怪東西碰不到`); continue; } g.go(); run(1.5); }
+    for (const k of t.city.landmarks) { const q = t.city.map.spots.find((z) => z.id === `mark#${k.id}`); near(q.pos); run(0.05); const g = t.targets().find((z) => z.id === q.id); if (!g) log.push(`${k.name} 碰不到`); else g.go(); }
+    const helped = new Set(), yesterday = JSON.stringify(t.city.scenes.map((q) => q.kind));
+    for (let d = 0; d < 6; d++) {
+      for (const h of [8, 13, 18.5]) {
+        t.setHour(h); t.town.rain = 0; t.setWeather('clear');
+        for (const q of t.city.scenes) {
+          if (helped.has(q.kind) || h < q.from + 0.3 || h >= q.to - 0.3) continue;
+          t.purse.coins = 20; near([q.x, 0, q.z + 0.4]); run(0.05);
+          t.targets().find((z) => z.id === q.id)?.go(); run(0.1);
+          const g = t.targets().find((z) => z.id === q.id && z.use === 'help'); if (!g) continue;
+          g.go(); run(2.6); if (t.helped.has(q.id)) helped.add(q.kind);
+        }
+      }
+      if (t.festival.today) { t.setHour(t.festival.today === '提燈節' ? 20.5 : 12.5); const r = t.town.residents.find((q) => q.task?.out && ['kite', 'lantern', 'dance'].includes(q.act)); if (!r) log.push(`${t.festival.today} 沒有人過節`); else { t.place([r.pos[0], r.pos[1], r.pos[2] + 1.5], 0); run(0.2); } }
+      t.nextDay();
+    }
+    if (JSON.stringify(t.city.scenes.map((q) => q.kind)) === yesterday) log.push('隔天街上沒有變化');
+    if (helped.size < 27) log.push(`只有 ${helped.size} 種場景幫得上忙：${[...helped]}`);
+    for (const k of ['scene', 'help', 'curio', 'landmark', 'feast']) if (!t.done.has(k)) log.push(`${k} 沒有完成`);
+    t.town.day = 1; t.turn(); t.setHour(12);
     t.openMap(); if (!page.querySelector('canvas')) log.push('沒有地圖'); page.click();
     return { log, done: t.done.size };
   });
   assert.deepEqual(deeds.log, []);
   await pc.waitForTimeout(1000);
   // 在城裡各處走動時的負擔
-  for (const [n, p, yaw, h] of [['street', [30, 0, 11.5], -1.5, 12], ['plaza', [62, 0, 23], -1.9, 12], ['bridge', [103.5, 0.95, 22], 0.3, 17.5], ['chapel', [165, 11, -16], 0, 8], ['hill', [150, 6.5, 10.5], -0.8, 18], ['forge', [42, 1, -19], -1.0, 9], ['roots', [40, 3, -89], -1.3, 14], ['wheat', [30, 0.5, 50], 1.6, 10], ['night', [62, 0, 40], 0.3, 21]]) {
-    await pc.evaluate(([p, yaw, h]) => { const t = game.town; t.setHour(h); t.setWeather('clear'); t.place(p, yaw); for (let i = 0; i < 60; i++) t.advance(0.05, true); }, [p, yaw, h]);
+  for (const [n, p, yaw, h, day] of [['street', [30, 0, 11.5], -1.5, 12], ['plaza', [62, 0, 23], -1.9, 12], ['bridge', [103.5, 0.95, 22], 0.3, 17.5], ['chapel', [165, 11, -16], 0, 8], ['hill', [150, 6.5, 10.5], -0.8, 18], ['forge', [42, 1, -19], -1.0, 9], ['roots', [40, 3, -89], -1.3, 14], ['wheat', [30, 0.5, 50], 1.6, 10], ['night', [62, 0, 40], 0.3, 21], ['lanterns', [26, 0, 13.4], -1.3, 20.5, 6], ['flowers', [62, 0, 23], -1.9, 12, 4], ['kites', [150, 2, 62], -2.4, 12.4, 2]]) {
+    await pc.evaluate(([p, yaw, h, day]) => { const t = game.town; if (t.town.day !== (day ?? 1)) { t.town.day = day ?? 1; t.turn(); } t.setHour(h); t.setWeather('clear'); t.place(p, yaw); for (let i = 0; i < 60; i++) t.advance(0.05, true); }, [p, yaw, h, day]);
     await pc.waitForTimeout(900);
     await pc.screenshot({ path: `${shots}city-${n}.png` });
     assert.equal(await pc.evaluate('game.phase'), 'play', '關掉清單後不該跳出暫停');
