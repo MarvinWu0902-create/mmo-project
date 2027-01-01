@@ -26,9 +26,6 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let arena = new Arena('practice', 1);
 let mode: Mode = 'practice';
 let phase: 'load' | 'menu' | 'play' | 'pause' | 'dead' = 'load';
-/** 滑鼠確實鎖在畫面裡。遊戲自己放開時先清掉，之後才到的通知就不會被當成玩家按了 Esc。 */
-let held = false;
-const free = (): void => { held = false; document.exitPointerLock?.(); };
 const meadow = new THREE.Group();
 /** 目前在草原測試場，還是餘燈街角。 */
 let place: 'field' | 'town' = 'field';
@@ -119,8 +116,6 @@ function begin(m: Mode): void {
 // ---- 餘燈街角 ----
 function talk(name: string, text: string): void { $('say').hidden = !text; $('who').textContent = name; $('words').textContent = text; }
 let noteAt = 0, reading = false;
-/** 開關清單時滑鼠鎖定會短暫中斷，這段時間不算離開遊戲。 */
-let sheetAt = -9999;
 function note(text: string): void { tip(text); noteAt = elapsed + 2.2 + text.length * 0.11; }
 function page(title: string, text: string[]): void {
   reading = true;
@@ -141,12 +136,11 @@ function page(title: string, text: string[]): void {
 function sheet(title: string, nodes: HTMLElement[]): () => void {
   reading = true;
   input.enabled = false; input.clear();
-  sheetAt = performance.now();
-  free();
+  input.unlock();
   $('pageTitle').textContent = title;
   $('pageText').replaceChildren(...nodes);
   $('page').hidden = false;
-  const shut = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; sheetAt = performance.now(); if (phase === 'play') { input.enabled = true; void input.lock(); } };
+  const shut = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; if (phase === 'play') { input.enabled = true; input.lock(); } };
   const key = (e: KeyboardEvent) => { if (['Escape', 'KeyM', set.keys.use].includes(e.code)) { e.preventDefault(); e.stopPropagation(); shut(); } };
   addEventListener('keydown', key, true);
   $('page').onclick = (e) => { const t = e.target as HTMLElement; if (t.id === 'page' || t.id === 'shut') shut(); };
@@ -198,7 +192,7 @@ function play(): void {
   document.body.classList.toggle('touch', input.touch);
   document.body.classList.toggle('flip', set.left);
   (document.activeElement as HTMLElement | null)?.blur();
-  void input.lock();
+  input.lock();
 }
 /** 最近一次暫停的原因，供測試查看。 */
 let why = '';
@@ -207,10 +201,10 @@ function pause(by: unknown = ''): void {
   why = typeof by === 'string' ? by : 'button';
   phase = 'pause';
   input.enabled = false; input.clear();
-  free();
+  input.unlock();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { held = true; if (phase !== 'play' || reading) free(); return; } const lost = held; held = false; if (lost && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause('mouse'); });
+input.onLost = () => { if (phase === 'play' && !reading) pause('mouse'); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause('hidden'); sound.hush(true); } else sound.hush(false); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause('key'); });
 $('stop').onclick = pause;
@@ -252,7 +246,7 @@ function menuPause(): void {
 function menuDead(): void {
   phase = 'dead';
   input.enabled = false; input.clear();
-  free();
+  input.unlock();
   const s = arena.score, most = Object.entries(hurtBy).sort((a, b) => b[1] - a[1])[0];
   const n = most?.[1] ?? 0;
   const advice = most?.[0] === 'leap' ? `撲擊命中你 ${n} 次。狼壓低身體時地面會出現路線，變紅代表方向已鎖定，這時往側邊閃。`
