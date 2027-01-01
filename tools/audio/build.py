@@ -1,0 +1,289 @@
+"""音效與配樂：全部以程式合成。python3 tools/audio/build.py"""
+import math
+import pathlib
+import subprocess
+
+import numpy as np
+from scipy.signal import butter, fftconvolve, sosfilt
+
+SR = 44100
+OUT = pathlib.Path(__file__).resolve().parents[2] / 'apps/client/public/audio'
+rng = np.random.default_rng(312)
+T = lambda d: np.arange(int(d * SR)) / SR
+noise = lambda d: rng.standard_normal(int(d * SR))
+
+
+def band(x, lo, hi, order=2):
+    return sosfilt(butter(order, [lo, hi], 'band', fs=SR, output='sos'), x)
+
+
+def low(x, f, order=2):
+    return sosfilt(butter(order, f, 'low', fs=SR, output='sos'), x)
+
+
+def env(d, a, r, curve=3.):
+    t = T(d)
+    return np.minimum(1, t / max(a, 1e-4)) * np.exp(-np.maximum(0, t - a) / r * curve)
+
+
+def add(buf, x, at=0., g=1.):
+    i = int(at * SR)
+    n = min(len(x), len(buf) - i)
+    if n > 0:
+        buf[i:i + n] += x[:n] * g
+    return buf
+
+
+# ---- 基本發聲體 ----
+def struck(d, f, ratios, decay, bright=1.):
+    """敲擊體：不成整數倍的泛音各自衰減。金屬長、木頭短。"""
+    t = T(d)
+    out = np.zeros(len(t))
+    for i, r in enumerate(ratios):
+        out += np.sin(math.tau * f * r * t + rng.uniform(0, 6)) * np.exp(-t / (decay / (1 + i * .55))) * bright ** i / (1 + i * .35)
+    return out
+
+
+METAL = [1, 1.51, 2.29, 2.74, 3.76, 5.07, 6.41, 8.2]
+WOOD = [1, 1.72, 2.61, 3.9]
+
+
+def metal(f=1180, d=1.4, decay=.5):
+    return struck(d, f, METAL, decay, .86) * .5 + band(noise(d), 3000, 9500) * env(d, .0005, .03) * .8
+
+
+def wood(f=190, d=.4, decay=.075):
+    return struck(d, f, WOOD, decay, .7) + low(noise(d), 1500) * env(d, .0005, .03) * .9
+
+
+def whoosh(d, f0, f1, width=.6, peak=.55):
+    """掃過的風聲：帶通頻率隨時間移動。"""
+    n = noise(d)
+    out = np.zeros(len(n))
+    steps = 24
+    L = len(n) // steps
+    win = np.hanning(2 * L)
+    for k in range(steps - 1):
+        u = (k + 1) / steps
+        f = f0 * (f1 / f0) ** math.sin(u * math.pi)
+        seg = band(n[k * L:k * L + 2 * L], f * (1 - width / 2), min(f * (1 + width / 2), 18000)) * win
+        out[k * L:k * L + 2 * L] += seg * math.exp(-((u - peak) / .2) ** 2)
+    return out
+
+
+def step(kind):
+    d = .36
+    heel, toe = env(d, .002, .055), np.roll(env(d, .004, .07), int(.085 * SR))
+    toe[:int(.085 * SR)] = 0
+    shape = heel + .55 * toe
+    if kind == '草':
+        return band(noise(d), 1800, 7500) * shape * .55 + low(noise(d), 260) * heel * 1.6
+    if kind == '土':
+        return low(noise(d), 620) * shape * 2.1 + band(noise(d), 1500, 4200) * shape * .12
+    if kind == '石':
+        return band(noise(d), 900, 5200) * env(d, .0008, .022) + add(np.zeros(int(d * SR)), struck(.1, 620, WOOD, .016)) * .8 + band(noise(d), 1500, 6000) * toe * .28
+    if kind == '木':
+        return add(np.zeros(int(d * SR)), wood(128, .3, .06)) * .9 + band(noise(d), 600, 2200) * toe * .25
+    if kind == '水':
+        x = band(noise(d), 500, 3600) * (env(d, .01, .13) + .5 * toe)
+        for _ in range(7):
+            f, L = rng.uniform(600, 1700), .05
+            t = T(L)
+            add(x, np.sin(math.tau * (f * t + f * 5 * t * t)) * np.hanning(len(t)), rng.uniform(.02, .25), .3)
+        return x
+    x = low(noise(d), 480) * shape * 1.8          # 泥
+    t = T(.13)
+    return add(x, np.sin(math.tau * (140 * t + 1100 * t * t)) * np.hanning(len(t)), .1, .5)
+
+
+def loop(make, d, fade=1.5):
+    """頭尾交疊，讓環境音沒有接縫。"""
+    x = make(d + fade)
+    n, k = int(d * SR), int(fade * SR)
+    w = np.sqrt(np.linspace(0, 1, k))
+    x[:k] = x[:k] * w + x[n:n + k] * w[::-1]
+    return x[:n]
+
+
+def wind(d):
+    t = T(d)
+    gust = .45 + .3 * np.sin(math.tau * t / 7.3) + .25 * np.sin(math.tau * t / 3.1 + 1)
+    return low(noise(d), 420) * gust * 1.5 + band(noise(d), 700, 1500) * np.clip(gust - .35, 0, 1) * .55 + band(noise(d), 3500, 8000) * np.clip(gust - .5, 0, 1) * .13
+
+
+def water(d):
+    x = band(noise(d), 300, 2400) * .32
+    for _ in range(int(d * 34)):
+        f, L = rng.uniform(420, 1900), rng.uniform(.03, .09)
+        t = T(L)
+        add(x, np.sin(math.tau * (f * t + f * rng.uniform(1, 5) * t * t)) * np.hanning(len(t)), rng.uniform(0, d - .1), rng.uniform(.05, .32))
+    return x
+
+
+def growl(d=1.7):
+    t = T(d)
+    f = 62 + 9 * np.sin(math.tau * 1.3 * t) + np.cumsum(rng.standard_normal(len(t))) * .004
+    ph = np.cumsum(f) / SR * math.tau
+    saw = sum(np.sin(ph * k) / k for k in range(1, 22))
+    am = .55 + .45 * np.sin(math.tau * 27 * t + 2 * np.sin(math.tau * 3 * t))
+    x = (saw * .7 + noise(d) * .22) * am
+    x = band(x, 180, 520) * 1.1 + band(x, 900, 1500) * .5 + low(x, 160) * .6
+    return x * np.minimum(1, t / .18) * np.minimum(1, (d - t) / .4)
+
+
+def charge():
+    """起手式成立：琥珀線由低到高亮起。"""
+    d = .9
+    t = T(d)
+    x = np.zeros(len(t))
+    for k, r in enumerate((1, 1.5, 2, 3, 4.02)):
+        ph = np.cumsum(220 * r * (1 + .5 * (t / d) ** 2)) / SR * math.tau
+        x += np.sin(ph + .6 * np.sin(ph * .5)) * (t / d) ** (1 + k * .6) / (k + 1.4)
+    return x * np.minimum(1, (d - t) / .07) + band(noise(d), 4000, 11000) * (t / d) ** 3 * .14
+
+
+def voice(syll):
+    """居民的短聲：不含真實語言的音節。"""
+    out = np.zeros(int(.17 * len(syll) * SR + .25 * SR))
+    form = {'a': (820, 1250), 'o': (520, 900), 'e': (520, 1900), 'i': (320, 2400), 'u': (350, 820)}
+    for i, v in enumerate(syll):
+        d = .17
+        t = T(d)
+        f = 262 * (1 + .1 * math.sin(i * 1.9)) * (1 + .07 * np.sin(math.pi * t / d))
+        ph = np.cumsum(f) / SR * math.tau
+        src = sum(np.sin(ph * k) / k ** 1.25 for k in range(1, 16))
+        y = sum(band(src, q * .87, q * 1.13) * g for q, g in zip(form[v], (1, .6))) + low(src, 420) * .3
+        add(out, y * np.sin(math.pi * np.minimum(1, t / d)) ** .6, i * .15)
+    return out
+
+
+# ---- 配樂 ----
+NOTE = {n: i for i, n in enumerate(('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'))}
+
+
+def hz(n):
+    return 440 * 2 ** ((NOTE[n[:-1]] + 12 * int(n[-1]) + 12 - 69) / 12)
+
+
+def pluck(f, d, soft=.5):
+    """撥弦：延遲線逐圈衰減。"""
+    n, L = int(d * SR), int(SR / f)
+    b = low(rng.standard_normal(L * 2), 2200 + 5200 * soft)[L:]
+    b -= b.mean()
+    out = np.zeros(n)
+    k = .9965 if f < 300 else .993
+    for i in range(0, n, L):
+        out[i:i + L] = b[:min(L, n - i)]
+        b = k * (.5 * b + .5 * np.roll(b, 1))
+    return out / (np.abs(out).max() + 1e-9) * np.minimum(1, (d - T(d)[:n]) / .05)
+
+
+def flute(f, d):
+    t = T(d)
+    vib = 1 + .005 * np.sin(math.tau * 5.1 * t) * np.clip((t - .22) * 4, 0, 1)
+    ph = np.cumsum(f * vib) / SR * math.tau
+    e = np.minimum(1, t / .07) * np.minimum(1, (d - t) / .12)
+    return (np.sin(ph) + .28 * np.sin(2 * ph) + .1 * np.sin(3 * ph) + band(noise(d), f * .9, min(f * 3, 9000)) * .09) * e
+
+
+def strings(f, d, att=.5, rel=.6):
+    t = T(d)
+    x = sum(np.sin(math.tau * f * (1 + dt) * k * t + k * j) / k ** 1.5 for j, dt in enumerate((-.0025, 0, .003)) for k in range(1, 8))
+    return x * np.minimum(1, t / att) * np.minimum(1, (d - t) / rel)
+
+
+def drum(f=74, d=.5):
+    t = T(d)
+    return np.sin(math.tau * (f * t + 9 * (1 - np.exp(-t * 32)) * .1 * 4)) * np.exp(-t * 8) + low(noise(d), 900) * np.exp(-t * 60) * .5
+
+
+BEAT = 60 / 84
+BARS = 16
+LEN = BARS * 3 * BEAT
+CHORDS = ['D A D F', 'C G C E', 'A# F A# D', 'F C F A', 'D A D F', 'C G C E', 'G D G A#', 'A E A C#',
+          'D A D F', 'F C F A', 'A# F A# D', 'C G C E', 'G D G A#', 'D A D F', 'A E A C#', 'D A D F']
+# 主題「餘燈」：(小節, 拍, 音, 拍數)
+THEME = [(0, 0, 'A4', 1.5), (0, 1.5, 'D5', .5), (0, 2, 'E5', 1), (1, 0, 'G5', 1), (1, 1, 'E5', 1), (1, 2, 'C5', 1), (2, 0, 'D5', 2), (2, 2, 'F5', 1), (3, 0, 'C5', 2.6),
+         (4, 0, 'A4', 1.5), (4, 1.5, 'D5', .5), (4, 2, 'F5', 1), (5, 0, 'E5', 1), (5, 1, 'G5', 1), (5, 2, 'E5', 1), (6, 0, 'D5', 1.5), (6, 1.5, 'A#4', .5), (6, 2, 'G4', 1), (7, 0, 'A4', 2.6),
+         (8, 0, 'D5', 1), (8, 1, 'F5', 1), (8, 2, 'A5', 1), (9, 0, 'C6', 1.5), (9, 1.5, 'A5', .5), (9, 2, 'F5', 1), (10, 0, 'D5', 1), (10, 1, 'F5', 1), (10, 2, 'A#5', 1), (11, 0, 'G5', 2), (11, 2, 'E5', 1),
+         (12, 0, 'D5', 1), (12, 1, 'G5', 1), (12, 2, 'F5', 1), (13, 0, 'E5', 1), (13, 1, 'D5', 2), (14, 0, 'C#5', 1.5), (14, 1.5, 'E5', .5), (14, 2, 'A4', 1), (15, 0, 'D5', 2.6)]
+
+
+def wrap_add(buf, x, at, g):
+    """超過結尾的餘音接回開頭，循環時不會斷。"""
+    i = int(at * SR) % len(buf)
+    idx = (i + np.arange(len(x))) % len(buf)
+    np.add.at(buf, idx, x * g)
+
+
+def hall(x, d=1.7, wet=.25):
+    ir = noise(d) * np.exp(-T(d) * 4.2)
+    ir = low(ir, 5200)
+    y = fftconvolve(np.concatenate([x, x]), ir)[len(x):2 * len(x)]
+    return x + y / np.abs(y).max() * np.abs(x).max() * wet * 1.8
+
+
+def music():
+    n = int(LEN * SR)
+    calm, lead, battle = np.zeros(n), np.zeros(n), np.zeros(n)
+    for b, ch in enumerate(CHORDS):
+        p, t0 = ch.split(), b * 3 * BEAT
+        tones = [hz(p[0] + '3') / (2 if NOTE[p[0]] > 7 else 1), hz(p[1] + '3'), hz(p[2] + '4') / (2 if NOTE[p[2]] > 7 else 1), hz(p[3] + '4')]
+        for k, i in enumerate((0, 1, 2, 3, 2, 1)):
+            wrap_add(calm, pluck(tones[i], 1.9, .35 + .12 * (k == 0)), t0 + k * BEAT / 2 + rng.uniform(-.006, .006), .34 if k else .46)
+        for f in tones[1:]:
+            wrap_add(calm, low(strings(f, 3 * BEAT + .6), 1500), t0, .035)
+        root = tones[0] / 2
+        for k in range(6):
+            wrap_add(battle, low(strings(root * (1.5 if k == 4 else 1), .26, .01, .12), 1300), t0 + k * BEAT / 2, .2 if k % 3 else .3)
+        for k, (at, g, f) in enumerate(((0, .9, 62), (1, .45, 82), (1.5, .55, 74), (2, .7, 66), (2.5, .4, 90))):
+            wrap_add(battle, drum(f), t0 + at * BEAT, g * .62)
+        if b % 4 == 3:
+            for k in range(6):
+                wrap_add(battle, drum(92 - k * 5, .3), t0 + (2 + k / 6) * BEAT, .2 + .06 * k)
+    for bar, beat, name, d in THEME:
+        at = (bar * 3 + beat) * BEAT
+        wrap_add(lead, flute(hz(name), d * BEAT + .1), at, .2)
+        wrap_add(battle, low(strings(hz(name) / 2, d * BEAT + .08, .04, .1), 2600), at, .085)
+    return hall(calm), hall(lead, wet=.42), hall(battle, wet=.18)
+
+
+def save(name, x, peak=.85, pad=0.):
+    """pad：循環音樂在前後各多錄一小段，讓 MP3 的編碼空白不影響接縫。"""
+    x = x / np.abs(x).max() * peak
+    if pad:
+        k = int(pad * SR)
+        x = np.concatenate([x[-k:], x, x[:k]])
+    else:
+        x[-400:] *= np.linspace(1, 0, 400)
+    pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '96k', str(OUT / f'{name}.mp3')], input=pcm, check=True)
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    buf = lambda d: np.zeros(int(d * SR))
+    for k, n in zip(('grass', 'dirt', 'stone', 'wood', 'water', 'mud'), '草土石木水泥'):
+        save(f'step-{k}', add(add(add(buf(1.9), step(n)), step(n), .5, .9), add(buf(.9), step(n)), 1., .95), .6)
+    save('metal', metal())
+    save('wood', wood())
+    save('swing', whoosh(.42, 380, 3200))
+    save('draw', add(whoosh(.5, 1500, 6800, .35) * .5, metal(2100, .5, .4), .28, .5))
+    x = add(buf(2.1), charge(), 0, .8)
+    add(x, whoosh(.45, 320, 4600), .82, 1.7)
+    add(x, metal(930, 1.1, .45), 1.04, .9)
+    add(x, drum(58, .5), 1.03, .8)
+    save('skill', x)
+    save('growl', growl())
+    save('hello', voice('aeo'), .5)
+    save('talk', voice('eoaieuoa'), .5)
+    save('wind', loop(wind, 9), .5, pad=.1)
+    save('brook', loop(water, 9), .5, pad=.1)
+    for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
+        save(n, x, .7, pad=.1)
+    for p in sorted(OUT.glob('*.mp3')):
+        print(p.name, p.stat().st_size // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    main()
