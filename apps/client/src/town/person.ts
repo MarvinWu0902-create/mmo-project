@@ -65,6 +65,20 @@ export class Person {
     this.aim[s].lerp(v(x * this.k, y * (this.k < 0.8 ? this.k + 0.04 : this.k), z * this.k), this.hold[s] < 0.1 ? 1 : 1 - Math.exp(-14 * dt));
   }
 
+  /** 站著時的習慣動作：插腰、抱胸、背手、遮著眼睛看遠方。每個人不同，隔一陣子會換。 */
+  private pose(r: Resident, T: number, put: (s: 'l' | 'r', x: number, y: number, z: number) => void): boolean {
+    const me = Math.abs(Math.sin(r.pos[0] * 12.9 + r.pos[2] * 78.2) * 437.5), phase = Math.floor(T / 11 + me), k = Math.floor(Math.abs(Math.sin(phase * 91.7 + me) * 997)) % 7, a = Math.sin(T * 1.3 + me) * 0.008;
+    if (k === 0) { put('l', 0.24, 0.98 + a, 0.05); put('r', -0.24, 0.98 + a, 0.05); }
+    else if (k === 1) { put('l', -0.1, 1.13 + a, 0.13); put('r', 0.1, 1.08 + a, 0.155); }
+    else if (k === 2) { put('l', 0.04, 0.9 + a, -0.2); put('r', -0.04, 0.92 + a, -0.2); }
+    else if (k === 3) { put('r', -0.24, 0.98 + a, 0.05); }
+    else if (k === 4) { put('l', 0.06, 0.86 + a, 0.17); put('r', -0.06, 0.87 + a, 0.18); }
+    else if (k === 5 && r.act === 'look') put('r', -0.09, 1.58 + a, 0.16);
+    else if (k === 5) { put('r', -0.05, 1.36 + a, 0.12); put('l', -0.06, 1.06 + a, 0.14); }
+    else return false;
+    return true;
+  }
+
   update(dt: number, r: Resident, eye: THREE.Vector3, wave: number): void {
     this.t += dt;
     for (const [b, q] of this.saved) b.quaternion.copy(q);
@@ -87,6 +101,7 @@ export class Person {
     const nap = (act === 'nap' || act === 'doze') && seated;
     this.bow += ((act === 'doze' ? 0.3 : nap ? 0.62 : act === 'chop' ? 0.1 + 0.45 * swing(T + r.pos[0]) : act === 'crouch' ? 0.35 : act === 'cover' ? 0.3 : act === 'drill' ? 0.12 : act === 'stretch' ? Math.max(0, Math.sin(T * 0.9)) * 0.5 : act === 'write' ? 0.22 : act === 'sweep' ? 0.2 : act === 'pray' ? 0.3 : act === 'hammer' ? 0.28 : act === 'wipe' ? 0.24 : act === 'load' && !walking ? 0.5 : 0) - this.bow) * (1 - Math.exp(-4 * dt));
     b.spine!.rotateX(this.bow * 0.55); b.chest!.rotateX(this.bow * 0.45);
+    if (!walking && !seated && !r.hauling) { const s = Math.sin(T * 0.23 + r.pos[0] * 3.1); b.hips!.rotateZ(s * 0.035); b.spine!.rotateZ(-s * 0.055); }
     if (act === 'play' && !walking) { const j = Math.abs(Math.sin(this.t * 5.2)); root.position.y += j * 0.12; }
     if (act === 'dance' && !walking) { root.rotation.y += T * 1.5 * (r.pos[0] % 2 > 1 ? 1 : -1); root.position.y += Math.abs(Math.sin(T * 4.4)) * 0.09; root.position.x += Math.sin(T * 2.2) * 0.16; }
     if (act === 'clap') root.position.y += Math.abs(Math.sin(T * 4.4)) * 0.018;
@@ -129,6 +144,7 @@ export class Person {
     else if (act === 'write' && seated) { put('l', 0.13, 0.86, 0.33); put('r', -0.07 + Math.sin(T * 5 + me) * 0.03, 0.92, 0.32); }
     else if (act === 'feast' && seated) { const a = Math.max(0, Math.sin(T * 0.7 + me) - 0.3) / 0.7; put('l', 0.18, table, 0.34); put('r', -0.16 + a * 0.12, table + 0.03 + a * 0.42, 0.38 - a * 0.2); }
     else if (r.carry) { put('l', 0.17, 1.06, 0.3); put('r', -0.17, 1.06, 0.3); }
+    else if (still && !seated && free && !this.armed && r.asked <= 0 && (act === 'chat' || act === 'look' || act === 'idle' || act === 'buy') && this.pose(r, T, put)) { /* 已擺好姿勢 */ }
     else if (act === 'wipe') { const a = this.t * 2.6, rest = Math.sin(this.t * 0.35) > 0.55; put('r', rest ? -0.24 : -0.05 + Math.sin(a) * 0.2, 1.13 / this.k, rest ? 0.34 : 0.42 + Math.cos(a) * 0.06); put('l', 0.26, 1.13 / this.k, 0.36); }
     else if (act === 'sweep') { const a = Math.sin(this.t * 3.3); put('r', -0.05 + a * 0.16, 1.16, 0.26); put('l', 0.06 + a * 0.24, 0.9, 0.32); }
     else if (act === 'hammer' && !walking) { const a = Math.max(0, Math.sin(this.t * 4.2)); put('r', -0.16, 0.92 + a * 0.42, 0.42 - a * 0.12); put('l', 0.14, 0.86, 0.42); }

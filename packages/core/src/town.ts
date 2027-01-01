@@ -211,6 +211,8 @@ export class Resident {
   talking = 0; hail = 0; asked = 0;
   /** 正在跟誰聊天；cool 為聊完後多久才會再找人聊。 */
   mate: Resident | null = null; cool = 0; private before: Doing = 'idle';
+  /** 打算站著的位置。 */
+  claim: [number, number] | null = null;
   /** 正在看玩家的程度，0 到 1。 */
   notice = 0;
   private node: string; private index = -1; private plan = -1; private stuck = 0; private wait = 0; private aside = 0; private voice = 0;
@@ -274,9 +276,13 @@ export class Resident {
       const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [p[0] - ((b[1] - a[1]) / d) * this.lane, p[1] + ((b[0] - a[0]) / d) * this.lane];
     });
+    // 同一個地方已經有人，就站到旁邊
+    const spot = this.lane && !task.seat && !task.out && task.act !== 'tend' && task.act !== 'home' ? this.town.spare(this, task.stand?.at(-1) ?? nodes[task.at]!, task.face) : null;
+    this.claim = spot ?? task.stand?.at(-1) ?? nodes[task.at]!;
     // 從櫃檯後面走出來，要照原路
     if (this.from.length) { this.path.unshift(...this.from); this.from = []; }
     if (task.stand) { this.path.push(...task.stand); this.from = task.stand.slice(0, -1).reverse(); }
+    if (spot) { if (task.stand || this.path.length > 1) this.path.pop(); this.path.push(spot); }
     if (this.path.length > 1 && Math.hypot(this.pos[0] - this.path[0]![0], this.pos[2] - this.path[0]![1]) < 0.4) this.path.shift();
     if (task.seat) {
       const i = this.town.seatAt(task.seat);
@@ -432,6 +438,40 @@ export class Town {
     this.seats.forEach((s, i) => { const d = Math.hypot(s.pos[0] - p[0], s.pos[2] - p[1]); if (s.pos[1] - (this.ground.map.land?.(s.pos[0], s.pos[2]) ?? 0) < 2 && d < best && !s.by && this.player.seat !== i) { best = d; out = i; } });
     return out;
   }
+  /** 目的地附近沒人要站的位置；原位沒人就回傳 null。 */
+  spare(me: Resident, at: [number, number], face?: [number, number]): [number, number] | null {
+    const near = this.residents.filter((r) => r !== me && r.claim && Math.hypot(r.claim[0] - at[0], r.claim[1] - at[1]) < 4).map((r) => r.claim!);
+    const free = (x: number, z: number) => near.every((c) => Math.hypot(c[0] - x, c[1] - z) > 0.68);
+    if (free(...at)) return null;
+    const y = this.ground.height(at[0], at[1], (this.ground.map.land?.(at[0], at[1]) ?? 0) + 0.3), a0 = face ? Math.atan2(face[1] - at[1], face[0] - at[0]) + Math.PI / 2 : 0, room = this.roomAt(at[0], at[1], y);
+    for (const d of [0.75, 1.3, 1.9, 2.5, 3.1]) for (const a of [0, Math.PI, 0.6, Math.PI - 0.6, -0.6, Math.PI + 0.6, 1.25, -1.25, Math.PI / 2 + 0.3]) {
+      const x = at[0] + Math.cos(a0 + a) * d, z = at[1] + Math.sin(a0 + a) * d;
+      if (!free(x, z) || this.roomAt(x, z, y) !== room) continue;
+      const [u, w] = this.ground.push(x, z, y, 1.5, 0.28);
+      if (Math.hypot(u - x, w - z) < 0.02 && Math.abs(this.ground.height(x, z, y) - y) < 0.35 && !this.blocked(at, [x, z], y)) return [x, z];
+    }
+    return null;
+  }
+  private blocked(a: [number, number], b: [number, number], y: number): boolean {
+    for (let k = 1; k < 5; k++) { const x = a[0] + ((b[0] - a[0]) * k) / 5, z = a[1] + ((b[1] - a[1]) * k) / 5, [u, w] = this.ground.push(x, z, y, 1.5, 0.12); if (Math.hypot(u - x, w - z) > 0.05) return true; }
+    return false;
+  }
+  /** 走在附近的人彼此讓開，不會穿過對方。 */
+  private part(dt: number): void {
+    const list = this.residents.filter((r) => !r.away && !r.seated && Math.hypot(r.pos[0] - this.player.pos[0], r.pos[2] - this.player.pos[2]) < 24);
+    for (const a of list) {
+      if (a.speed < 0.2 || a.path.length === 0) continue;
+      for (const b of list) {
+        if (a === b) continue;
+        const dx = a.pos[0] - b.pos[0], dz = a.pos[2] - b.pos[2], d = Math.hypot(dx, dz);
+        if (d > 0.62 || Math.abs(a.pos[1] - b.pos[1]) > 0.8) continue;
+        // 往自己的右手邊閃，兩人迎面時自然錯開
+        const side = -Math.cos(a.yaw) * dx + Math.sin(a.yaw) * dz < -0.05 ? -1 : 1, k = (0.62 - d) * 3.2 * dt, rx = -Math.cos(a.yaw) * side, rz = Math.sin(a.yaw) * side;
+        const [x, z] = this.ground.push(a.pos[0] + rx * k, a.pos[2] + rz * k, a.pos[1], 1.5, 0.2);
+        a.pos = [x, this.ground.height(x, z, a.pos[1]), z];
+      }
+    }
+  }
   /** 兩點之間隔著酒館的牆，而且門關著。 */
   walled(a: V3, b: V3): boolean {
     const q = this.roomAt(a[0], a[2], a[1]), r = this.roomAt(b[0], b[2], b[1]);
@@ -504,7 +544,7 @@ export class Town {
       if (far < 42) r.step(dt + r.owed); else if ((this.beat + n) % 12 === 0) r.step(dt + r.owed); else { r.owed += dt; return; }
       r.owed = 0;
     });
-    this.mingle(dt);
+    this.part(dt); this.mingle(dt);
     return this.events;
   }
 
