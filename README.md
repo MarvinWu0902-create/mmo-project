@@ -2,10 +2,21 @@
 
 原創的第一人稱劍術 MMORPG，在瀏覽器遊玩。第一版製作第一層「初環」。
 
-**目前狀態：** 計畫階段，還沒有可執行的遊戲。下一步是里程碑 0「製作準備」。
+**目前狀態：** 里程碑 0「製作準備」完成，等待樣品驗收。目前可執行的是樣品展示頁，還不是遊戲。
+
+```
+npm install
+npm run dev      # 開啟樣品展示頁
+npm run check    # 程式碼檢查、型別、測試與建置
+```
+
+模型與聲音由 `tools` 的程式產生，輸出檔一併放在專案裡，下載後可直接執行。
+
 
 - [計畫書](docs/PLAN.md)
 - [世界元素清單](docs/ELEMENTS.md)
+- [美術規範](docs/art/style.md)
+- [世界設定集](docs/world/README.md)（含劇透）
 - [施工明細與 Git 規則](docs/TASKS.md)
 - [決策紀錄](docs/decisions/0001-foundation.md)
 - [變更紀錄](CHANGELOG.md)
