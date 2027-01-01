@@ -31,7 +31,7 @@ export function terrain(town: Town, timid = false): Terrain {
 }
 
 /** rest 睡或坐著、roam 巡行、watch 發現你、stalk 隔著一段距離跟著你、hunt 撲上來、leave 撤回巢穴。 */
-export type Mood = 'rest' | 'roam' | 'watch' | 'stalk' | 'hunt' | 'leave';
+export type Mood = 'rest' | 'roam' | 'watch' | 'stalk' | 'hunt' | 'leave' | 'circle';
 export interface Den { id: string; x: number; z: number; r: number; n: number; hp: number; /** 有沒有老狼帶頭。 */ old?: string }
 export const DENS: Den[] = [
   { id: 'fern', x: -226, z: -34, r: 34, n: 2, hp: 56 }, { id: 'moss', x: -176, z: 132, r: 30, n: 3, hp: 56 }, { id: 'dusk', x: -250, z: 130, r: 30, n: 2, hp: 64 },
@@ -147,6 +147,10 @@ export class Prowl {
         pack.forEach((w) => { if (w.state !== 'alert') w.to('alert'); w.look(dt, p.pos[0], p.pos[2]); });
         if (!foot || near > sense + 9) this.turnTo(k, 'rest', 8); else if (near < 6 && k.lost > 0.8) this.hunt(k, at); else if (k.t <= 0) this.turnTo(k, 'stalk', this.rng.range(6, 12));
         break;
+      case 'circle':
+        pack.forEach((w, i) => { const a = this.town.time * 0.42 + (i / n) * TAU, x = k.den.x + Math.sin(a) * 3.6, z = k.den.z + Math.cos(a) * 3.6; if (this.town.time % 7 < 1.6) { if (w.state !== 'alert') w.to('alert'); w.look(dt, k.den.x, k.den.z); } else { w.stroll(dt, x, z, 1.9); if (w.state !== 'walk') w.to('walk'); } });
+        k.t = 99; if (foot && near < 13) this.hunt(k, at);
+        break;
       case 'stalk': {
         // 跟著走，保持距離，盡量待在你看不到的那一側
         const back = p.still > 1 ? 0 : 0.5, facing = Math.abs(turn(Math.atan2(k.x - p.pos[0], k.z - p.pos[2]), this.sight)) < 0.7;
@@ -160,6 +164,14 @@ export class Prowl {
       }
     }
   }
+  /** 路上被圍住的人：兩三隻狼繞著他打轉，你靠近就轉向你。 */
+  ambush(x: number, z: number): Pack {
+    const night = this.town.hour > 19 || this.town.hour < 5, k: Pack = { den: { id: 'road', x, z, r: 8, n: night ? 3 : 2, hp: 48 }, land: landAt(x, z), x, z, mood: 'circle', t: 99, goal: [x, z], wolves: [], back: 0, bored: 0, lost: 0 };
+    this.spawn(k); this.packs.push(k); return k;
+  }
+  /** 放棄獵物離開。 */
+  dismiss(k: Pack): void { this.turnTo(k, 'leave', 30); k.bored = 99; k.den = { ...k.den, x: k.x + (k.x - this.town.player.pos[0]) * 2, z: k.z + (k.z - this.town.player.pos[2]) * 2 }; }
+  disband(k: Pack): void { const i = this.packs.indexOf(k); if (i < 0) return; this.packs.splice(i, 1); this.arena.wolves = this.arena.wolves.filter((w) => !k.wolves.includes(w) || !w.alive); }
   /** 玩家面向的方向（世界角度，0 為 +z）。 */
   sight = 0;
   private hunt(k: Pack, at: V3): void {

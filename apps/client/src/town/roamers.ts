@@ -1,4 +1,4 @@
-import { beyond, biome, foot, fromTitan, GARDEN, land, noise, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
+import { type Happen, beyond, biome, foot, fromTitan, GARDEN, land, noise, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { air, many } from '../look.ts';
@@ -111,7 +111,7 @@ export class Roamers {
     }
   }
 
-  update(dt: number, town: Town, eye: THREE.Vector3, sound: Sound, night: number, out: number): void {
+  update(dt: number, town: Town, eye: THREE.Vector3, sound: Sound, night: number, out: number, road?: Happen): void {
     this.t += dt; this.titan.update(dt, town.titan, eye, sound, night, out); for (const q of this.tents) q.visible = out > 0.01 && Math.hypot(q.position.x - eye.x, q.position.z - eye.z) < (this.low ? 130 : 260);
     const X = this.mesh, c = new THREE.Color(), set = (m: THREE.InstancedMesh, x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number | [number, number, number] = 1, col?: string) => { if (m.count >= m.instanceMatrix.count) return; if (col && m.instanceColor) m.setColorAt(m.count, c.set(col)); m.setMatrixAt(m.count++, M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), typeof s === 'number' ? S.setScalar(s) : S.set(...s))); };
     for (const m of Object.values(X)) m.count = 0;
@@ -124,19 +124,26 @@ export class Roamers {
       for (const h of this.herds) {
         const far = Math.hypot(h.x - eye.x, h.z - eye.z); if (far > (this.low ? 190 : 330)) continue;
         h.rest -= dt; h.flee = Math.max(0, h.flee - dt);
-        let scare = 99; for (const b of h.list) scare = Math.min(scare, Math.hypot(b.x - eye.x, b.z - eye.z)); const big = Math.hypot(town.titan.x - h.x, town.titan.z - h.z) < 34;
-        if ((scare < noisy && Math.abs(eye.y - wild(eye.x, eye.z)) < 22) || big) { const sx = big ? town.titan.x : eye.x, sz = big ? town.titan.z : eye.z, l = Math.hypot(h.x - sx, h.z - sz) || 1; if (h.flee <= 0) for (let i = 0; i < 5; i++) setTimeout(() => sound('step-dirt-1', 0.7, P.set(h.x, wild(h.x, h.z), h.z).clone(), 0.7 + Math.random() * 0.3), i * 90); h.flee = 3.2; h.gx = h.x + ((h.x - sx) / l) * 46; h.gz = h.z + ((h.z - sz) / l) * 46; if (this.bad(h.gx, h.gz, h.kind)) { const a = Math.atan2(h.gz - h.z, h.gx - h.x) + (h.list[0]!.c > 0.5 ? 1.5 : -1.5); h.gx = h.x + Math.cos(a) * 40; h.gz = h.z + Math.sin(a) * 40; if (this.bad(h.gx, h.gz, h.kind)) { h.gx = h.home[0]; h.gz = h.home[1]; } } h.rest = 14; }
+        const tame = h.kind === 0 && (road?.trust ?? 0) >= town.day; let scare = 99; for (const b of h.list) scare = Math.min(scare, Math.hypot(b.x - eye.x, b.z - eye.z)); const big = Math.hypot(town.titan.x - h.x, town.titan.z - h.z) < 34;
+        if ((scare < (tame ? 0 : noisy) && Math.abs(eye.y - wild(eye.x, eye.z)) < 22) || big) { const sx = big ? town.titan.x : eye.x, sz = big ? town.titan.z : eye.z, l = Math.hypot(h.x - sx, h.z - sz) || 1; if (h.flee <= 0) for (let i = 0; i < 5; i++) setTimeout(() => sound('step-dirt-1', 0.7, P.set(h.x, wild(h.x, h.z), h.z).clone(), 0.7 + Math.random() * 0.3), i * 90); h.flee = 3.2; h.gx = h.x + ((h.x - sx) / l) * 46; h.gz = h.z + ((h.z - sz) / l) * 46; if (this.bad(h.gx, h.gz, h.kind)) { const a = Math.atan2(h.gz - h.z, h.gx - h.x) + (h.list[0]!.c > 0.5 ? 1.5 : -1.5); h.gx = h.x + Math.cos(a) * 40; h.gz = h.z + Math.sin(a) * 40; if (this.bad(h.gx, h.gz, h.kind)) { h.gx = h.home[0]; h.gz = h.home[1]; } } h.rest = 14; }
         else if (h.rest < 0) { h.rest = 16 + h.list[0]!.c * 22; const a = (this.t * 1.7 + h.home[0]) % TAU, x = h.home[0] + Math.cos(a) * 26, z = h.home[1] + Math.sin(a) * 26; if (!this.bad(x, z, h.kind)) { h.gx = x; h.gz = z; } }
         const dx = h.gx - h.x, dz = h.gz - h.z, d = Math.hypot(dx, dz), v = h.flee > 0 ? 9.5 : d > 1 ? 1.1 : 0; if (d > 0.5) { h.x += (dx / d) * Math.min(d, v * dt); h.z += (dz / d) * Math.min(d, v * dt); }
         for (const b of h.list) {
           const tx = h.x + b.ox, tz = h.z + b.oz, ex = tx - b.x, ez = tz - b.z, e = Math.hypot(ex, ez), want = h.flee > 0 ? Math.min(11, e * 1.4 + 2) : e > 1.2 ? Math.min(1.5, e * 0.5) : 0; b.v += (want - b.v) * Math.min(1, dt * (h.flee > 0 ? 5 : 2)); b.t += dt * (0.6 + b.v * 1.15);
           if (b.v > 0.15) { const a = Math.atan2(ex, ez); b.yaw += Math.atan2(Math.sin(a - b.yaw), Math.cos(a - b.yaw)) * Math.min(1, dt * 5); b.x += Math.sin(b.yaw) * b.v * dt; b.z += Math.cos(b.yaw) * b.v * dt; }
-          const near = Math.hypot(b.x - eye.x, b.z - eye.z), watch = scare < noisy * 2 && h.flee <= 0 && b.c > 0.4; b.eat += ((b.v < 0.2 && !watch && Math.sin(this.t * 0.25 + b.c * 30) > -0.3 ? 1 : 0) - b.eat) * Math.min(1, dt * 1.6); if (watch && b.v < 0.2) { const a = Math.atan2(eye.x - b.x, eye.z - b.z); b.yaw += Math.atan2(Math.sin(a - b.yaw), Math.cos(a - b.yaw)) * Math.min(1, dt * 1.2); }
+          const near = Math.hypot(b.x - eye.x, b.z - eye.z), watch = !tame && scare < noisy * 2 && h.flee <= 0 && b.c > 0.4; b.eat += ((b.v < 0.2 && !watch && Math.sin(this.t * 0.25 + b.c * 30) > -0.3 ? 1 : 0) - b.eat) * Math.min(1, dt * 1.6); if (watch && b.v < 0.2) { const a = Math.atan2(eye.x - b.x, eye.z - b.z); b.yaw += Math.atan2(Math.sin(a - b.yaw), Math.cos(a - b.yaw)) * Math.min(1, dt * 1.2); }
           const y = (b.y = Math.max(wild(b.x, b.z), WATER - 0.2)), s = (h.kind ? 0.95 : 1) * (0.82 + b.c * 0.3), run = Math.min(1, b.v / 6), hop = run * Math.abs(Math.sin(b.t * 2.4)) * 0.28, tone = h.kind ? ['#cfc4b8', '#a8988c', '#8a7c74'][Math.floor(b.c * 2.99)]! : ['#c98a54', '#b9744a', '#d8a870', '#8f5a40'][Math.floor(b.c * 3.99)]!, cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
           set(h.kind ? X.goatBody : X.deerBody, b.x, y + hop, b.z, b.eat * 0.5 + run * Math.sin(b.t * 2.4) * 0.16, b.yaw, 0, s, tone);
           if (near < (this.low ? 60 : 140)) for (let k = 0; k < 4; k++) { const lx = (k % 2 ? 0.14 : -0.14) * s * (h.kind ? 0.8 : 1), lz = (k < 2 ? 0.34 : -0.38) * s * (h.kind ? 0.72 : 1), w = b.v > 0.2 ? Math.sin(b.t * (run > 0.4 ? 4.8 : 4) + (run > 0.4 ? (k < 2 ? 0 : 2.4) : [0, 3.14, 3.14, 0][k]!)) * (0.35 + run * 0.55) : 0; set(X.leg, b.x + lx * cos + lz * sin, y + hop + (h.kind ? 0.6 : 0.97) * s, b.z - lx * sin + lz * cos, w, b.yaw, 0, [s, s * (h.kind ? 0.62 : 1), s], tone); }
         }
       }
+      // ---- 路上的小風鬃與偷包袱的滾甲獸 ----
+      const r = road?.now, o = r?.body;
+      if (r?.kind === 'calf' && o && Math.hypot(o.x - eye.x, o.z - eye.z) < 130) {
+        const s = 0.58, run = Math.min(1, o.v / 5), shake = r.work < 3 ? Math.sin(this.t * 19) * 0.03 * (Math.sin(this.t * 1.1) > 0.5 ? 1 : 0) : 0, hop = run * Math.abs(Math.sin(this.t * 8)) * 0.24, down = r.work < 3 ? 0.3 : 0, c9 = Math.cos(o.yaw), s9 = Math.sin(o.yaw);
+        set(X.deerBody, o.x + shake, o.y + hop - down, o.z, r.work < 3 ? 0.1 : 0, o.yaw, 0, s, '#dca878'); for (let k = 0; k < 4; k++) { const lx = (k % 2 ? 0.14 : -0.14) * s, lz = (k < 2 ? 0.34 : -0.38) * s; set(X.leg, o.x + lx * c9 + lz * s9 + shake, o.y + hop + 0.97 * s - down, o.z - lx * s9 + lz * c9, run ? Math.sin(this.t * 16 + (k < 2 ? 0 : 2.4)) * 0.8 : (k < 2 ? -0.9 : 0.9), o.yaw, 0, s, '#dca878'); }
+      }
+      if (r?.kind === 'thief' && o) { const roll = r.stage === 'busy' && o.v > 1.8; if (roll) set(X.ball, o.x, o.y + 0.36, o.z, this.t * o.v * 2.6, o.yaw, 0, 1.15); else if (r.stage !== 'won' && r.stage !== 'kept') set(X.crawl, o.x, o.y, o.z, 0, o.yaw, Math.sin(this.t * 9) * 0.05, 1.15); }
       // ---- 滾甲獸：靠近就縮成一顆球往低處滾 ----
       for (const b of this.rolls) {
         const d = Math.hypot(b.x - eye.x, b.z - eye.z); if (d > 120) { if (Math.hypot(b.x - b.home[0], b.z - b.home[1]) > 40) { [b.x, b.z] = b.home; b.vx = b.vz = 0; } continue; }

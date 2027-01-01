@@ -1,9 +1,9 @@
 import type { Citizen } from './citizens.ts';
 import type { Room } from './city.ts';
-import { roam, rover } from './roam.ts';
+import { roam, rover, stand } from './roam.ts';
 import { Rng } from './rng.ts';
 import { toTitan, newTitan, fromTitan, stepTitan, titanField, titanTop, type Titan } from './titan.ts';
-import { beyond, field } from './wild.ts';
+import { beyond, field, outward } from './wild.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 
 /** 街角的規則：走動、碰撞、門、座位、居民作息、時間與天氣。畫面只讀取結果。 */
@@ -230,8 +230,24 @@ export class Resident {
     const [x, z] = town.ground.map.nodes[this.node]!;
     this.pos = [x, town.ground.height(x, z, 0.4), z];
   }
+  /** 被路上的事叫走：站在某處做某個動作，或直接走向某一點。 */
+  cast: { goal: [number, number]; act: Doing; face: [number, number] | null; pace: number } | null = null;
+  borrow(at: [number, number], act: Doing, face: [number, number]): void {
+    this.part(); if (this.seat !== null) { const s = this.town.seats[this.seat]!; if (s.by === this.id) s.by = null; this.seat = null; }
+    this.path = []; this.from = []; this.claim = null; this.asked = 0; this.owed = 0; this.task = { at: this.node, act, time: 9e9 }; this.act = act; this.pos = [at[0], stand(at[0], at[1], 400), at[1]]; this.cast = { goal: at, act, face, pace: 0 };
+  }
+  release(near: (x: number, z: number) => string): void { if (!this.cast) return; this.cast = null; this.node = near(this.pos[0], this.pos[2]); this.plan = -1; this.choose(); }
+  private play(dt: number): void {
+    const c = this.cast!, gx = c.goal[0] - this.pos[0], gz = c.goal[1] - this.pos[2], g = Math.hypot(gx, gz); this.t += dt;
+    const want = c.pace > 0 && g > 0.25 ? Math.min(c.pace, g * 3) : 0; this.speed += (want - this.speed) * Math.min(1, dt * 6);
+    if (want > 0) {
+      this.act = 'walk'; this.face(Math.atan2(gx, gz), dt, 7); let x = this.pos[0] + Math.sin(this.yaw) * this.speed * dt, z = this.pos[2] + Math.cos(this.yaw) * this.speed * dt;
+      const y = this.pos[1], d = field(x, y + 0.9, z); if (d < 0.35) { const n = outward(x, y + 0.9, z), l = Math.hypot(n[0], n[2]); if (l > 0.2) { x += (n[0] / l) * (0.35 - d); z += (n[2] / l) * (0.35 - d); } }
+      [x, z] = this.town.ground.push(x, z, y, 1.5, 0.22); this.pos = [x, Math.max(stand(x, z, y + 0.6), this.town.ground.height(x, z, y)), z];
+    } else { this.speed = 0; this.act = this.asked > 0 ? 'chat' : c.act; const p = this.town.player.pos; if (this.asked > 0) this.face(Math.atan2(p[0] - this.pos[0], p[2] - this.pos[2]), dt, 5); else if (c.face) this.face(Math.atan2(c.face[0] - this.pos[0], c.face[1] - this.pos[2]), dt, 4); }
+  }
   /** 在家裡，看不到也碰不到。 */
-  get away(): boolean { return this.act === 'home' && this.path.length === 0; }
+  get away(): boolean { return !this.cast && this.act === 'home' && this.path.length === 0; }
   /** 正在拉推車。 */
   get hauling(): boolean { return this.task?.cart === true && this.act === 'walk' && this.path.length > 0; }
   get carry(): boolean { return this.task.carry === true && this.act === 'walk'; }
@@ -239,7 +255,7 @@ export class Resident {
 
   /** 可以停下來聊天：站著閒聊，或是空著手慢慢走。 */
   get idleTalk(): 'stand' | 'pass' | null {
-    if (!this.lane || this.mate || this.cool > 0 || this.asked > 0 || !this.task || this.task.out || this.seated) return null;
+    if (this.cast || !this.lane || this.mate || this.cool > 0 || this.asked > 0 || !this.task || this.task.out || this.seated) return null;
     return this.act === 'chat' ? 'stand' : this.act === 'walk' && this.path.length > 1 && !this.task.run && !this.task.carry && !this.task.cart && this.speed > 0.4 ? 'pass' : null;
   }
   meet(o: Resident): void { this.mate = o; this.before = this.act; this.act = 'chat'; }
@@ -247,7 +263,7 @@ export class Resident {
   /** 帶傘出門的人。 */
   get brolly(): boolean { return this.lane !== 0 && Math.abs(this.lane * 1000) % 10 < 5; }
   /** 新的一天：重新挑行程。昨天的座位可能已經收走。 */
-  renew(fixed: number): void { this.part(); if (this.seat !== null && this.seat >= fixed) { this.seat = null; this.path = []; } this.plan = -1; if (this.task?.out) { this.from = []; this.choose(); } }
+  renew(fixed: number): void { if (this.cast) return; this.part(); if (this.seat !== null && this.seat >= fixed) { this.seat = null; this.path = []; } this.plan = -1; if (this.task?.out) { this.from = []; this.choose(); } }
   /** 依時間挑選行程；天氣不好時，戶外閒坐的人會進屋。 */
   private choose(): void {
     const h = this.town.hour;
@@ -300,6 +316,7 @@ export class Resident {
     if (!this.task) this.choose();
     if (this.away) { this.t += dt; if (this.t > this.task.time) this.choose(); return; }
     this.t += dt; this.talking = Math.max(0, this.talking - dt); this.hail = Math.max(0, this.hail - dt); this.asked = Math.max(0, this.asked - dt); this.cool -= dt; this.voice -= dt;
+    if (this.cast) { this.play(dt); return; }
     const dx = p.pos[0] - this.pos[0], dz = p.pos[2] - this.pos[2], d = Math.hypot(dx, dz), same = Math.abs(p.pos[1] - this.pos[1]) < 1.2;
     const toward = Math.atan2(dx, dz), off = Math.abs(turn(this.yaw, toward));
     const sees = same && d < 4.2 && off < 1.9 && this.act !== 'nap' && !town.walled(this.pos, p.pos);
@@ -593,6 +610,8 @@ export class Town {
 
   /** 拔劍之後，玩家的移動交給戰鬥規則。 */
   held = false;
+  /** 城外的營地與最近的路口，由城市提供。 */
+  havens: { x: number; z: number; name: string }[] = []; nearNode: (x: number, z: number) => string = (x, z) => { let best = 9e9, id = ''; for (const [k, n] of Object.entries(this.ground.map.nodes)) { const d = Math.hypot(n[0] - x, n[1] - z); if (d < best && /^[rog]\d/.test(k)) { best = d; id = k; } } return id; };
   private walk(dt: number, i: Stroll): void {
     const p = this.player, s = Math.hypot(i.x, i.z);
     if (this.held) { const [a, b, c] = p.pos; p.mode = 'walk'; p.stamina = Math.min(1, p.stamina + dt / 2.6); this.riding = p.ground && Math.abs(titanTop(this.titan, a, c, b) - b) < 0.12; return; }
