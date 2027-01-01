@@ -127,7 +127,7 @@ try {
   assert.deepEqual(deeds.log, []);
   await pc.waitForTimeout(1000);
   // 在城裡各處走動時的負擔
-  for (const [n, p, yaw, h, day] of [['street', [30, 0, 11.5], -1.5, 12], ['plaza', [62, 0, 23], -1.9, 12], ['bridge', [103.5, 0.95, 22], 0.3, 17.5], ['chapel', [165, 11, -16], 0, 8], ['hill', [150, 6.5, 10.5], -0.8, 18], ['forge', [42, 1, -19], -1.0, 9], ['roots', [40, 3, -89], -1.3, 14], ['wheat', [30, 0.5, 50], 1.6, 10], ['night', [62, 0, 40], 0.3, 21], ['lanterns', [26, 0, 13.4], -1.3, 20.5, 6], ['flowers', [62, 0, 23], -1.9, 12, 4], ['kites', [150, 2, 62], -2.4, 12.4, 2]]) {
+  for (const [n, p, yaw, h, day] of [['laundry', [14, 0, -13], 1.6, 15], ['backyard', [20, 0, 3], 2.79, 12], ['street', [30, 0, 11.5], -1.5, 12], ['plaza', [62, 0, 23], -1.9, 12], ['bridge', [103.5, 0.95, 22], 0.3, 17.5], ['chapel', [165, 11, -16], 0, 8], ['hill', [150, 6.5, 10.5], -0.8, 18], ['forge', [42, 1, -19], -1.0, 9], ['roots', [40, 3, -89], -1.3, 14], ['wheat', [30, 0.5, 50], 1.6, 10], ['night', [62, 0, 40], 0.3, 21], ['lanterns', [26, 0, 13.4], -1.3, 20.5, 6], ['flowers', [62, 0, 23], -1.9, 12, 4], ['kites', [150, 2, 62], -2.4, 12.4, 2]]) {
     await pc.evaluate(([p, yaw, h, day]) => { const t = game.town; if (t.town.day !== (day ?? 1)) { t.town.day = day ?? 1; t.turn(); } t.setHour(h); t.setWeather('clear'); t.place(p, yaw); for (let i = 0; i < 60; i++) t.advance(0.05, true); }, [p, yaw, h, day]);
     await pc.waitForTimeout(900);
     await pc.screenshot({ path: `${shots}city-${n}.png` });
@@ -142,6 +142,23 @@ try {
     await pc.waitForTimeout(700);
     await pc.screenshot({ path: `${shots}town-${i}.png` });
   }
+  // 走近聊天的兩個人，聽得到他們在說什麼
+  const heard = await pc.evaluate(() => {
+    const t = game.town; t.setHour(12.5); t.setWeather('clear'); t.town.rain = 0; t.place([78, 0, 12], 0);
+    for (let n = 0; n < 2400; n++) {
+      t.advance(0.05, true);
+      const c = t.town.chats.find((q) => q.turn === 0 && q.t < 0.1);
+      if (!c) continue;
+      const a = c.a.pos, b = c.b.pos, x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2, dx = b[2] - a[2], dz = a[0] - b[0], l = Math.hypot(dx, dz), px = x + (dx / l) * 2.9, pz = z + (dz / l) * 2.9;
+      t.place([px, t.city.map.land(px, pz), pz], Math.atan2(px - x, pz - z), 0);
+      for (let i = 0; i < 6; i++) t.advance(0.05, true);
+      const e = [...document.querySelectorAll('.hush')].find((q) => !q.hidden);
+      if (e) return e.textContent;
+    }
+    return '';
+  });
+  assert.ok(heard.length > 1, '聽不到別人聊天');
+  console.log('聽見：', heard);
   const info = await pc.evaluate('game.info()');
   assert.ok(info.triangles < 2000000 && info.calls < 650, `負擔過重：${JSON.stringify(info)}`);
   await pc.evaluate("document.getElementById('stop').click()");

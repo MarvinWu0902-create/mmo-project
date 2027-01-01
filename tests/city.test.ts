@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { converse, CURIOS, DEEDS, FEASTS, GOODS, HELP, PARCELS, SIGHTS, TABOO, TOMES, type Scene } from '@hengmu/content';
+import { converse, CURIOS, DEEDS, FEASTS, GOODS, gossip, HELP, PARCELS, SIGHTS, TABOO, TOMES, type Scene } from '@hengmu/content';
 import { agenda, buildCity, feastOf, interior, land, LANDMARKS, openDay, populate, RECIPES, SCENES, SIZE, Town, type Stroll, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown;
@@ -135,4 +135,37 @@ test('談話有變化、不說禁詞，也不會說出空白的名字', () => {
   for (const t of [...TOMES.flatMap((q) => q.text), ...GOODS.map((g) => g.note), ...PARCELS]) for (const w of TABOO) expect(t).not.toContain(w);
   expect(new Set(GOODS.map((g) => g.id)).size).toBe(GOODS.length);
   expect(Object.keys(DEEDS).length).toBeGreaterThanOrEqual(33);
+});
+
+test('街上的人會找到對象，面對面聊完四句', () => {
+  const props = openDay(city, parts, people, null as never, 1); void props;
+  const town = new Town(city.map, 5, city.rooms, people); town.hour = 12.6; town.settle(200);
+  const still = { x: 0, z: 0, yaw: 0, jump: false, sprint: false, crouch: false } as never;
+  let met = 0, done = 0, far = 0, off = 0, samples = 0; const before = new Set<unknown>();
+  for (const at of [[78, 20], [20, 2], [120, 40]] as const) {
+    town.player.pos = [at[0], city.map.land!(at[0], at[1]), at[1]];
+    for (let i = 0; i < 60 * 70; i++) {
+      town.step(1 / 60, still);
+      for (const c of town.chats) {
+        if (!before.has(c)) { before.add(c); met++; }
+        if (c.turn === 3 && c.t < 1 / 50) done++;
+        if (c.turn < 1 || c.a.asked > 0 || c.b.asked > 0) continue;
+        const d = Math.hypot(c.a.pos[0] - c.b.pos[0], c.a.pos[2] - c.b.pos[2]), yaw = Math.atan2(c.b.pos[0] - c.a.pos[0], c.b.pos[2] - c.a.pos[2]);
+        samples++; if (d > 1.9 || d < 0.45) far++; if (Math.cos(yaw - c.a.yaw) < 0.9) off++;
+      }
+    }
+  }
+  expect(met).toBeGreaterThan(6); expect(done).toBeGreaterThan(4);
+  expect(far / samples).toBeLessThan(0.12); expect(off / samples).toBeLessThan(0.05);
+  for (const c of town.chats) { expect(c.a.mate).toBe(c.b); expect(c.b.mate).toBe(c.a); }
+});
+test('閒聊的內容夠多，而且符合世界設定', () => {
+  const seen = new Set<string>();
+  for (let i = 0; i < 4000; i++) {
+    const a = people[(i * 7) % people.length]!, b = people[(i * 13 + 5) % people.length]!;
+    const q = gossip({ a, b, kin: i % 9 === 0, hour: i % 24, rain: i % 11 ? 0 : 1, fog: i % 13 ? 0 : 1, wind: i % 17 ? 0 : 1, feast: [null, '風箏日', '花祭', '提燈節'][i % 4]!, helped: i % 2 ? [] : ['劈柴', '棋局'], who: people[i % people.length]!.name, craft: '石匠', shop: '麵包坊', street: '長街' }, i * 31 + 7);
+    expect(q).toHaveLength(4); seen.add(q[0]);
+    for (const t of q) { expect(t.length, t).toBeGreaterThan(0); expect(t.length, t).toBeLessThanOrEqual(32); expect(t).not.toMatch(/undefined|null/); for (const w of TABOO) expect(t).not.toContain(w); }
+  }
+  expect(seen.size).toBeGreaterThan(70);
 });

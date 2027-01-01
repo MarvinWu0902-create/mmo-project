@@ -232,6 +232,169 @@ def tree(m):
     m.solid((0, 1.5, 0), (.75, 3, .75))
 
 
+def crown(m, n, f, sway=.09, low=2.5):
+    """樹冠：f(k) 回傳位置、大小與顏色，越高擺得越多。"""
+    m.sway = lambda q: sway * max(0, (q[1] - low) / 3)
+    for k in range(n):
+        p, size, c = f(k)
+        m.ball(p, size, c, n=9, m=6)
+    m.sway = None
+
+
+def roots(m, r=.9, c=ROOT, n=4):
+    for k in range(n):
+        a = k * math.tau / n + .4
+        m.tube([(math.cos(a) * r, -.15, math.sin(a) * r), (math.cos(a) * r * .4, .2, math.sin(a) * r * .4), (0, .8, 0)], [.05, .12, .17], c, n=6)
+
+
+def poplar(m):
+    """白楊：又高又瘦，遠遠就認得出來。"""
+    m.tube([(0, -.2, 0), (.05, 2, 0), (0, 5, 0), (.05, 7.6, 0)], [.28, .2, .13, .04], '#8a7a68', n=8)
+    roots(m, .6, '#8a7a68')
+    crown(m, 17, lambda k: ((math.cos(k * 2.4) * .3, 1.9 + k * .37, math.sin(k * 2.4) * .3), (.72 - abs(k - 6) * .035, .8, .72 - abs(k - 6) * .035), mix('#6f8f3e', '#a8b84a', m.r.random())), .07, 2)
+    m.solid((0, 1.5, 0), (.5, 3, .5))
+
+
+def birch(m):
+    """白樺：三根白樹幹，葉子疏。"""
+    for a, h, l in ((.3, 5.2, .5), (2.5, 4.6, .6), (4.4, 5.6, .35)):
+        x, z = math.cos(a) * .25, math.sin(a) * .25
+        m.tube([(x, -.2, z), (x * 2, h * .5, z * 2), (x * 2 + math.cos(a) * l, h, z * 2 + math.sin(a) * l)], [.15, .11, .04], '#ece4d6', n=8)
+        for k in range(6):
+            y = .5 + k * .62
+            m.box((x * (1 + y / h * 2) + math.cos(a + k) * .1, y, z * (1 + y / h * 2) + math.sin(a + k) * .1), (.16, .05, .16), '#4a4248', bevel=0)
+    crown(m, 18, lambda k: ((math.cos(k * 2.4) * (.4 + (k % 4) * .36), 3.5 + (k * 7 % 9) * .3, math.sin(k * 2.4) * (.4 + (k % 4) * .36)), m.r.uniform(.4, .66), mix('#a8b84a', '#e8c860', m.r.random())), .12)
+    m.solid((0, 1.5, 0), (.8, 3, .8))
+
+
+def willow(m):
+    """垂柳：枝條垂到水邊。"""
+    m.tube([(0, -.2, 0), (.15, 1.2, 0), (-.05, 2.5, .1), (.1, 3.5, 0)], [.46, .34, .26, .16], '#6f5a48', n=9)
+    roots(m, 1, '#6f5a48')
+    crown(m, 9, lambda k: ((math.cos(k * 2.4) * (k % 3) * .55, 4.1 + (k % 4) * .24, math.sin(k * 2.4) * (k % 3) * .55), m.r.uniform(.7, .95), mix('#8fa84a', '#6f8a3e', m.r.random())), .05)
+    m.sway = lambda q: .32 * max(0, (4.2 - q[1]) / 3.4)
+    for k in range(26):
+        a, r = k * 2.4, 1.15 + (k % 4) * .28
+        y, e, c = 4.2 - (k % 4) * .1, m.r.uniform(.9, 2.0), mix('#9ab050', '#7a9440', m.r.random())
+        x, z = math.cos(a), math.sin(a)
+        pts = [(x * r * .8, y, z * r * .8), (x * r * 1.15, y - .7, z * r * 1.15), (x * r * 1.22, e, z * r * 1.22)]
+        m.tube(pts, [.17, .15, .03], c, n=5, flat=.5)
+    m.sway = None
+    m.solid((0, 1.5, 0), (.75, 3, .75))
+
+
+def blossom(m):
+    """花樹：整棵粉白。"""
+    m.tube([(0, -.2, 0), (-.15, 1.0, .05), (.12, 2.0, -.05), (0, 2.8, 0)], [.34, .25, .2, .12], '#5a4440', n=8)
+    for a in (.4, 2.3, 4.5):
+        m.tube([(0, 1.9, 0), (math.cos(a) * .8, 2.8, math.sin(a) * .8), (math.cos(a) * 1.5, 3.2, math.sin(a) * 1.5)], [.13, .08, .03], '#5a4440', n=6)
+    roots(m, .7, '#5a4440')
+    crown(m, 21, lambda k: ((math.cos(k * 2.4) * (.4 + (k % 5) * .36), 3.1 + (k * 7 % 8) * .17 - (k % 5) * .1, math.sin(k * 2.4) * (.4 + (k % 5) * .36)), m.r.uniform(.5, .82), mix('#f0b8c4', '#fdf0ea', m.r.random())), .11, 2)
+    m.solid((0, 1.2, 0), (.6, 2.4, .6))
+
+
+def pine(m):
+    """墨松：一層一層，長在老房子旁邊。"""
+    m.tube([(0, -.2, 0), (0, 6.4, 0)], [.3, .06], '#5a4038', n=8)
+    roots(m, .8, '#5a4038')
+    for k in range(6):
+        y, r, c = 1.5 + k * .82, 1.75 - k * .25, mix('#3f6048', '#5f7a4a', k / 7)
+        m.sway = lambda q: .05 * max(0, (q[1] - 2) / 3)
+        m.lathe([(r, y - .25), (r * .55, y + .25), (.06, y + 1.15)], c, n=9, smooth=False, close=(False, False))
+        m.lathe([(.06, y + .1), (r, y - .25)], mix(c, '#20302a', .5), n=9, smooth=False, close=(False, False))
+    m.sway = None
+    m.solid((0, 1.5, 0), (.55, 3, .55))
+
+
+def maple(m):
+    """紅葉樹：工坊區的煤灰裡最亮的東西。"""
+    m.tube([(0, -.2, 0), (.1, 1.2, 0), (-.05, 2.6, .1), (.1, 3.6, 0)], [.36, .27, .2, .1], '#4f3c36', n=8)
+    for a, y in ((.9, 2.0), (3.0, 2.3), (5.0, 2.6)):
+        m.tube([(0, y, 0), (math.cos(a) * 1.2, y + .8, math.sin(a) * 1.2)], [.13, .05], '#4f3c36', n=6)
+    roots(m, .8, '#4f3c36')
+    crown(m, 19, lambda k: ((math.cos(k * 2.4) * (.45 + (k % 5) * .38), 3.6 + (k * 7 % 9) * .19 - (k % 5) * .1, math.sin(k * 2.4) * (.45 + (k % 5) * .38)), (m.r.uniform(.6, .9), m.r.uniform(.42, .6), m.r.uniform(.6, .9)), mix('#c9482a', '#e8a03a', m.r.random())), .1)
+    m.solid((0, 1.5, 0), (.65, 3, .65))
+
+
+# ---- 各區的路燈 ----
+def lampcraft(m):
+    """鐵管與火焰籠。"""
+    m.lathe([(.2, 0), (.2, .25), (.1, .32), (.085, 2.5)], '#5a4a48', n=9, smooth=False)
+    for y in (.8, 1.6, 2.3):
+        m.lathe([(.12, y), (.13, y + .04), (.12, y + .1)], '#a8603c', n=9, close=(False, False))
+    m.lathe([(.06, 2.5), (.2, 2.62), (.2, 2.66), (.1, 2.66)], IRON, n=9)
+    m.ball((0, 2.86, 0), (.11, .19, .11), '#ff9a40', n=8, m=6, tag='glow')
+    for k in range(6):
+        a = k * 1.047
+        m.tube([(math.cos(a) * .19, 2.65, math.sin(a) * .19), (math.cos(a) * .24, 2.9, math.sin(a) * .24), (math.cos(a) * .08, 3.16, math.sin(a) * .08)], .014, IRON, n=4)
+    m.lathe([(.12, 3.14), (.001, 3.26)], IRON, n=8)
+    m.spot('lamp', (0, 2.85, 0), tall=True)
+    m.solid((0, 1.2, 0), (.3, 2.4, .3))
+
+
+def lampriver(m):
+    """繫船柱、繩子與船燈。"""
+    m.tube([(0, -.2, 0), (.03, 2.9, 0)], [.13, .1], '#8a7460', n=8)
+    for k in range(5):
+        m.tube([(math.cos(a) * .135, .9 + k * .045, math.sin(a) * .135) for a in np.linspace(0, math.tau, 9)], .025, '#d8c8a0', n=4)
+    m.beam((0, 2.75, 0), (0, 2.75, .62), .08, .08, '#8a7460')
+    m.tube([(0, 2.35, 0), (0, 2.72, .36)], .03, '#8a7460', n=5)
+    m.tube([(0, 2.72, .52), (0, 2.56, .52)], .012, IRON, n=4)
+    m.ball((0, 2.36, .52), (.13, .16, .13), '#ffd080', n=10, m=7, tag='glow')
+    for y in (2.28, 2.44):
+        m.lathe([(.135, y), (.15, y + .012), (.135, y + .025)], '#2f6a70', c=(0, 0, .52), n=10, close=(False, False))
+    m.lathe([(.09, 2.5), (.06, 2.57), (.001, 2.58)], '#2f6a70', c=(0, 0, .52), n=9)
+    m.spot('lamp', (0, 2.36, .52), tall=True)
+    m.solid((0, 1.2, 0), (.28, 2.4, .28))
+
+
+def lamphill(m):
+    """白石柱與圓燈。"""
+    m.lathe([(.2, 0), (.2, .14), (.13, .2), (.1, .4), (.085, 2.1), (.15, 2.2), (.17, 2.28)], '#e6dcc8', n=10, smooth=False)
+    m.ball((0, 2.5, 0), .2, '#ffe0a0', n=12, m=8, tag='glow')
+    m.lathe([(.09, 2.68), (.05, 2.75), (.02, 2.95), (.001, 2.98)], P.BRASS, n=8)
+    m.spot('lamp', (0, 2.5, 0), tall=True)
+    m.solid((0, 1.2, 0), (.34, 2.4, .34))
+
+
+def lampfarm(m):
+    """竹竿挑著紙燈籠。"""
+    m.tube([(0, -.2, 0), (.02, 2.4, 0), (.05, 2.95, .2), (.03, 2.9, .5)], [.055, .045, .03, .02], '#b99a58', n=7)
+    for y in (.5, 1.1, 1.7, 2.2):
+        m.lathe([(.055, y), (.065, y + .02), (.055, y + .04)], '#8a7040', n=7, close=(False, False))
+    m.tube([(.03, 2.9, .5), (.03, 2.72, .5)], .008, DARK, n=4)
+    m.lathe([(.06, 2.7), (.17, 2.6), (.2, 2.46), (.17, 2.32), (.06, 2.22)], '#ffc468', c=(.03, 0, .5), n=10, tag='glow')
+    for y, q in ((2.7, .07), (2.21, .07)):
+        m.lathe([(q, y - .015), (q + .01, y), (q, y + .015)], '#8a4a34', c=(.03, 0, .5), n=9)
+    m.spot('lamp', (.03, 2.46, .5), tall=True)
+    m.solid((0, 1.2, 0), (.2, 2.4, .2))
+
+
+def lamproot(m):
+    """彎根上長著發光的菇。"""
+    m.tube([(.1, -.2, -.1), (-.06, .8, 0), (.05, 1.7, .05), (0, 2.35, .3), (0, 2.3, .62)], [.19, .13, .11, .08, .03], ROOT, n=8)
+    roots(m, .55)
+    for x, y, z, s in ((0, 2.16, .6, 1.25), (.13, 1.75, .12, .7), (-.15, 1.3, .06, .6), (.02, 2.46, .28, .6)):
+        m.lathe([(.035 * s, y - .1 * s), (.03 * s, y)], '#eadcc0', c=(x, 0, z), n=7)
+        m.lathe([(.16 * s, y - .02 * s), (.13 * s, y + .06 * s), (.001, y + .12 * s)], '#ffcf70', c=(x, 0, z), n=10, tag='glow')
+    m.spot('lamp', (0, 2.1, .6), tall=True)
+    m.solid((0, 1.1, 0), (.34, 2.2, .34))
+
+
+def lamptower(m):
+    """一根柱子掛三盞，各家各掛各的。"""
+    m.box((0, 1.45, 0), (.14, 3.1, .14), '#5a4440', bevel=.01)
+    for k, (y, a, c) in enumerate(((2.85, 0, '#ffb860'), (2.45, 2.3, '#ffd890'), (2.15, 4.2, '#ff9a60'))):
+        x, z = math.sin(a) * .42, math.cos(a) * .42
+        m.beam((0, y + .22, 0), (x, y + .26, z), .05, .05, '#5a4440')
+        m.tube([(x, y + .25, z), (x, y + .12, z)], .01, IRON, n=4)
+        m.box((x, y, z), (.17, .23, .17), c, bevel=0, tag='glow', jitter=0)
+        m.box((x, y + .13, z), (.23, .04, .23), ['#b94a4a', '#3f7a76', '#6a5a9a'][k], bevel=.006)
+        m.box((x, y - .13, z), (.2, .03, .2), '#4a3a38', bevel=0)
+    m.spot('lamp', (0, 2.5, .2), tall=True)
+    m.solid((0, 1.2, 0), (.24, 2.4, .24))
+
+
 def windmill(m):
     m.lathe([(3.0, 0), (2.8, .7), (2.0, 7.5), (1.9, 7.8)], '#d8c8a8', n=12, smooth=False)
     m.lathe([(2.3, 7.7), (1.6, 9.2), (.1, 10.8)], '#8a4f42', n=12, smooth=False)
@@ -429,7 +592,8 @@ STREET = dict(washline=washline, scaffold=scaffold, mural=mural, tent=tent, caps
               barrel=P.barrel, crate=P.crate, fruit=lambda m: P.crate_fruit(m, '#d6503a'), greens=lambda m: P.crate_fruit(m, '#8fa84a'), sack=P.sack, sackopen=P.sack_open, bench=P.bench, stall=P.stall, cart=P.cart, well=K.well, lamp=K.lamp_post, planter=P.planter,
               pot=lambda m: P.pot_plant(m, 1, '#e0623a'), pot2=lambda m: P.pot_plant(m, 1.3, '#f0b84a'), notice=P.notice_board, laundry=lambda m: P.laundry(m, 5, 6), pennants=lambda m: P.pennants(m, 6.4, 11), hay=P.hay, firewood=P.firewood, trough=P.trough, ladder=P.ladder,
               table=P.table_round, stool=lambda m: P.stool(m, .46), bucket=P.bucket, basket=P.basket, broom=P.broom, fishrack=P.fish_rack, wheel=lambda m: P.wheel(m), hatch=K.cellar_hatch,
-              signpost=signpost, banner=banner_pole, hedge=hedge, crops=crops, gardenwall=garden_wall, parapet=parapet, boat=boat, tree=tree)
+              signpost=signpost, banner=banner_pole, hedge=hedge, crops=crops, gardenwall=garden_wall, parapet=parapet, boat=boat, lampcraft=lampcraft, lampriver=lampriver, lamphill=lamphill, lampfarm=lampfarm, lamproot=lamproot, lamptower=lamptower)
+TREES = dict(tree=tree, poplar=poplar, birch=birch, willow=willow, blossom=blossom, pine=pine, maple=maple)
 MARKS = dict(chapel=chapel, heart=heart, hall=market_hall, wallseg=wall_seg, tower=tower, bridge=bridge, terrace=terrace_wall, stairs=stairs, windmill=windmill, sails=sails, fountain=fountain, arch=arch)
 SMALL = {'sack', 'sackopen', 'pot', 'bucket', 'basket', 'broom', 'stool', 'fruit', 'greens'}
 
@@ -445,14 +609,14 @@ def low_mark(name):
 
 
 # 骨架細長，減太多面會塌掉
-FINE = {'stall', 'cart', 'candystand', 'puppets', 'tent', 'scaffold', 'washline', 'loom', 'fishrack'}
+FINE = {'stall', 'cart', 'candystand', 'puppets', 'tent', 'scaffold', 'washline', 'loom', 'fishrack', 'lampcraft', 'lampriver', 'lamphill', 'lampfarm', 'lamproot', 'lamptower'}
 
 
 def export(out):
     meta, tris = {}, {}
     # 房屋由遊戲依每棟的設計即時蓋出，這裡只做地標、街道道具與家具
-    files = {'decor': DECOR, 'marks': MARKS, 'goods': STREET}
-    budget = {'decor': (3600, 420), 'marks': (11000, 1800), 'goods': (2600, 260)}
+    files = {'decor': DECOR, 'marks': MARKS, 'goods': STREET, 'trees': TREES}
+    budget = {'decor': (3600, 420), 'marks': (11000, 1800), 'goods': (2600, 260), 'trees': (2200, 420)}
     for group, parts in files.items():
         gs = [Glb(), Glb(), Glb()]
         for i, (name, f) in enumerate(parts.items()):
@@ -463,11 +627,11 @@ def export(out):
             full = len(a['T'])
             if full > 30000:
                 a = simplify(a, 26000, .03)
-            a = bake_ao(a, strength=.5, reach=.9 if group == 'marks' else .3, rays=10, floor=True)
+            a = bake_ao(a, strength=.5, reach=.9 if group in ('marks', 'trees') else .3, rays=10, floor=True)
             hi, lo = budget[group]
             lo = 700 if name in FINE else lo
             b = simplify(a, hi, .05) if len(a['T']) > hi else a
-            c = simplify(a, lo, .16 if group == 'marks' else .05 if group == 'decor' else .035 if name in FINE else .08) if len(a['T']) > lo else a
+            c = simplify(a, lo, .16 if group == 'marks' else .05 if group == 'decor' else .035 if name in FINE else .3 if group == 'trees' else .08) if len(a['T']) > lo else a
             if name in ('hall', 'chapel'):
                 PLAIN[0] = True
                 q = Model(40 + i)

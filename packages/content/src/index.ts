@@ -5,4 +5,5 @@ export type Zone = keyof typeof data;
 export const palettes: Record<Zone, Record<Tone, string>> = data;
 export * from './town.ts';
 export * from './citizens.ts';
+export * from './gossip.ts';
 export * from './sights.ts';
