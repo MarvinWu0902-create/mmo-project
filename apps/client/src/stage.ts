@@ -78,8 +78,23 @@ export class Stage {
     setMood(h.rim, h.glow);
   }
 
-  resize(w: number, h: number): void {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  /** 光源跟著玩家走，影子永遠清楚。 */
+  follow(x: number, y: number, z: number, radius: number): void {
+    const size = (radius * 3) / this.sun.shadow.mapSize.x;
+    // 對齊影子格點，移動時邊緣不會閃爍
+    x = Math.round(x / size) * size; z = Math.round(z / size) * size;
+    this.sun.target.position.set(x, y, z);
+    this.sun.position.set(...this.hour.dir).normalize().multiplyScalar(radius * 4).add(this.sun.target.position);
+  }
+
+  shadows(size: number): void {
+    this.sun.shadow.mapSize.set(size, size);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+  }
+
+  resize(w: number, h: number, ratio = Math.min(devicePixelRatio, 2)): void {
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

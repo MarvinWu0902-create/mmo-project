@@ -1,0 +1,213 @@
+import { height, RADIUS, walk } from './field.ts';
+import { BLADE, PARRY, type Dir, type Pose, type SkillId } from './moves.ts';
+import { Player, type Input } from './player.ts';
+import { Rng } from './rng.ts';
+import { add, clamp, mul, segments, view, type V3 } from './vec.ts';
+import { BITE, LEAP, Wolf } from './wolf.ts';
+
+export type Stuff = 'fur' | 'shell' | 'wood' | 'stone' | 'metal';
+export interface GameEvent {
+  type: 'swing' | 'ready' | 'skill' | 'dodge' | 'jump' | 'land' | 'hit' | 'parry' | 'block' | 'hurt' | 'dead' | 'kill' | 'warn' | 'warn-bite' | 'leap' | 'wolf-land' | 'feint' | 'wave' | 'clear' | 'evade';
+  id?: number; at?: V3; damage?: number; stuff?: Stuff; head?: boolean; dir?: Dir; skill?: SkillId; wave?: number; broken?: boolean; from?: V3;
+}
+/** 練習用的樁，各代表一種材質。 */
+export interface Post { id: number; pos: V3; stuff: Stuff; wobble: number }
+export type Mode = 'practice' | 'hunt';
+
+/** 一波有幾隻狼。最多三隻，再往上只提高耐力。 */
+export const wolvesIn = (wave: number): number => Math.min(3, 1 + Math.floor((wave - 1) / 2));
+
+export class Arena {
+  readonly player = new Player();
+  wolves: Wolf[] = [];
+  posts: Post[] = [];
+  wave = 0;
+  time = 0;
+  score = { kills: 0, parries: 0, hits: 0, taken: 0, evades: 0 };
+  /** 手機的彈反時間稍長，補償觸控延遲。 */
+  parryWindow = PARRY;
+  private pause = 1.6;
+  private nextId = 1;
+  private events: GameEvent[] = [];
+  private blade: [V3, V3] | null = null;
+  private readonly rng: Rng;
+
+  constructor(readonly mode: Mode, seed = 1) {
+    this.rng = new Rng(seed);
+    if (mode === 'practice') {
+      const kinds: Stuff[] = ['wood', 'fur', 'shell', 'stone', 'metal'];
+      this.posts = kinds.map((stuff, i) => {
+        const a = ((i - 2) * 30 * Math.PI) / 180;
+        const x = Math.sin(a) * 4.6, z = 6 - Math.cos(a) * 4.6;
+        return { id: this.nextId++, pos: [x, height(x, z), z], stuff, wobble: 0 };
+      });
+    }
+  }
+
+  get over(): boolean { return this.player.act === 'dead'; }
+
+  /** 劍身在世界中的兩端。 */
+  edge(pose: Pose = this.player.pose): [V3, V3] {
+    const p = this.player;
+    const grip = add(p.eye, view(pose.grip, p.yaw, p.pitch)), dir = view(pose.dir, p.yaw, p.pitch);
+    return [add(grip, mul(dir, BLADE.base)), add(grip, mul(dir, BLADE.tip + BLADE.reach))];
+  }
+
+  step(dt: number, input: Input): GameEvent[] {
+    this.events = [];
+    this.time += dt;
+    const p = this.player;
+    p.step(dt, input, (type, data) => this.events.push({ type: type as GameEvent['type'], at: [...p.pos], ...data }));
+    for (const q of this.posts) part(p.pos, q.pos, 0.95, 1);
+    this.cut();
+    this.beasts(dt);
+    for (const q of this.posts) q.wobble = Math.max(0, q.wobble - dt * 2.2);
+    if (this.mode === 'hunt' && !this.over) this.waves(dt);
+    return this.events;
+  }
+
+  private cut(): void {
+    const p = this.player, m = p.move;
+    const now = this.edge();
+    const last = this.blade ?? now;
+    this.blade = now;
+    if (!m || p.stance !== 'active') return;
+    // 把這一步掃過的區域切成數段檢查，快劍也不會穿過去
+    const steps = 5;
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const mid = (i: 0 | 1): V3 => [0, 1, 2].map((a) => last[i][a]! + (now[i][a]! - last[i][a]!) * t) as V3;
+      const a = mid(0), b = mid(1);
+      for (const w of this.wolves) {
+        if (!w.alive || p.hits.has(w.id) || p.hits.size >= m.targets) continue;
+        const s = w.body();
+        const head = segments(a, b, s.head, s.head), body = segments(a, b, s.a, s.b);
+        const top = head.d < 0.27;
+        if (!top && body.d > 0.37) continue;
+        p.hits.add(w.id);
+        const broken = w.state === 'broken';
+        const damage = Math.round(m.damage * (1 + 0.15 * p.bonus) * (top ? 1.3 : 1) * (broken ? 1.5 : 1));
+        const fx = w.pos[0] - p.pos[0], fz = w.pos[2] - p.pos[2], d = Math.hypot(fx, fz) || 1;
+        w.shove(fx / d, fz / d, m.push * 2.2);
+        const r = w.hurt(damage);
+        this.score.hits++;
+        this.events.push({ type: 'hit', id: w.id, at: top ? head.at : body.at, damage, stuff: 'fur', head: top, broken, ...(p.skill ? { skill: p.skill } : {}) });
+        if (r === 'dead') { this.score.kills++; this.events.push({ type: 'kill', id: w.id, at: [...w.pos] }); }
+      }
+      for (const q of this.posts) {
+        if (p.hits.has(q.id) || p.hits.size >= m.targets) continue;
+        const hit = segments(a, b, add(q.pos, [0, 0.2, 0]), add(q.pos, [0, 1.7, 0]));
+        if (hit.d > 0.27) continue;
+        p.hits.add(q.id);
+        q.wobble = 1;
+        this.score.hits++;
+        this.events.push({ type: 'hit', id: q.id, at: hit.at, damage: Math.round(m.damage * (1 + 0.15 * p.bonus)), stuff: q.stuff, ...(p.skill ? { skill: p.skill } : {}) });
+      }
+    }
+  }
+
+  private beasts(dt: number): void {
+    const p = this.player;
+    const foe = { pos: p.pos, facing: [-Math.sin(p.yaw), -Math.cos(p.yaw)] as [number, number] };
+    const pace = 0.85 + Math.min(0.5, this.wave * 0.06);
+    let busy = this.wolves.filter((w) => w.attacking).length;
+    for (const w of this.wolves) {
+      if (!w.alive) { w.t += dt; continue; }
+      const before = w.attacking;
+      const e = w.step(dt, foe, busy < 1 && !this.over, pace);
+      if (!before && w.attacking) busy++;
+      if (e) this.events.push({ type: (e === 'land' ? 'wolf-land' : e) as GameEvent['type'], id: w.id, at: [...w.pos] });
+      this.strike(w);
+    }
+    // 狼與狼、狼與玩家不重疊
+    for (let i = 0; i < this.wolves.length; i++) {
+      const a = this.wolves[i]!;
+      if (!a.alive) continue;
+      for (let j = i + 1; j < this.wolves.length; j++) {
+        const b = this.wolves[j]!;
+        if (b.alive) part(a.pos, b.pos, 1.4, 0.5);
+      }
+      if (a.state !== 'leap') part(a.pos, p.pos, 1.3, 1);
+    }
+    this.wolves = this.wolves.filter((w) => w.alive || w.t < 4);
+  }
+
+  private strike(w: Wolf): void {
+    if (w.struck || this.over) return;
+    const p = this.player;
+    const s = w.body();
+    let damage = 0;
+    if (w.state === 'leap' && w.t > 0.1) {
+      const near = segments(s.a, s.head, add(p.pos, [0, 0.5, 0]), add(p.pos, [0, 1.5, 0]));
+      if (near.d < 0.6) damage = LEAP.damage;
+    } else if (w.state === 'bite' && w.t >= w.tell && w.t < w.tell + BITE.active) {
+      const near = segments(s.head, add(s.head, [w.forward[0] * 0.35, 0, w.forward[1] * 0.35]), add(p.pos, [0, 0.4, 0]), add(p.pos, [0, 1.5, 0]));
+      if (near.d < 0.58) damage = BITE.damage;
+    }
+    if (!damage) return;
+    w.struck = true;
+    const at: V3 = [...s.head];
+    if (p.safe) { this.score.evades++; this.events.push({ type: 'evade', id: w.id, at }); return; }
+    const dx = w.pos[0] - p.pos[0], dz = w.pos[2] - p.pos[2], d = Math.hypot(dx, dz) || 1;
+    const facing = (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > 0.35;
+    if (facing && p.parrying(this.parryWindow)) {
+      w.to('broken');
+      w.shove(dx / d, dz / d, 7);
+      p.stamina = Math.min(100, p.stamina + 18);
+      this.score.parries++;
+      this.events.push({ type: 'parry', id: w.id, at });
+      return;
+    }
+    if (facing && p.blocking && p.stamina > 0) {
+      p.spend(damage * 1.15);
+      w.shove(dx / d, dz / d, 3);
+      p.vel[0] -= (dx / d) * 4; p.vel[2] -= (dz / d) * 4;
+      this.lose(damage * 0.2);
+      this.events.push({ type: 'block', id: w.id, at, damage });
+      if (p.stamina <= 0 && !this.over) p.stagger(0.8);
+      return;
+    }
+    this.score.taken++;
+    p.vel[0] -= (dx / d) * 6; p.vel[2] -= (dz / d) * 6;
+    this.events.push({ type: 'hurt', id: w.id, at, damage, from: [...w.pos] });
+    if (p.act !== 'skill') p.stagger(0.28);
+    this.lose(damage);
+  }
+
+  private lose(n: number): void {
+    const p = this.player;
+    p.hp = Math.max(0, p.hp - n);
+    if (p.hp <= 0 && p.act !== 'dead') { p.end(); p.act = 'dead'; p.blocking = false; this.events.push({ type: 'dead' }); }
+  }
+
+  private waves(dt: number): void {
+    if (this.wolves.some((w) => w.alive)) { this.pause = 3.4; return; }
+    if (this.wave > 0 && this.pause === 3.4) {
+      this.player.hp = Math.min(100, this.player.hp + 30);
+      this.events.push({ type: 'clear', wave: this.wave });
+    }
+    this.pause -= dt;
+    if (this.pause > 0) return;
+    this.wave++;
+    const n = wolvesIn(this.wave);
+    const hp = Math.round(84 * (1 + 0.07 * (this.wave - 1)));
+    const p = this.player;
+    // 從玩家看得到的方向出現
+    for (let i = 0; i < n; i++) {
+      const a = p.yaw + Math.PI + (i - (n - 1) / 2) * 0.6 + this.rng.range(-0.15, 0.15);
+      const [x, z] = walk(0, 0, clamp(p.pos[0] + Math.sin(a) * 12, -RADIUS + 1, RADIUS - 1), clamp(p.pos[2] + Math.cos(a) * 12, -RADIUS + 1, RADIUS - 1), 0.45, 9);
+      this.wolves.push(new Wolf(this.nextId++, x, z, hp, this.rng));
+    }
+    this.pause = 3.4;
+    this.events.push({ type: 'wave', wave: this.wave });
+  }
+}
+
+/** 把重疊的兩者推開；share 為 a 承擔的比例。 */
+function part(a: V3, b: V3, min: number, share: number): void {
+  const dx = a[0] - b[0], dz = a[2] - b[2], d = Math.hypot(dx, dz);
+  if (d >= min || d < 1e-6) return;
+  const k = (min - d) / d;
+  a[0] += dx * k * share; a[2] += dz * k * share;
+  b[0] -= dx * k * (1 - share); b[2] -= dz * k * (1 - share);
+}

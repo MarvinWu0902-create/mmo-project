@@ -248,6 +248,58 @@ def music():
     return hall(calm), hall(lead, wet=.42), hall(battle, wet=.18)
 
 
+def combat():
+    """戰鬥音效。每種都要在 0.1 秒內說清楚發生了什麼。"""
+    buf = lambda d: np.zeros(int(d * SR))
+    save('swing-1', whoosh(.3, 420, 2600, .7, .5), .55)
+    save('swing-2', whoosh(.34, 340, 2100, .7, .5), .55)
+    thud = lambda f=92, k=14: np.sin(math.tau * np.cumsum(f * (1 + 1.6 * np.exp(-T(.32) * 45))) / SR) * np.exp(-T(.32) * k)
+    fur = add(buf(.38), thud(88), 0, 1.)
+    add(fur, band(noise(.2), 500, 2600) * env(.2, .001, .07), 0, .8)
+    save('hit-fur', add(fur, band(noise(.16), 2500, 7000) * env(.16, .004, .05), .012, .3))
+    save('hit-shell', add(add(buf(.4), struck(.35, 410, [1, 1.9, 2.7, 4.3], .05, .8), 0, 1.), thud(120), 0, .7))
+    save('hit-wood', add(add(buf(.45), wood(165, .4, .09), 0, 1.), thud(100), 0, .6))
+    save('hit-stone', add(add(buf(.4), band(noise(.3), 1400, 7000) * env(.3, .0006, .05), 0, .9), thud(130, 20), 0, .8))
+    save('hit-metal', add(metal(760, .9, .28), thud(110), 0, .5))
+    p = add(buf(1.3), metal(1560, 1.25, .55), 0, 1.)
+    add(p, metal(2340, 1.1, .5), .008, .55)
+    add(p, thud(70), 0, .9)
+    save('parry', p)
+    save('block', add(add(buf(.5), metal(520, .45, .12), 0, .7), thud(76), 0, 1.))
+    save('dodge', whoosh(.32, 260, 900, .9, .4) + low(noise(.32), 500) * env(.32, .02, .1) * .4, .5)
+    save('hurt', add(add(buf(.45), thud(62, 9), 0, 1.2), band(noise(.25), 300, 1400) * env(.25, .002, .08), 0, .7))
+    t = T(.42)
+    save('ready', (np.sin(math.tau * 1320 * t) + .5 * np.sin(math.tau * 1980 * t) + .3 * np.sin(math.tau * 2646 * t)) * np.exp(-t * 11), .45)
+    x = add(buf(.75), whoosh(.42, 300, 4200), 0, 1.)
+    add(x, metal(1040, .6, .3), .12, .5)
+    save('skill-1', add(x, thud(54, 8), .14, .9))
+    x = add(buf(.75), whoosh(.5, 700, 3300, .9), 0, 1.1)
+    save('skill-2', add(x, whoosh(.45, 2200, 7200, .5), .06, .5))
+
+    def howl(d, f0, f1, rough=.35):
+        t = T(d)
+        f = np.interp(t / d, [0, .2, 1], [f0 * .8, f0, f1]) * (1 + .02 * np.sin(math.tau * 31 * t))
+        ph = np.cumsum(f) / SR * math.tau
+        src = sum(np.sin(ph * k) / k for k in range(1, 18)) + noise(d) * rough
+        return (band(src, f0 * 1.4, f0 * 3.4) + band(src, 1100, 2300) * .6) * np.minimum(1, t / .015) * np.minimum(1, (d - t) / (d * .5))
+    save('wolf-warn', add(growl(.62) * 1.2, howl(.5, 210, 290, .6), .08, .5))
+    save('wolf-leap', howl(.42, 330, 210, .9))
+    save('wolf-bite', add(add(buf(.5), howl(.34, 260, 200, 1.), 0, .9), band(noise(.06), 1200, 5200) * env(.06, .001, .018), .3, 1.6))
+    save('wolf-yelp', howl(.26, 620, 380, .25), .6)
+    x = buf(1.5)
+    for i in range(34):
+        u = i / 34
+        add(x, struck(.34, rng.uniform(1700, 4600), [1, 2.76, 5.4], .05, .7), .015 + u ** 1.6 * .85, .5 * (1 - u) + .1)
+    t = T(1.3)
+    add(x, np.sin(math.tau * np.cumsum(330 * (1 + .9 * t)) / SR) * np.sin(math.pi * t / 1.3) ** 2, .1, .35)
+    save('shatter', x)
+    beat = add(add(buf(.95), thud(52, 16), 0, 1.), thud(46, 16), .2, .75)
+    save('heart', beat, .8)
+    bell = struck(3.2, 392, [1, 2.0, 2.4, 3.01, 4.5, 5.33], 1.1, .8)
+    save('bell', bell, .55)
+    save('fall', add(add(buf(1.4), howl(.5, 300, 130, .5), 0, .0), struck(1.3, 147, [1, 1.5, 2, 2.52], .6, .8), 0, 1.), .6)
+
+
 def save(name, x, peak=.85, pad=0.):
     """pad：循環音樂在前後各多錄一小段，讓 MP3 的編碼空白不影響接縫。"""
     x = x / np.abs(x).max() * peak
@@ -265,6 +317,7 @@ def main():
     buf = lambda d: np.zeros(int(d * SR))
     for k, n in zip(('grass', 'dirt', 'stone', 'wood', 'water', 'mud'), '草土石木水泥'):
         save(f'step-{k}', add(add(add(buf(1.9), step(n)), step(n), .5, .9), add(buf(.9), step(n)), 1., .95), .6)
+        save(f'step-{k}-1', step(n), .6)
     save('metal', metal())
     save('wood', wood())
     save('swing', whoosh(.42, 380, 3200))
@@ -279,6 +332,7 @@ def main():
     save('talk', voice('eoaieuoa'), .5)
     save('wind', loop(wind, 9), .5, pad=.1)
     save('brook', loop(water, 9), .5, pad=.1)
+    combat()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     for p in sorted(OUT.glob('*.mp3')):

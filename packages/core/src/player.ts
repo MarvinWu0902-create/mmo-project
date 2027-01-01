@@ -1,0 +1,200 @@
+import { height, walk } from './field.ts';
+import { BLOCK, CHARGE, DOWN, GUARD, mixPose, READY, RUN, SKILLS, SWINGS, swingPose, type Dir, type Move, type Pose, type SkillId } from './moves.ts';
+import { clamp, type V3 } from './vec.ts';
+
+export interface Input {
+  /** 左右與前後，-1 到 1。 */
+  x: number; z: number;
+  yaw: number; pitch: number;
+  sprint: boolean; crouch: boolean; block: boolean;
+  jump: boolean; dodge: boolean;
+  attack: Dir | null;
+  charge: SkillId | null;
+  /** 揮劍時滑鼠順著劍路推動的程度，0 到 1。 */
+  follow: number;
+}
+export const IDLE: Input = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, block: false, jump: false, dodge: false, attack: null, charge: null, follow: 0 };
+
+export type Act = 'none' | 'swing' | 'skill' | 'dodge' | 'stagger' | 'dead';
+export const EYE = 1.56;
+const DODGE = { time: 0.3, dist: 3, safe: 0.25, cost: 24 };
+
+export class Player {
+  pos: V3 = [0, 0, 6];
+  vel: V3 = [0, 0, 0];
+  yaw = 0; pitch = 0;
+  hp = 100; stamina = 100;
+  act: Act = 'none'; t = 0;
+  move: Move | null = null;
+  skill: SkillId | null = null;
+  pose: Pose = GUARD;
+  from: Pose = GUARD;
+  charging: SkillId | null = null;
+  charged = 0;
+  blocking = false;
+  blockAt = 99; lastPress = 99;
+  crouched = 0;
+  ground = true;
+  cooldown: Record<SkillId, number> = { dawn: 0, gale: 0 };
+  hits = new Set<number>();
+  bonus = 0;
+  rest = 0;
+  private next: Dir | null = null;
+  private dash: [number, number] = [0, 0];
+  private shake = 0;
+
+  get eye(): V3 { return [this.pos[0], this.pos[1] + EYE - this.crouched * 0.5, this.pos[2]]; }
+  get safe(): boolean { return this.act === 'dodge' && this.t < DODGE.safe; }
+  /** 剛按下格擋的一小段時間。連續亂按不會成立。 */
+  parrying(window: number): boolean { return this.blocking && this.blockAt <= window && this.lastPress > 0.32; }
+  get stance(): 'windup' | 'active' | 'recover' | null {
+    if (!this.move) return null;
+    return this.t < this.move.windup ? 'windup' : this.t < this.move.windup + this.move.active ? 'active' : 'recover';
+  }
+
+  spend(n: number): void { this.stamina = Math.max(0, this.stamina - n); this.rest = 0; }
+
+  stagger(time: number): void {
+    this.end();
+    this.act = 'stagger';
+    this.shake = time;
+    this.blocking = false;
+  }
+
+  end(): void {
+    this.act = 'none'; this.t = 0; this.move = null; this.skill = null; this.next = null; this.charging = null; this.charged = 0;
+  }
+
+  private begin(m: Move, skill: SkillId | null): void {
+    this.from = this.pose;
+    this.act = skill ? 'skill' : 'swing';
+    this.skill = skill;
+    this.move = m;
+    this.t = 0;
+    this.next = null;
+    this.bonus = 0;
+    this.hits.clear();
+    this.blocking = false;
+    this.spend(m.stamina);
+    if (skill) this.cooldown[skill] = m.cooldown;
+  }
+
+  step(dt: number, i: Input, say: (e: string, data?: object) => void): void {
+    this.yaw = i.yaw; this.pitch = i.pitch;
+    this.t += dt; this.blockAt += dt; this.lastPress += dt; this.rest += dt;
+    for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt);
+    if (this.act === 'dead') { this.pose = mixPose(this.pose, DOWN, Math.min(1, dt * 4)); this.fall(dt); return; }
+
+    const m = this.move;
+    const phase = this.stance;
+    const late = m !== null && phase === 'recover' && (this.t - m.windup - m.active) / m.recover >= m.cancel;
+    const free = this.act === 'none' || late || (this.act === 'swing' && phase === 'windup');
+
+    // 閃避
+    if (i.dodge && free && this.stamina >= DODGE.cost * 0.6 && this.ground) {
+      this.end();
+      const s = Math.hypot(i.x, i.z);
+      const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
+      const x = s > 0.2 ? i.x / s : 0, z = s > 0.2 ? i.z / s : -1;
+      this.dash = [fx * z - fz * x, fz * z + fx * x];
+      this.act = 'dodge';
+      this.blocking = false;
+      this.spend(DODGE.cost);
+      say('dodge');
+    }
+
+    // 格擋
+    const canBlock = this.act === 'none' || late || (this.act === 'swing' && phase === 'windup');
+    if (i.block && canBlock && !i.charge) {
+      if (!this.blocking) {
+        if (this.act !== 'none') this.end();
+        this.blocking = true;
+        this.lastPress = this.blockAt;
+        this.blockAt = 0;
+      }
+    } else if (this.blocking) this.blocking = false;
+
+    // 劍技：維持起手式，放開後發動
+    if (i.charge && this.act === 'none' && !this.blocking && this.cooldown[i.charge] <= 0 && this.stamina > 8) {
+      if (this.charging !== i.charge) { this.charging = i.charge; this.charged = 0; this.from = this.pose; }
+      const before = this.charged;
+      this.charged += dt;
+      if (before < CHARGE && this.charged >= CHARGE) say('ready', { skill: i.charge });
+    } else if (this.charging) {
+      const k = this.charging;
+      const full = this.charged >= CHARGE;
+      this.charging = null; this.charged = 0;
+      if (full && !i.charge && this.act === 'none' && !this.blocking) { this.begin(SKILLS[k], k); say('skill', { skill: k }); }
+    }
+
+    // 普通攻擊，收招後段可預先輸入
+    if (i.attack && !this.charging) {
+      if ((this.act === 'none' || late) && this.stamina > 4) { this.begin(SWINGS[i.attack], null); say('swing', { dir: i.attack }); }
+      else if (this.act === 'swing' && phase !== 'windup') this.next = i.attack;
+    }
+    if (late && this.next && this.act === 'swing' && this.stamina > 4) { const d = this.next; this.begin(SWINGS[d], null); say('swing', { dir: d }); }
+
+    if (this.move) {
+      if (this.stance === 'active') this.bonus = Math.max(this.bonus, clamp(i.follow, 0, 1));
+      if (this.t >= this.move.windup + this.move.active + this.move.recover) this.end();
+    }
+    if (this.act === 'dodge' && this.t >= DODGE.time) this.end();
+    if (this.act === 'stagger' && this.t >= this.shake) this.end();
+
+    this.travel(dt, i, say);
+    if (this.rest > 0.55 && !this.blocking) this.stamina = Math.min(100, this.stamina + 34 * dt);
+    else if (this.blocking && this.rest > 0.9) this.stamina = Math.min(100, this.stamina + 9 * dt);
+    this.aim(dt, i);
+  }
+
+  private travel(dt: number, i: Input, say: (e: string, data?: object) => void): void {
+    this.crouched = clamp(this.crouched + (i.crouch && this.ground ? 7 : -7) * dt, 0, 1);
+    const s = Math.min(1, Math.hypot(i.x, i.z));
+    const sprint = i.sprint && i.z > 0.3 && this.act === 'none' && !this.blocking && !this.charging && this.stamina > 1 && this.crouched < 0.2;
+    if (sprint && s > 0.2) this.spend(13 * dt);
+    let speed = sprint ? 6.6 : 4.3;
+    if (this.blocking || this.charging) speed = 2.3;
+    if (this.act === 'swing') speed = 2.9;
+    if (this.act === 'skill' || this.act === 'stagger') speed = 0.7;
+    speed *= 1 - this.crouched * 0.45;
+    const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
+    let tx = (fx * i.z - fz * i.x) * speed, tz = (fz * i.z + fx * i.x) * speed;
+    // 出招時順著視線踏進一小步
+    if (this.move && this.stance === 'active') { const k = this.act === 'skill' ? 3.2 : 1.3; tx += fx * k; tz += fz * k; }
+    if (this.act === 'dodge') {
+      const u = this.t / DODGE.time;
+      const k = (DODGE.dist / DODGE.time) * 1.5 * (1 - u * u);
+      tx = this.dash[0] * k; tz = this.dash[1] * k;
+      this.vel[0] = tx; this.vel[2] = tz;
+    }
+    const grip = this.ground ? 16 : 3;
+    this.vel[0] += (tx - this.vel[0]) * Math.min(1, grip * dt);
+    this.vel[2] += (tz - this.vel[2]) * Math.min(1, grip * dt);
+    if (i.jump && this.ground && (this.act === 'none' || this.act === 'swing') && this.stamina > 5) { this.vel[1] = 5.2; this.ground = false; this.spend(7); say('jump'); }
+    const [x, z] = walk(this.pos[0], this.pos[2], this.vel[0] * dt, this.vel[2] * dt, 0.34, this.pos[1]);
+    this.pos[0] = x; this.pos[2] = z;
+    if (this.fall(dt)) say('land');
+  }
+
+  private fall(dt: number): boolean {
+    const h = height(this.pos[0], this.pos[2]);
+    if (this.ground) {
+      // 下坡與下樓梯時貼著地面，落差大才算離地
+      if (this.pos[1] - h > 0.3) { this.ground = false; this.vel[1] = 0; } else this.pos[1] = h;
+      return false;
+    }
+    this.vel[1] -= 17 * dt;
+    this.pos[1] += this.vel[1] * dt;
+    if (this.pos[1] <= h) { this.pos[1] = h; this.vel[1] = 0; this.ground = true; return true; }
+    return false;
+  }
+
+  private aim(dt: number, i: Input): void {
+    if (this.move) { this.pose = swingPose(this.move, this.t, this.from); return; }
+    let goal = GUARD, rate = 11;
+    if (this.charging) { goal = READY[this.charging]; rate = 15; }
+    else if (this.blocking) { goal = BLOCK; rate = 26; }
+    else if (this.act === 'dodge' || (i.sprint && i.z > 0.3 && Math.hypot(this.vel[0], this.vel[2]) > 5)) goal = RUN;
+    this.pose = mixPose(this.pose, goal, 1 - Math.exp(-rate * dt));
+  }
+}
