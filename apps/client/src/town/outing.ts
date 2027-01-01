@@ -10,6 +10,8 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = v(0, 1, 0);
 /** 城外冒險需要用到的東西，由 TownView 提供。 */
 export interface Host {
   town: Town; root: THREE.Object3D; input: { yaw: number; pitch: number; touch: boolean }; hands: { r: Grasp; l: Grasp }; camera: THREE.PerspectiveCamera;
+  /** 走到有名字的地方：那片地的曲子完整響起一次。 */
+  arrive(x: number, z: number): void;
   note(t: string): void; call(t: string): void; page(title: string, text: string[]): void; lens(extra: number): void; mark(deed: string): void;
   hear(n: string, g: number, p: THREE.Vector3, rate?: number): void; tap(p: THREE.Vector3, time: number, run: () => void): void;
   bag(): Record<string, number>; keep(): void; night(): number; low: boolean;
@@ -101,7 +103,7 @@ export class Outing {
     const out = beyond(at.x, at.z);
     if (out > 2 || at.y > 14) { if (reveal(this.seen, at.x, at.y, at.z) && this.frame % 120 === 0) this.save(); if (out > 3) this.how('gate'); }
     if (out > 0) for (const q of PLACES) if (!this.places.has(q.id) && Math.hypot(q.x - at.x, q.z - at.z) < q.r && at.y >= (q.y ?? -99)) {
-      this.places.add(q.id); this.h.call(q.name); this.h.hear('bell', 0.5, at.clone().add(v(0, 2, 0)), 1.3); this.h.mark('place');
+      this.places.add(q.id); this.h.call(q.name); this.h.arrive(q.x, q.z); this.h.mark('place');
       const r = RUMORS.find((z) => z.place === q.id)!; if (!this.notes.includes(q.id)) this.notes.push(q.id); setTimeout(() => this.h.note(r.found), 2400); this.save(); break;
     }
   }

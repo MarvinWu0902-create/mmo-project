@@ -450,6 +450,46 @@ def save(name, x, peak=.85, pad=0.):
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', '96k', str(OUT / f'{name}.mp3')], input=pcm, check=True)
 
 
+def score():
+    """會自己作曲的配樂用的單音，全部是 D4。遊戲再依需要變高或變低。"""
+    def tail(x, d=2.4, wet=.3, more=1.8):
+        x = np.concatenate([x, np.zeros(int(more * SR))])
+        r = np.random.default_rng(11).standard_normal(int(d * SR)) * np.exp(-T(d) * 2.9)
+        y = fftconvolve(x, low(r, 4200))[:len(x)]
+        y = x + y / np.abs(y).max() * np.abs(x).max() * wet
+        return y * np.minimum(1, (len(y) - np.arange(len(y))) / (.6 * SR))
+    D = hz('D4')
+    save('note-harp', tail(add(pluck(D, 2.2, .45), pluck(D * 2, 1.4, .3), 0, .18)), .6)
+    save('note-flute', tail(flute(D, 1.5) * np.minimum(1, T(1.5) / .16), 2.6, .5), .5)
+    t = T(3.2)
+    glass = sum(np.sin(math.tau * D * r * t + k) * np.exp(-t * q) * g for k, (r, g, q) in enumerate(((1, 1, 1.5), (2.76, .34, 2.6), (5.4, .13, 4.5), (1.003, .6, 1.3))))
+    save('note-glass', tail(glass * np.minimum(1, t / .004), 3.2, .6), .5)
+    save('note-pad', tail(low(strings(D, 6.5, 2.2, 2.6) + .5 * strings(D * 1.5, 6.5, 3., 2.4), 1300), 2., .4, 1.2), .5)
+    t = T(6)
+    vib = 1 + .006 * np.sin(math.tau * 4.6 * t) * np.clip(t - 1.2, 0, 1)
+    sing = np.zeros(len(t))
+    for dt in (-.006, 0, .005, .011):
+        ph = np.cumsum(D * (1 + dt) * vib) / SR * math.tau + dt * 900
+        src = sum(np.sin(ph * k) / k ** 1.1 for k in range(1, 14))
+        sing += band(src, 520, 860) + .5 * band(src, 1000, 1350) + .25 * low(src, 420)
+    save('note-choir', tail(sing * np.sin(math.pi * np.clip(t / 6, 0, 1)) ** .8, 3., .7, 1.6), .5)
+    # 沼澤的蛙與密林的夜鳥
+    x = np.zeros(int(1.1 * SR))
+    for k, (at, f) in enumerate(((0, 230), (.26, 212), (.5, 236))):
+        q = T(.2)
+        ph = np.cumsum(f * (1 + .25 * np.sin(math.pi * q / .2))) / SR * math.tau
+        add(x, band(sum(np.sin(ph * n) / n for n in range(1, 12)) * (.5 + .5 * np.sin(math.tau * 46 * q)), 320, 1500) * np.sin(math.pi * q / .2) ** .6, at, 1 - .2 * k)
+    save('frog', tail(x, 1.2, .25, .8), .5)
+    x = np.zeros(int(2.4 * SR))
+    for at, d, f in ((0, .42, 392), (.78, .24, 404), (1.1, .8, 378)):
+        q = T(d)
+        ph = np.cumsum(f * (1 + .03 * np.sin(math.pi * q / d))) / SR * math.tau
+        add(x, (np.sin(ph) + .18 * np.sin(2 * ph) + .03 * np.random.default_rng(3).standard_normal(len(q))) * np.sin(math.pi * q / d) ** .5, at)
+    save('owl', tail(x, 2.6, .5, 1.6), .5)
+    t = T(4.5)
+    save('note-low', tail((np.sin(math.tau * D / 2 * t) + .5 * np.sin(math.tau * D * t) + .25 * low(strings(D / 2, 4.5, .8, 2.), 500)) * np.minimum(1, t / .25) * np.exp(-t * .75), 2.6, .5), .6)
+
+
 def wild():
     """野外：遠處的長嗥與號角。"""
     def cry(d, f0, bend):
@@ -491,6 +531,7 @@ def main():
     combat()
     town()
     wild()
+    score()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     for p in sorted(OUT.glob('*.mp3')):
@@ -499,4 +540,4 @@ def main():
 
 if __name__ == '__main__':
     import sys
-    {'town': town, 'wild': wild}.get(''.join(sys.argv[1:]), main)()
+    {'town': town, 'wild': wild, 'score': score}.get(''.join(sys.argv[1:]), main)()

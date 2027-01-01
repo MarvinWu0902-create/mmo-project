@@ -19,6 +19,7 @@ export * from './deep.ts';
 export * from './roam.ts';
 export * from './prowl.ts';
 export * from './happen.ts';
+export * from './score.ts';
 export * from './titan.ts';
 export * from './secrets.ts';
 export * from './outland.ts';
