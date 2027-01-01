@@ -1,11 +1,14 @@
 import type { City, Home, Room } from './city.ts';
 import { Rng } from './rng.ts';
+import { SCENES } from './scenes.ts';
 import type { Life, Plan, Task } from './town.ts';
 
 /** 城裡的一般居民：名字、工作、住處、作息與人際關係，全部由種子決定。 */
 export type Job = 'baker' | 'smith' | 'herbalist' | 'tailor' | 'scholar' | 'guard' | 'carrier' | 'fisher' | 'lampkeeper' | 'gardener' | 'vendor' | 'mason' | 'child' | 'climber' | 'elder';
 export interface Citizen {
   id: string; name: string; job: Job; look: string; hair: number; color: string; tint: string; home: Home; work: string; district: string; life: Life;
+  /** 衣服色相、帽子（0 為沒有）與體型。 */
+  hue: number; hat: number; build: number;
   /** 住在一起的人、朋友，以及個性。 */
   kin: string[]; friend: string; trait: 'warm' | 'grumpy' | 'shy' | 'chatty' | 'dreamy'; voice: number; keeper?: string;
 }
@@ -29,12 +32,13 @@ export function populate(city: City, count: number, seed = 17): Citizen[] {
     if (!s) { const [x, z] = pos(from); s = list.map((n) => [Math.hypot(pos(n)[0] - x, pos(n)[1] - z), n] as const).sort((a, b) => a[0] - b[0]).slice(0, 60).map((q) => q[1]); mine.set(list, s); }
     return r.pick(s.slice(0, k));
   };
-  const banks = Object.keys(map.nodes).filter((n) => /^r\d/.test(n) && (pos(n)[0] === 96 || pos(n)[0] === 111));
+  const banks = city.banks.map((b) => b.node), bankOf = new Map(city.banks.map((b) => [b.node, b]));
   // 約一半的人和別人同住
   const lodging = (): Home => (out.length > 20 && r.next() < 0.5 ? r.pick(out).home : r.pick(house));
   const roads = Object.keys(map.nodes).filter((n) => /^r\d/.test(n)), plaza = Array.from({ length: 8 }, (_, k) => `p${k}`), park = ['k0', 'k1', 'k2', 'k3'], chapel = ['chapelN', 'chapelE', 'chapelW'];
-  const seats = map.spots.filter((s) => s.kind === 'seat' && !city.rooms.some((q) => s.pos[0] > q.x0 && s.pos[0] < q.x1 && s.pos[2] > q.z0 && s.pos[2] < q.z1) && s.pos[1] < 1.5 && (s.pos[0] > 21 || s.pos[2] < -6));
+  const seats = map.spots.filter((s) => s.kind === 'seat' && !city.rooms.some((q) => s.pos[0] > q.x0 && s.pos[0] < q.x1 && s.pos[2] > q.z0 && s.pos[2] < q.z1) && !city.scenes.some((q) => Math.hypot(q.x - s.pos[0], q.z - s.pos[2]) < 3.4) && (s.pos[0] > 21 || s.pos[2] < -6));
   const shops = city.rooms.filter((q) => q.kind in SHOP_JOB), stalls = city.placed.filter((p) => p.kind === 'stall');
+  const nearestRoad = (x: number, z: number): string => roads.reduce((a, b) => (Math.hypot(pos(a)[0] - x, pos(a)[1] - z) <= Math.hypot(pos(b)[0] - x, pos(b)[1] - z) ? a : b));
   const sit = (from: string): Task | null => {
     const [x, z] = pos(from), s = r.pick([...seats].sort((a, b) => Math.hypot(a.pos[0] - x, a.pos[2] - z) - Math.hypot(b.pos[0] - x, b.pos[2] - z)).slice(0, 8));
     if (!s) return null;
@@ -50,15 +54,15 @@ export function populate(city: City, count: number, seed = 17): Citizen[] {
   };
 
   const add = (job: Job, home: Home, keeper?: Room): void => {
-    const look = r.pick(LOOK[job]), d = `d${home.node.slice(1)}`, pool: Task[] = [], near8 = (k = 10) => near(d, roads, k);
+    const look = r.pick(LOOK[job]), d = home.node, pool: Task[] = [], near8 = (k = 10) => near(d, roads, k);
     const rest: Task = { at: home.node, act: 'home', time: 200 }, work: Task[] = [];
     let place = home.district;
     if (keeper) { work.push(keeperTask(keeper, 150), keeperTask(keeper, 90)); place = keeper.name; }
     else switch (job) {
       case 'guard': { const c = near8(60), a = near(c, roads, 6), b = near(a, roads, 8); for (const n of [c, a, b, r.pick([...chapel, ...plaza])]) work.push(spotTask(n, 'guard', r.range(10, 24))); place = '巡邏路線'; break; }
-      case 'carrier': { const s = [r.pick(shops), r.pick(shops), r.pick(shops)]; for (const q of s) work.push({ ...shopTask(q, 7), carry: true }, spotTask(near(`t${q.id}`, roads, 4), 'load', 4)); place = '全城的店'; break; }
+      case 'carrier': { const s = [r.pick(shops), r.pick(shops), r.pick(shops)]; const cart = r.next() < 0.5; for (const q of s) work.push(cart ? { ...spotTask(near(`d${q.id}`, roads, 3), 'load', 7), cart } : { ...shopTask(q, 7), carry: true }, { ...spotTask(near(`t${q.id}`, roads, 4), 'load', 4), cart }); place = '全城的店'; break; }
       case 'vendor': { const s = stalls[out.filter((c) => c.job === 'vendor').length % Math.max(1, stalls.length)]; if (s) { const a = (s.yaw * Math.PI) / 180, x = s.x - Math.sin(a) * 1.15, z = s.z - Math.cos(a) * 1.15, n = plaza.reduce((p, q) => (Math.hypot(pos(p)[0] - s.x, pos(p)[1] - s.z) < Math.hypot(pos(q)[0] - s.x, pos(q)[1] - s.z) ? p : q)), e = [s.x + Math.cos(a) * 1.9, s.z - Math.sin(a) * 1.9] as [number, number]; work.push({ at: n, act: 'tend', time: 160, stand: [e, [e[0] - Math.sin(a) * 1.15, e[1] - Math.cos(a) * 1.15], [x, z]], face: [s.x + Math.sin(a) * 3, s.z + Math.cos(a) * 3] }); } place = '根心廣場'; break; }
-      case 'fisher': { for (let k = 0; k < 2; k++) { const n = near(d, banks, 12), [x, z] = pos(n), w = x < 103 ? 1 : -1; work.push({ at: n, act: 'fish', time: r.range(60, 120), stand: [[x + w * 3.1, z]], face: [103.5, z] }); } place = '運河邊'; break; }
+      case 'fisher': { for (let k = 0; k < 2; k++) { const n = near(d, banks, 12), b = bankOf.get(n)!; work.push({ at: n, act: 'fish', time: r.range(60, 120), stand: [b.stand], face: b.face }); } place = '運河邊'; break; }
       case 'gardener': for (const n of [...park].slice(0, 3)) work.push(spotTask(n, 'sweep', 26)); place = '根鬚園'; break;
       case 'lampkeeper': for (const n of chapel) work.push(spotTask(n, r.next() < 0.5 ? 'pray' : 'sweep', 28)); place = '燈堂'; break;
       case 'mason': for (let k = 0; k < 3; k++) work.push(spotTask(near8(24), r.pick(['hammer', 'look', 'load'] as const), 22)); place = '城裡的石牆'; break;
@@ -78,12 +82,30 @@ export function populate(city: City, count: number, seed = 17): Citizen[] {
     // 夜裡守燈的人
     if (job === 'lampkeeper') plans[plans.length - 1]!.tasks = [spotTask('chapelN', 'pray', 60), rest];
     const id = `n${out.length}`;
-    out.push({ id, name: name(), job, look, hair: job === 'child' ? r.pick([1, 4, 6, 8]) : r.int(0, 11), color: job === 'elder' ? r.pick(['#a8a4a8', '#c8c0b8', '#8f8a94']) : r.pick(HAIR), tint: r.pick(TINT), home, work: place, district: home.district, life: { home: home.node, speed: r.range(0.95, 1.5) * (job === 'elder' ? 0.7 : 1), tall: TALL[look]!, plans }, kin: [], friend: '', trait: r.pick(['warm', 'grumpy', 'shy', 'chatty', 'dreamy']), voice: job === 'child' ? 1.35 : r.range(0.72, 1.15), ...(keeper ? { keeper: keeper.id } : {}) });
+    out.push({ id, name: name(), job, look, hue: r.next(), hat: job === 'guard' || job === 'child' ? 0 : r.next() < 0.45 ? r.int(1, 6) : 0, build: r.range(0.9, 1.12), hair: job === 'child' ? r.pick([1, 4, 6, 8]) : r.int(0, 11), color: job === 'elder' ? r.pick(['#a8a4a8', '#c8c0b8', '#8f8a94']) : r.pick(HAIR), tint: r.pick(TINT), home, work: place, district: home.district, life: { home: home.node, speed: r.range(0.95, 1.5) * (job === 'elder' ? 0.7 : 1), tall: TALL[look]!, plans }, kin: [], friend: '', trait: r.pick(['warm', 'grumpy', 'shy', 'chatty', 'dreamy']), voice: job === 'child' ? 1.35 : r.range(0.72, 1.15), ...(keeper ? { keeper: keeper.id } : {}) });
   };
   for (const s of shops) add(SHOP_JOB[s.kind]!, lodging(), s);
   for (let i = 0; i < Math.min(8, stalls.length); i++) add('vendor', r.pick(house));
   const mix: Job[] = ['guard', 'carrier', 'child', 'fisher', 'mason', 'gardener', 'child', 'climber', 'elder', 'lampkeeper', 'carrier', 'guard', 'elder', 'mason', 'fisher', 'child'];
   for (let i = 0; out.length < count; i++) add(mix[i % mix.length]!, lodging());
+  // 街頭場景：從附近挑合適的人，到了時間就聚過來
+  const busy = new Set<string>();
+  for (const s of city.scenes) {
+    const kind = SCENES.find((k) => k.kind === s.kind)!, c = Math.cos((s.yaw * Math.PI) / 180), q = Math.sin((s.yaw * Math.PI) / 180), at = (x: number, z: number): [number, number] => [s.x + x * c + z * q, s.z - x * q + z * c];
+    const crowd = out.filter((o) => !o.keeper && o.job !== 'vendor' && !busy.has(o.id)).map((o) => ({ o, d: Math.hypot(o.home.x - s.x, o.home.z - s.z) })).sort((a, b) => a.d - b.d);
+    for (const p of kind.parts) {
+      const pick = crowd.find(({ o }) => !busy.has(o.id) && (p.look ? p.look.includes(o.look) : o.look !== 'yadou')) ?? crowd.find(({ o }) => !busy.has(o.id) && o.look !== 'yadou');
+      if (!pick) break;
+      const o = pick.o, spot = at(p.x, p.z), task: Task = { at: s.node, act: p.act, time: 90, face: at(...p.face), ...(p.seat ? { seat: spot } : { stand: [spot] }) };
+      busy.add(o.id); s.cast.push(o.id);
+      const mine = o.life.plans, before = mine.filter((q) => q.from < s.from), later = mine.filter((q) => q.from >= s.to), resume = mine.findLast((q) => q.from <= s.to) ?? mine[0]!;
+      o.life.plans = [...before, { from: s.from, tasks: [task] }, ...(s.to < 24 ? [{ from: s.to, tasks: resume.tasks }] : []), ...later.filter((q) => q.from > s.to)];
+      o.work = s.kind;
+    }
+  }
+  // 入夜前，燈堂的人提燈下山，走遍大路
+  const lamps = out.filter((o) => o.job === 'lampkeeper' && !busy.has(o.id)).slice(0, 9), tour = ['chapelN', nearestRoad(165, -18), nearestRoad(149, 11), nearestRoad(122, 24), nearestRoad(111, 22), 'p0', 'p3', nearestRoad(50, 12), nearestRoad(24, 13.6)];
+  lamps.forEach((o, i) => { const mine = o.life.plans; o.life.speed = 1.12; const walk: Task[] = tour.map((n, k) => ({ at: n, act: 'lantern', time: k ? 0.1 : 1 + i * 1.5 })); o.life.plans = [...mine.filter((q) => q.from < 16.6), { from: 16.6, tasks: [{ at: 'chapelN', act: 'lantern', time: 60 }] }, { from: 17.3, tasks: [...walk, { at: nearestRoad(24, 13.6), act: 'lantern', time: 30 }, ...[...walk].reverse()] }, { from: 21, tasks: [{ at: o.home.node, act: 'home', time: 200 }] }]; });
   // 同住一屋的是家人，另外每人有一位朋友
   const under = new Map<Home, string[]>();
   for (const c of out) (under.get(c.home) ?? under.set(c.home, []).get(c.home)!).push(c.id);

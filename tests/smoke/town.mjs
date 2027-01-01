@@ -61,7 +61,7 @@ try {
   const deeds = await pc.evaluate(async () => {
     const t = game.town, run = (s) => { for (let i = 0; i < s * 20; i++) t.advance(0.05, true); }, page = document.getElementById('page'), rows = () => [...page.querySelectorAll('.row')], log = [];
     t.setHour(10);
-    const near = (pos) => t.place([pos[0], 0.2, pos[2]], 0);
+    const near = (pos) => t.place([pos[0], t.city.map.land(pos[0], pos[2]) + 0.2, pos[2]], 0);
     for (const kind of ['bakery', 'smithy', 'herbs', 'tailor', 'books']) {
       const r = t.city.rooms.find((q) => q.kind === kind);
       t.purse.coins = 30; t.parcel = null;
@@ -94,14 +94,17 @@ try {
     if (!t.offer) log.push('說完話沒有送禮的選項'); else { t.gift(c.id); rows()[0].click(); run(0.5); if (!(t.purse.bond[c.id] >= 2)) log.push('送禮沒有增加交情'); }
     for (let i = 0; i < 6 && t.chat; i++) { t.use(); run(0.4); }
     // 收件人已經回家，在門口敲門也送得到
-    { t.setHour(2); const s = [...t.who.values()].find((q) => t.resident(q.id).away && q.home.y === 0), r = t.resident(s.id), coins = t.purse.coins; t.parcel = { item: '信', from: 'x', to: s.id, room: false, pay: 5 }; t.place([r.pos[0], 0, r.pos[2] + 0.1], 0); run(0.1); t.targets().find((q) => q.id === 'parcel')?.go(); if (t.purse.coins !== coins + 5) log.push('敲門送不到'); t.setHour(12); }
+    { t.setHour(2); const s = [...t.who.values()].find((q) => t.resident(q.id).away ), r = t.resident(s.id), coins = t.purse.coins; t.parcel = { item: '信', from: 'x', to: s.id, room: false, pay: 5 }; t.place([r.pos[0], r.pos[1], r.pos[2] + 0.1], 0); run(0.1); t.targets().find((q) => q.id === 'parcel')?.go(); if (t.purse.coins !== coins + 5) log.push('敲門送不到'); t.setHour(12); }
     const rail = t.city.map.spots.find((q) => q.use === 'bridge'); t.place([rail.pos[0], 0.95, rail.pos[2] - 0.8], Math.PI); t.targets().find((q) => q.use === 'bridge').go(); run(3);
+    // 街頭場景可以停下來看
+    { t.setHour(12); const s = t.city.scenes.find((q) => q.from < 11 && q.to > 13); t.place([s.x + 0.6, s.y, s.z + 2], 0); run(0.1); const g = t.targets().find((q) => q.use === 'scene'); if (!g) log.push('場景看不到'); else { g.go(); if (!t.done.has('scene')) log.push('場景沒有反應'); } }
     t.openMap(); if (!page.querySelector('canvas')) log.push('沒有地圖'); page.click();
     return { log, done: t.done.size };
   });
   assert.deepEqual(deeds.log, []);
+  await pc.waitForTimeout(1000);
   // 在城裡各處走動時的負擔
-  for (const [n, p, yaw, h] of [['street', [44, 0, 13.6], -1.57, 12], ['plaza', [68, 0, 18], -2.2, 12], ['bridge', [103.5, 0.95, 13.6], 1.2, 18], ['chapel', [165, 0, -6], 0, 8], ['night', [62, 0, 40], 0.3, 21]]) {
+  for (const [n, p, yaw, h] of [['street', [30, 0, 11.5], -1.5, 12], ['plaza', [62, 0, 23], -1.9, 12], ['bridge', [103.5, 0.95, 22], 0.3, 17.5], ['chapel', [165, 11, -16], 0, 8], ['hill', [150, 6.5, 10.5], -0.8, 18], ['forge', [42, 1, -19], -1.0, 9], ['roots', [40, 3, -89], -1.3, 14], ['wheat', [30, 0.5, 50], 1.6, 10], ['night', [62, 0, 40], 0.3, 21]]) {
     await pc.evaluate(([p, yaw, h]) => { const t = game.town; t.setHour(h); t.setWeather('clear'); t.place(p, yaw); for (let i = 0; i < 60; i++) t.advance(0.05, true); }, [p, yaw, h]);
     await pc.waitForTimeout(900);
     await pc.screenshot({ path: `${shots}city-${n}.png` });
@@ -119,8 +122,8 @@ try {
   const info = await pc.evaluate('game.info()');
   assert.ok(info.triangles < 2000000 && info.calls < 650, `負擔過重：${JSON.stringify(info)}`);
   await pc.evaluate("document.getElementById('stop').click()");
-  await pc.getByRole('button', { name: '回主選單' }).click();
-  await pc.getByRole('button', { name: '先去練習場' }).click();
+  await pc.getByRole('button', { name: '回主選單' }).dispatchEvent('click');
+  await pc.getByRole('button', { name: '先去練習場' }).dispatchEvent('click');
   await pc.waitForFunction("game.phase === 'play' && document.body.classList.contains('town') === false");
   await pc.close();
 
@@ -130,7 +133,7 @@ try {
   await phone.waitForFunction("!document.getElementById('say').hidden");
   await phone.waitForTimeout(600);
   await phone.screenshot({ path: `${shots}town-phone.png` });
-  await phone.evaluate(() => { const t = game.town; t.endTalk(); t.setHour(12); t.place([68, 0, 18], -2.2, 0.1); });
+  await phone.evaluate(() => { const t = game.town; t.endTalk(); t.setHour(12); t.place([62, 0, 23], -1.9, 0.1); });
   await phone.waitForTimeout(1500);
   const busy = await phone.evaluate('game.info()');
   console.log('手機在廣場', busy.calls, busy.triangles);

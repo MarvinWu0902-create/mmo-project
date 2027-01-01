@@ -203,7 +203,7 @@ function pause(): void {
   document.exitPointerLock?.();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (!input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && (phase !== 'play' || reading)) { document.exitPointerLock(); return; } if (!input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.hush(true); } else sound.hush(false); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause(); });
 $('stop').onclick = pause;

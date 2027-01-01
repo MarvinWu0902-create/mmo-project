@@ -19,7 +19,9 @@ export function boost(v: number): void {
 export const air = {
   time: { value: 0 }, wind: { value: 0.3 }, wet: { value: 0 }, foot: { value: new THREE.Vector3(0, -99, 0) },
   /** 室內範圍，以及室內的環境光比例。 */
-  roomA: { value: new THREE.Vector3(1, 1, 1) }, roomB: { value: new THREE.Vector3(-1, -1, -1) }, dim: { value: 0.5 },
+  roomA: { value: new THREE.Vector3(1, 1, 1) }, roomB: { value: new THREE.Vector3(-1, -1, -1) },
+  /** 室內的中心與朝向；範圍以房間自己的座標表示。 */
+  turn: { value: new THREE.Vector4(0, 0, 1, 0) }, dim: { value: 0.5 },
   sky: { value: new THREE.Color('#ffffff') }, lamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, warm: { value: new THREE.Color('#ffb45a') },
 };
 const SWAY = `vec3 transformed = position;
@@ -70,14 +72,15 @@ export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
     s.uniforms.uFlash = flash;
     if (color) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${color}`);
     swaying(s);
-    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm });
+    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uTurn: air.turn, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm });
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${SWAY}\n${WHERE}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim; uniform vec4 uLamp[4]; varying vec3 vAt;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uTurn; uniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim; uniform vec4 uLamp[4]; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
-        vec3 inA = smoothstep(uRoomA - 0.05, uRoomA + 0.05, vAt), inB = 1.0 - smoothstep(uRoomB - 0.05, uRoomB + 0.05, vAt);
+        vec2 off = vAt.xz - uTurn.xy; vec3 own = vec3(uTurn.z * off.x - uTurn.w * off.y, vAt.y, uTurn.w * off.x + uTurn.z * off.y);
+        vec3 inA = smoothstep(uRoomA - 0.05, uRoomA + 0.05, own), inB = 1.0 - smoothstep(uRoomB - 0.05, uRoomB + 0.05, own);
         float room = inA.x * inA.y * inA.z * inB.x * inB.y * inB.z;
         outgoingLight -= reflectedLight.indirectDiffuse * room * (1.0 - uDim);
         outgoingLight += uRim * diffuseColor.rgb * smoothstep(0.58, 0.74, edge) * up * 0.55 * (1.0 - room * 0.75);
@@ -144,7 +147,7 @@ function glass(see: boolean): THREE.MeshBasicMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uTime; uniform vec3 uSky; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', see
         ? 'diffuseColor.a = 0.1 + 0.1 * smoothstep(0.4, 0.6, fract((vAt.x + vAt.z) * 0.7 + vAt.y * 0.9));\noutgoingLight = mix(uSky, vec3(1.0, 0.72, 0.36), uNight * 0.6);\n#include <opaque_fragment>'
-        : `float id = fract(sin(dot(floor(vAt.xz * 0.6 + vAt.y * 0.31), vec2(12.9, 78.2))) * 43758.5);
+        : `float id = fract(sin(dot(floor(vAt.xz * 0.6 + vAt.y * 0.31), vec2(12.9, 78.2))) * 43758.5); if (vColor.b < 0.004) id = vColor.r;
            float lit = uNight * step(0.28, id) * (0.93 + 0.07 * sin(uTime * 3.0 + id * 40.0));
            float shine = smoothstep(0.42, 0.5, fract((vAt.x + vAt.z) * 0.8 + vAt.y * 0.8)) * 0.35;
            outgoingLight = mix(uSky * (0.3 + shine), vec3(1.0, 0.66, 0.3) * 1.15, lit);
@@ -223,11 +226,18 @@ const PAVE: Record<string, string> = {
   dirt: '{ float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); diffuseColor.rgb = mix(vec3(0.33, 0.23, 0.14), vec3(0.40, 0.29, 0.185), 0.5 + 0.5 * n) * (0.94 + 0.12 * hh(floor(vAt.xz * 7.0))); }',
   grass: '{ float n = sin(vAt.x * 0.9 + sin(vAt.z * 0.7) * 2.0) * sin(vAt.z * 1.1 + sin(vAt.x * 0.5) * 2.0); diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.09), vec3(0.33, 0.31, 0.12), 0.5 + 0.5 * n) * (0.9 + 0.2 * hh(floor(vAt.xz * 5.0))); }',
 };
-export function paving(kind: string): THREE.MeshToonMaterial {
-  const m = toon(undefined, PAVE[kind] ?? PAVE.cobble);
+/** 整座城的地面：一張圖記錄離路緣多遠、是不是石板地、是草還是土，交界處自然不規則。 */
+export function earth(map: THREE.Texture, size: THREE.Vector4): THREE.MeshToonMaterial {
+  const q = PAVE as Record<'cobble' | 'flag' | 'dirt' | 'grass', string>, out = (k: keyof typeof q, v: string) => `vec3 ${v}; ${q[k].replaceAll('diffuseColor.rgb', v)}`;
+  const m = toon(undefined, `if (abs(vAt.x - (103.5 + 7.0 * (1.0 - cos((vAt.z - 22.0) / 34.0)))) < 3.55 || (vAt.x < 13.0 && vAt.z > -6.1 && vAt.z < 23.9)) discard;
+    vec4 where = texture2D(uMap, (vAt.xz - uSize.xy) / uSize.zw); float rag = (hh(floor(vAt.xz * 3.1)) - 0.5) * 0.5 + 0.16 * sin(vAt.x * 2.3 + vAt.z * 1.1);
+    float road = 1.0 - smoothstep(-0.05, 0.1, (where.r - 0.5) * 8.0 + rag * 0.55 - 0.05), worn = 1.0 - smoothstep(0.0, 1.5, (where.r - 0.5) * 8.0 + rag);
+    ${out('cobble', 'cA')} ${out('flag', 'cB')} ${out('dirt', 'cC')} ${out('grass', 'cD')}
+    cA *= mix(vec3(1.0), vec3(1.16, 1.0, 0.86), where.a); vec3 open = mix(cD, cC, clamp(smoothstep(0.35, 0.65, where.b + rag * 0.4) + worn * 0.75, 0.0, 1.0));
+    diffuseColor.rgb = mix(mix(open, cA, road), cB, smoothstep(0.4, 0.6, where.g));`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HASH}`); };
-  m.customProgramCacheKey = () => `pave-${kind}`;
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap; uniform vec4 uSize;\n${HASH}`); };
+  m.customProgramCacheKey = () => 'earth';
   return m;
 }
 /** 運河水面：映出天色，帶著緩慢的波紋。 */

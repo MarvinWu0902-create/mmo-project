@@ -1,6 +1,8 @@
 export * from './arena.ts';
 export * from './citizens.ts';
 export * from './city.ts';
+export { BRIDGES, canal, CORNER, HILL, land, PARK, SQUARE, STREETS, zoneAt, type Style, type Street, type Zone } from './land.ts';
+export * from './scenes.ts';
 export { FixedClock } from './clock.ts';
 export * from './field.ts';
 export * from './moves.ts';

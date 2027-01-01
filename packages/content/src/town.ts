@@ -67,6 +67,7 @@ export const DEEDS: Record<string, Deed> = {
   door: { label: '推開', name: '推門' },
   knock: { label: '敲兩下門框', name: '敲木', say: ['出遠門前敲兩下。意思是：記得我。'] },
   sit: { label: '坐下', name: '坐下' },
+  scene: { label: '看看', name: '湊熱鬧' },
   talk: { label: '搭話', name: '搭話' },
   lift: { label: '掀開鍋蓋', name: '掀鍋蓋', say: ['根薯、野蔥，還有一點燻肉。', '湯滾著，再等一會兒更好。'] },
   stoke: { label: '添一根柴', name: '添柴', say: ['火往上竄了一下。', '木頭裂開，冒出一小滴樹脂。'] },
