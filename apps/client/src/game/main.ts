@@ -159,7 +159,7 @@ async function visit(): Promise<void> {
       const t = new TownView(stage, sound, input, set, {
         prompt(s) { const q = s && !input.touch ? `${keyName(set.keys.use)}　${s}` : s; if (q !== promptText) { promptText = q; $('use').textContent = q; $('use').hidden = !q; } },
         note, talk, page, status(s) { if ($('tally').textContent !== s) $('tally').textContent = s; },
-        found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
+        lens, found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
       }, calm);
       t.hero = hero;
       await t.load(`${import.meta.env.BASE_URL}assets/`, low(), (n, all) => { $('lead').textContent = `正在點燈 ${n} / ${all}`; });
@@ -178,8 +178,9 @@ async function visit(): Promise<void> {
 function menuTown(): void {
   const t = town!, row = (names: [string, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, run] of names) d.append(btn(n, () => { run(); play(); })); return d; };
   const all = Object.entries(DEEDS), left = all.length - t.done.size;
-  panel('暫停', '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
+  panel('暫停', t.town.outside ? '初環' : '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
     el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
+    el('h2', '直接出城'), row(['草原門', '根門', '水門', '林門'].map((n, i): [string, () => void] => [n, () => t.toGate(i)])),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
     el('h2', `親手做過 ${t.done.size} / ${all.length}`), el('p', t.done.size ? all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、') : '還沒有碰過任何東西', 'list'), el('p', left ? `還有 ${left} 件沒試過` : '全部試過了', 'list'),
     help());

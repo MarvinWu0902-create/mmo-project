@@ -1,5 +1,5 @@
-import { converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -12,6 +12,7 @@ import { Air, hourName } from './air.ts';
 import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
+import { Outing } from './outing.ts';
 import { Lawn } from './lawn.ts';
 import { WildView } from './wildview.ts';
 import { Fauna } from './fauna.ts';
@@ -27,7 +28,7 @@ const KEY = 'hengmu-town';
 interface Target { id: string; use: string; label: string; pos: THREE.Vector3; range: number; go(): void }
 /** 進行中的動作：依時間回傳雙手位置。 */
 interface Motion { t: number; time: number; move(t: number, k: number): { r?: THREE.Vector3; l?: THREE.Vector3; thumb?: THREE.Vector3; curl?: number; lcurl?: number }; done?: () => void; cues: { at: number; run(): void }[]; item?: THREE.Object3D; free?: boolean }
-export interface Ui { prompt(label: string): void; note(text: string): void; talk(name: string, text: string): void; page(title: string, text: string[]): void; status(text: string): void; found(n: number, all: number, name: string): void; call(text: string): void; sheet(title: string, nodes: HTMLElement[]): () => void }
+export interface Ui { prompt(label: string): void; note(text: string): void; talk(name: string, text: string): void; page(title: string, text: string[]): void; status(text: string): void; found(n: number, all: number, name: string): void; call(text: string): void; lens(extra: number): void; sheet(title: string, nodes: HTMLElement[]): () => void }
 
 /** 餘燈街角。規則在 core 的 Town，這裡負責畫面、聲音與雙手。 */
 export class TownView {
@@ -137,6 +138,7 @@ export class TownView {
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
+    this.outing = new Outing({ town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
     this.town.settle(320);
@@ -164,7 +166,7 @@ export class TownView {
     });
   }
 
-  private lawn!: Lawn; private wild!: WildView;
+  outing!: Outing; private lawn!: Lawn; private wild!: WildView;
   private low = false;
   private readonly greens: THREE.InstancedMesh[] = [];
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
@@ -222,6 +224,7 @@ export class TownView {
     this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
+    if (this.low && (off < 16) !== this.cornerShade) { this.cornerShade = off < 16; for (const c of this.corner) c.full.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.cast ??= m.castShadow; m.castShadow = this.cornerShade && (m.userData.cast as boolean); }); }
     for (const p of this.greens) p.visible = p.boundingSphere!.center.distanceTo(this.eye) < p.boundingSphere!.radius + (this.low ? 26 : 38);
     this.cat.update(g, t, this.eye);
     this.birds.update(g, t, this.eye, t.residents.filter((r) => Math.abs(r.pos[0]) < 14 && r.pos[2] < 18 && r.pos[2] > 4).map((r) => r.pos), (q) => { this.sound.at('flap', 0.7, q.toArray()).catch(() => {}); });
@@ -233,6 +236,8 @@ export class TownView {
     this.signs(g);
   }
 
+  private cornerShade = true;
+  private cling = 0; private readonly face = v();
   private look(dt: number): void {
     const t = this.town, p = t.player, cam = this.stage.camera, yaw = this.input.yaw, pitch = this.input.pitch;
     const seat = p.seat === null ? null : t.seats[p.seat]!;
@@ -241,12 +246,15 @@ export class TownView {
     this.eyeY += (want - this.eyeY) * (1 - Math.exp(-(p.ground ? (seat || this.sit > 0.05 ? 7 : 15) : 60) * dt));
     const speed = Math.hypot(p.vel[0], p.vel[2]), move = p.ground && !seat ? Math.min(1, speed / 3) : 0;
     const s = (this.set.shake / 100) * (this.calm ? 0.25 : 1), w = this.hero.phase * Math.PI * 2;
-    this.eye.set(this.at.x, this.eyeY + Math.abs(Math.cos(w)) * 0.022 * move * s, this.at.z);
+    this.cling += ((p.mode === 'climb' ? 1 : 0) - this.cling) * (1 - Math.exp(-9 * dt)); if (p.mode === 'climb') this.face.set(p.wall[0], p.wall[1] * 0.4, p.wall[2]);
+    this.eye.set(this.at.x, this.eyeY + Math.abs(Math.cos(w)) * 0.022 * move * s, this.at.z).addScaledVector(this.face, this.cling * 0.34);
     cam.position.copy(this.eye);
     cam.rotation.set(pitch, yaw, Math.sin(w) * 0.003 * move * s, 'YXZ');
     cam.updateMatrixWorld();
     this.hero.root.visible = true; this.hero.sword.visible = false;
     this.act(dt);
+    this.outing.update(dt, this.at, this.eye);
+    cam.updateMatrixWorld();
     this.hero.stroll(dt, p, this.at, yaw, pitch, seat ? seat.h : 0, this.hands);
     const m = this.motion;
     if (m?.item) { m.item.visible = true; }
@@ -254,7 +262,7 @@ export class TownView {
     if (step !== this.phase) {
       this.phase = step;
       if (p.ground && !seat && speed > 0.6) {
-        const g = t.ground.surface(this.now.x, this.now.z, this.now.y), soaked = t.wet > 0.35 && !t.indoors;
+        const q0 = t.outside ? soilAt(...this.now.toArray() as V3) : null, g = q0 === 'water' ? 'water' : q0 ?? t.ground.surface(this.now.x, this.now.z, this.now.y), soaked = t.wet > 0.35 && !t.indoors;
         this.sound.at(`step-${soaked ? (g === 'stone' ? 'water' : g === 'wood' ? 'wood' : 'mud') : g}-1`, 0.16 + speed * 0.055, [this.now.x, this.now.y, this.now.z], 0.9 + Math.random() * 0.2, t.indoors).catch(() => {});
       }
     }
@@ -268,12 +276,14 @@ export class TownView {
     this.carriers(); this.dressUp(); this.crowd.renew(feastOf(t.day) === '花祭');
     try { localStorage.setItem(`${KEY}-day`, String(t.day)); } catch { /* 無法儲存時只保留到離開 */ }
   }
+  /** 直接走到某座城門外。 */
+  toGate(i: number): void { const g = GATES[i]!, x = g.x + g.out[0] * 9, z = g.z + g.out[1] * 9; if (this.chat) this.endTalk(); this.place([x, this.town.ground.height(x, z, 40), z], Math.atan2(-g.out[0], -g.out[1]), 0.04); }
   nextDay(): void { this.town.day++; this.turn(); this.town.hour = 4.1; this.setHour(7.4); this.cityView.warm(this.now); }
   /** 提燈的人每天不同。 */
   private carriers(): void { const on = this.folk.filter((q) => q.life.plans.some((p) => p.tasks.some((k) => k.act === 'lantern'))); this.torches.forEach((q, i) => { q.id = on[i * 2]?.id ?? ''; }); }
   private dressUp(): void {
     const day = this.town.day, f = feastOf(day);
-    this.festival.begin(day); this.greet = f ? `第 ${day} 天　${FEASTS[f]}` : day > 1 ? `第 ${day} 天。街上又換了一批事。` : '';
+    this.festival.begin(day); this.greet = f ? `第 ${day} 天　${FEASTS[f]}` : day > 1 ? `第 ${day} 天。街上又換了一批事。` : '四座城門今天都開著。想出城，就沿著街往城牆走。';
     // 翻倒的推車要真的翻倒，路牌歪著
     for (const s of this.city.scenes) { const o = this.cityView.prop.get(`${s.id}:0`); if (!o) continue; if (s.kind === '翻倒的推車') { o.rotation.z = 1.25; o.position.y += 0.42; } if (s.kind === '招牌爭議') o.rotation.z = 0.16; }
   }
@@ -345,7 +355,7 @@ export class TownView {
     const t = this.town, l = this.loops, out = t.indoors ? 0 : 1, gap = t.room ? (t.doors.find((d) => d.id === (t.room!.id === 'inn' ? 'front' : t.room!.id))?.k ?? 0) : Math.max(0, ...t.doorsNear(this.eye.x, this.eye.z).map((d) => d.k)), day = 1 - this.air.night;
     this.inside += ((1 - out) - this.inside) * 0.12;
     this.sound.listen(this.eye.x, this.eye.y, this.eye.z, this.input.yaw, this.inside, gap);
-    l.wind?.(0.1 + t.wind * 0.5); l.birds?.(0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)); const quiet = t.room && t.room.id !== 'inn' ? 0.12 : 1;
+    const pl = t.player, rush = pl.mode === 'glide' ? 0.35 + Math.min(0.6, Math.hypot(...pl.vel) * 0.035) : 0, high = Math.min(0.5, Math.max(0, this.eye.y - 16) * 0.012); l.wind?.(0.1 + t.wind * 0.5 + rush + high + (t.outside ? 0.1 : 0)); l.birds?.(0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)); const quiet = t.room && t.room.id !== 'inn' ? 0.12 : 1;
     l.market?.((t.hour > 6.5 && t.hour < 20 ? 0.9 : 0.12) * (1 - t.rain * 0.5)); l.brook?.(0.55 * Math.exp(-Math.max(0, Math.abs(this.eye.x - canal(this.eye.z)) - 3) / 9) * (t.indoors ? 0.3 : 1));
     l.crickets?.(0.85 * this.air.night * (1 - t.rain * 0.8));
     l.rain?.(t.rain * 0.55); l['rain-roof']?.(t.rain * 0.4 * this.inside); l.fire?.(1.1 + this.air.blaze); 
@@ -369,6 +379,7 @@ export class TownView {
       case 'sweep': s('sweep', 0.5, 0.9 + Math.random() * 0.2); break;
       case 'say': if (!this.chat || this.chat.id !== e.id) this.voice(e.id!, e.at!, 0.4); break;
       case 'lamp': s('lamp-on', e.on ? 0.9 : 0.5); break;
+      case 'climb': case 'leap': case 'glide': case 'fold': case 'bounce': case 'gust': case 'thud': case 'splash': case 'tired': this.outing.react(e, v(...e.at!)); break;
       case 'dawn': this.turn(); this.ui.note(this.greet); break;
       case 'greet': {
         if (this.chat || this.motion) break;
@@ -408,6 +419,7 @@ export class TownView {
     const px = this.now.x, pz = this.now.z, far = (a: number, b: number) => Math.abs(a - px) > 3.6 || Math.abs(b - pz) > 3.6;
     for (const d of t.doorsNear(px, pz)) { const closed = !d.open; add(d.id, 'door', v(d.mid[0], d.mid[1] + 1.05, d.mid[2]), () => this.door(d.id, v(...d.mid)), 1.9, closed ? '推開' : '關上'); }
     if (t.player.seat === null) t.seats.forEach((s, i) => { if (!s.by && !far(s.pos[0], s.pos[2])) add(s.id, 'sit', v(s.pos[0], s.pos[1] + 0.06, s.pos[2]), () => { t.sit(i); this.mark('sit'); const a = (s.yaw * Math.PI) / 180; this.input.yaw = a + Math.PI; }, 2.0); });
+    for (const q of this.outing.spots(this.at)) add(q.id, 'scene', q.pos, q.go, q.range, q.label);
     for (const r of t.residents) { if (far(r.pos[0], r.pos[2]) || r.away) continue; const h = r.life.tall * (r.seated ? 0.72 : 0.84); add(r.id, 'talk', v(r.pos[0], r.pos[1] + h, r.pos[2]), () => this.say(r.id), 2.7, this.nameFor(r.id)); }
     if (this.parcel && !this.parcel.room) { const r = this.resident(this.parcel.to); if (r.away && !far(r.pos[0], r.pos[2])) { const at = v(r.pos[0], r.pos[1] + 1.3, r.pos[2]); add('parcel', 'errand', at, () => { this.hear('knock', 1, at); this.leave(`門開了一條縫，${this.nameOf(r.id)}把東西接進去，遞出`); }, 2.8, '敲門交出包裹'); } }
     add('cat', 'pet', this.cat.at.clone().add(v(0, 0.16, 0)), () => this.pet(), 1.95, '摸橘子');
@@ -466,9 +478,10 @@ export class TownView {
     if (this.remark && (this.remark.t -= dt) < 0) this.remark = null;
     if (!this.bubbles.length) for (let i = 0; i < 2; i++) { const p = document.createElement('p'); p.className = 'hush'; p.hidden = true; document.getElementById('hud')!.append(p); this.bubbles.push(p); }
     const t = this.town, far = this.low ? 5 : 6.5, cam = this.stage.camera, w = innerWidth, h = innerHeight;
+    const gs = this.outing.speech, sprite = gs ? [{ r: { pos: gs.at.toArray() as V3, life: { tall: 0 }, id: '' }, say: () => gs.text, own: false, d: 0 }] : [];
     const said = this.remark && !this.chat && !this.motion ? [{ r: this.resident(this.remark.id), say: () => this.remark!.text, own: false, d: 0 }] : [];
-    const list = this.chat || this.motion ? [] : t.chats.filter((c) => c.turn >= 0 && c.turn < TURNS && (c.turn % 2 ? c.b : c.a).id !== this.remark?.id).map((c) => { const r = c.turn % 2 ? c.b : c.a; return { say: () => this.lines(c)[c.turn]!, own: true, r, d: Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) }; }).filter((q) => q.d < far && !t.walled(t.player.pos, q.r.pos)).sort((a, b) => a.d - b.d);
-    list.unshift(...said);
+    const heard2 = this.chat || this.motion ? [] : t.chats.filter((c) => c.turn >= 0 && c.turn < TURNS && (c.turn % 2 ? c.b : c.a).id !== this.remark?.id).map((c) => { const r = c.turn % 2 ? c.b : c.a; return { say: () => this.lines(c)[c.turn]!, own: true, r, d: Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) }; }).filter((q) => q.d < far && !t.walled(t.player.pos, q.r.pos)).sort((a, b) => a.d - b.d);
+    const list = [...sprite, ...said, ...heard2];
     this.bubbles.forEach((el, i) => {
       const q = this.low && i ? undefined : list[i], at = q && v(q.r.pos[0], q.r.pos[1] + q.r.life.tall + 0.24, q.r.pos[2]).project(cam);
       if (!q || !at || at.z > 1 || Math.abs(at.x) > 0.95) { el.hidden = true; return; }
@@ -496,7 +509,8 @@ export class TownView {
     const c = this.who.get(id);
     if (this.parcel && !this.parcel.room && this.parcel.to === id) { this.deliver(id); return; }
     if (c) {
-      const talk = converse(c, this.scene(c), Number(id.slice(1)));
+      const way = this.outing.rumor(c.job, this.purse.met[id] ?? 0, Number(id.slice(1))), talk = way ? { mood: 0, text: way.say } : converse(c, this.scene(c), Number(id.slice(1)));
+      if (way) this.telling = way;
       this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep();
       this.chat = { id, talk, line: -1, t: 0 }; r.hail = 240; r.asked = 0.5;
       this.mark('talk'); this.nextLine();
@@ -527,7 +541,8 @@ export class TownView {
   /** 說完話之後，可以送對方東西。 */
   private afterTalk(id: string): void { if (!Object.keys(this.purse.bag).length || this.now.distanceTo(v(...this.resident(id).pos)) > 3) return; this.offer = { id, t: 6 }; }
   private offer: { id: string; t: number } | null = null;
-  private endTalk(): void { if (this.chat && this.chat.line >= this.chat.talk.text.length) this.afterTalk(this.chat.id); const c = this.chat; this.chat = null; if (c) { const r = this.resident(c.id); r.asked = 0; r.talking = 0; } this.ui.talk('', ''); }
+  private telling: Rumor | null = null;
+  private endTalk(): void { if (this.telling) { this.outing.write(this.telling); this.telling = null; } if (this.chat && this.chat.line >= this.chat.talk.text.length) this.afterTalk(this.chat.id); const c = this.chat; this.chat = null; if (c) { const r = this.resident(c.id); r.asked = 0; r.talking = 0; } this.ui.talk('', ''); }
   private scene(c: Citizen): Scene {
     const t = this.town, r = t.rng;
     return { hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, bond: this.purse.bond[c.id] ?? 0, times: this.purse.met[c.id] ?? 0, parcel: this.parcel?.item ?? null, badge: this.cue.badge, name: (id) => this.nameOf(id), kind: (id) => JOB_NAMES[this.who.get(id)?.job ?? 'elder']!, shop: () => r.pick(this.city.rooms.slice(1)).name, street: this.streetAt() };
@@ -601,6 +616,7 @@ export class TownView {
   private streetAt(): string {
     const t = this.town, x = this.now.x, z = this.now.z;
     if (t.room) return t.room.name;
+    if (t.outside) return this.outing.placeAt(x, z, this.now.y) ?? LANDS[landAt(x, z)];
     let best = 99, name = '';
     if (Math.hypot(x - SQUARE.x, z - SQUARE.z) > SQUARE.r) for (const q of STREETS) for (let i = 0; i < q.line.length; i += 2) { const d = Math.hypot(q.line[i]![0] - x, q.line[i]![1] - z) - q.w / 2; if (d < best) { best = d; name = q.name; } }
     const here = BRIDGES.find((b) => Math.abs(b - z) < 2.6 && Math.abs(x - canal(z)) < 6.6), zone = zoneAt(x, z).name;
@@ -638,7 +654,7 @@ export class TownView {
   private lastCall = -99;
   /** 手繪風的城鎮地圖。 */
   openMap(): void {
-    const c = document.createElement('canvas'), s = 4, W = 234, off = [15, 110] as const;
+    const t0 = this.town, c = document.createElement('canvas'), s = 4, W = 234, off = [15, 110] as const;
     c.width = W * s; c.height = W * s; c.className = 'map';
     const x = c.getContext('2d')!, X = (a: number) => (a + off[0]) * s, Z = (b: number) => (b + off[1]) * s, rect = (a: number, b: number, d: number, e: number, col: string) => { x.fillStyle = col; x.fillRect(X(a), Z(d), (b - a) * s, (e - d) * s); };
     rect(-15, 219, -110, 124, '#8d7a62'); rect(-13, 217, -108, 122, '#d9c394');
@@ -664,7 +680,7 @@ export class TownView {
       boxes.push([a - w / 2, a + w / 2, fit - 4, fit]);
       label(r.name, a, fit, 17);
     }
-for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -30], ['根鬚園', 165, 73], ['城門', -4, 21, 24], ['鐵砧區', 50, -14], ['舊根里', 46, -76], ['麥香區', 30, 62], ['河岸區', 103, 52], ['東牆邊', 196, -20], ['染坊里', 140, 88], ['長街', 40, 13, 22], ['百階', 152, 9, 20], ['炭火路', 172, -76, 20]] as [string, number, number, number?][]) label(t, a, b, z);
+for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -30], ['根鬚園', 165, 73], ['城門', -4, 21, 24], ['鐵砧區', 50, -14], ['舊根里', 46, -76], ['麥香區', 30, 62], ['河岸區', 103, 52], ['東牆邊', 196, -20], ['染坊里', 140, 88], ['長街', 40, 13, 22], ...GATES.map((g): [string, number, number, number] => [g.name, g.x - g.out[0] * 12, g.z - g.out[1] * 5 + 3, 24]), ['百階', 152, 9, 20], ['炭火路', 172, -76, 20]] as [string, number, number, number?][]) label(t, a, b, z);
     // 地標，以及現在正在發生的事
     for (const k of this.city.landmarks) { disc(k.x, k.z, 2.6, '#7a3a5a'); label(k.name, k.x, k.z - 3.4, 19); }
     for (const k of this.city.scenes) if (this.town.hour >= k.from && this.town.hour < k.to) { disc(k.x, k.z, 1.9, '#fdf4df'); disc(k.x, k.z, 1.3, this.helped.has(k.id) ? '#8a9a5a' : '#e08a2e'); }
@@ -672,7 +688,9 @@ for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -3
     if (q) { x.fillStyle = '#d6452f'; x.beginPath(); x.arc(X(q[0]), Z(q[1]), 13, 0, 7); x.fill(); x.lineWidth = 5; x.stroke(); }
     x.save(); x.translate(X(this.now.x), Z(this.now.z)); x.rotate(-this.input.yaw); x.fillStyle = '#1f7f79'; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -24); x.lineTo(15, 16); x.lineTo(0, 7); x.lineTo(-15, 16); x.closePath(); x.stroke(); x.fill(); x.restore();
     const bag = Object.entries(this.purse.bag).map(([k, n]) => `${GOODS.find((g) => g.id === k)!.name}${n > 1 ? ` ×${n}` : ''}`).join('、');
-    this.ui.sheet('根前城', [c, this.text('綠色箭頭是你，橘紅房子是商店，橘色圓點是正在發生的事' + (q ? '，紅點是要送的地方' : '')), this.text(`背包：${bag || '空的'}`), this.text(`認識 ${Object.keys(this.purse.met).length} 人，跑腿 ${this.purse.runs} 次`)]);
+    const tabs = this.row('手記', '居民說過的路，和你走到的地方', `${this.outing.count} 顆根粒`, () => this.ui.sheet('手記', this.outing.journal().map((s) => this.text(s))));
+    if (t0.outside) { this.ui.sheet('初環', [this.outing.chart(this.now, this.input.yaw), tabs, this.text('走過或從高處看過的地方才會畫上去')]); return; }
+    this.ui.sheet('根前城', [c, tabs, this.text('綠色箭頭是你，橘紅房子是商店，橘色圓點是正在發生的事' + (q ? '，紅點是要送的地方' : '')), this.text(`背包：${bag || '空的'}`), this.text(`認識 ${Object.keys(this.purse.met).length} 人，跑腿 ${this.purse.runs} 次`)]);
   }
   get busy(): boolean { return this.chat !== null || this.motion !== null; }
 

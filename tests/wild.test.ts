@@ -63,3 +63,7 @@ test('每個地方、每顆根粒都到得了，說路的內容齊全', () => {
   for (const t of [...RUMORS.flatMap((r) => [...r.say, r.note, r.found]), ...GRAIN_SAY, ...Object.values(HOW).flat()]) { for (const w of TABOO) expect(t).not.toContain(w); expect(t.length, t).toBeLessThanOrEqual(64); }
   const seen = new Uint8Array(MAP_N * MAP_N); reveal(seen, 230, wild(230, 0), 0); const a = seen.reduce((n, v) => n + v, 0); reveal(seen, 230, 60, 0); expect(seen.reduce((n, v) => n + v, 0)).toBeGreaterThan(a * 3);
 });
+test('從崖邊衝出去會騰空，可以張開葉翼；蹲著走不會', () => {
+  const edge = (crouch: boolean) => { const p = rover([252, stand(252, 272, 99), 272]); let air = 0; for (let k = 0; k < 240; k++) { roam(p, { x: 0, z: 1, yaw: Math.PI, pitch: 0, sprint: !crouch, crouch, jump: p.air > 0.5 }, 1 / 60, calm); air = Math.max(air, p.air); if (p.mode === 'glide') return 'glide'; } return air; };
+  expect(edge(false)).toBe('glide'); expect(edge(true)).not.toBe('glide');
+});

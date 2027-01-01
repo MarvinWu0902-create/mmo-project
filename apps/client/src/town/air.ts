@@ -196,7 +196,7 @@ export class Air {
     glowing(h.glow);
     // 走出城牆或站到高處，視野就打開
     const up0 = Math.max(0, eye.y - (land?.(eye.x, eye.z) ?? 0)), open = THREE.MathUtils.clamp(Math.max(beyond(eye.x, eye.z) / 50, (up0 - 5) / 14, (eye.y - 14) / 10), 0, 1); this.open += (open - this.open) * Math.min(1, dt * 1.2 + (dt > 0.5 ? 1 : 0));
-    const o = this.open, near = (34 + 30 * o) * (1 - t.rain * 0.58 - t.fog * 0.4) - t.fog * 17, far = (210 + 620 * o) * (1 - t.rain * (0.52 + 0.14 * o) - t.fog * (0.84 + 0.08 * o) * (1 - t.rain * 0.5));
+    const o = this.open, near = (34 + 14 * o) * (1 - t.rain * 0.58 - t.fog * 0.4) - t.fog * 17, far = (210 + 500 * o) * (1 - t.rain * (0.52 + 0.14 * o) - t.fog * (0.84 + 0.08 * o) * (1 - t.rain * 0.5));
     const fog = (st.scene.fog ??= new THREE.Fog('#fff')) as THREE.Fog;
     fog.color.set(h.low); fog.near = near; fog.far = far;
     air.sky.value.set(h.low).lerp(A.set(h.top), 0.4);
@@ -219,7 +219,7 @@ export class Air {
       for (let q = 0; q < 4; q++) kk.setX(i * 4 + q, k);
     });
     pos.needsUpdate = kk.needsUpdate = true;
-    this.shafts.material.uniforms.uColor!.value.set(h.key); this.shafts.material.uniforms.uPower!.value = 0.17;
+    this.shafts.material.uniforms.uColor!.value.set(h.key); this.shafts.material.uniforms.uPower!.value = 0.17 * (1 - Math.min(1, this.open * 1.4));
 
     const view = st.renderer.domElement.height / (2 * Math.tan((st.camera.fov * Math.PI) / 360));
     const set = (o: { material: THREE.ShaderMaterial; visible: boolean }, v: number) => { o.visible = v > 0.01; o.material.uniforms.uPower!.value = v; o.material.uniforms.uEye?.value.copy(eye); if (o.material.uniforms.uView) o.material.uniforms.uView.value = view; };

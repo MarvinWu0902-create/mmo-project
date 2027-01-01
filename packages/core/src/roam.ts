@@ -109,7 +109,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   }
   const h = Math.max(stand(x, z, y), w.deck(x, z, y)), moved = Math.hypot(x - p.pos[0], z - p.pos[2]) / dt, fast = Math.hypot(p.vel[0], p.vel[2]);
   if (moved < fast * 0.9 && fast > 0.01) { const q = Math.max(moved / fast, 0.1); p.vel[0] *= q; p.vel[2] *= q; }
-  if (p.ground) { if (y - h > 0.5 + run * 1.2) { p.ground = false; p.vel[1] = 0; p.air = 0; } else y = h; }
+  if (p.ground) { if (y - h > (p.crouched > 0.5 ? 0.5 : 0.012) + run * (p.crouched > 0.5 ? 2 : 1.12)) { p.ground = false; p.vel[1] = 0; p.air = 0; } else y = h; }
   if (!p.ground) {
     p.vel[1] = Math.max(-34, p.vel[1] - 13 * dt); y += p.vel[1] * dt;
     if (p.air > 0.25 && cling()) return;
