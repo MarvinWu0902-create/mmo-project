@@ -101,7 +101,9 @@ export class Hero {
     this.sway.x += (THREE.MathUtils.clamp(dy * 1.1, -0.06, 0.06) - this.sway.x) * k;
     this.sway.y += (THREE.MathUtils.clamp(-(pitch - this.sway.pitch) * 1.0, -0.05, 0.05) - this.sway.y) * k;
     this.sway.yaw = yaw; this.sway.pitch = pitch;
-    const steady = p.move ? 0.15 : 1;
+    // 出招時收起呼吸與走路的晃動，逐漸切換才不會抖一下
+    this.calm += ((p.move ? 0.15 : 1) - this.calm) * (1 - Math.exp(-12 * dt));
+    const steady = this.calm;
     const step = this.phase * Math.PI * 2;
     const bob = moving * steady * (0.35 + shake * 0.65);
     const grip: V3 = [pose.grip[0] + this.sway.x * steady + Math.sin(step) * 0.012 * bob, pose.grip[1] + this.sway.y * steady + Math.abs(Math.cos(step)) * 0.016 * bob - 0.008 * bob + Math.sin(performance.now() / 900) * 0.0035 * steady, pose.grip[2]];
@@ -126,6 +128,7 @@ export class Hero {
     this.hand('l', near, side, yaw, pitch, body, right, both ? 1 : p.blocking ? 0.25 : 0.55);
   }
   private leftAt?: THREE.Vector3;
+  private calm = 1;
   private readonly lean: Partial<Record<'spine' | 'chest', THREE.Quaternion>> = {};
 
   /** 讓手掌包住握把：thumb 為拇指側的方向，curl 為手指彎曲程度。 */

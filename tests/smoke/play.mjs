@@ -11,6 +11,28 @@ const server = await preview({ root: new URL('../../apps/client', import.meta.ur
 const url = 'http://127.0.0.1:5310/';
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const errors = [];
+/** 不動視角連續揮砍，量測鏡頭。回傳每秒轉動角度與位移的最大值。 */
+const steady = (page) => page.evaluate(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  game.begin('practice');
+  await wait(600);
+  game.arena.player.pos = [0, 0, 3.3];
+  game.input.yaw = 0.45;
+  await wait(500);
+  const cam = game.camera, log = [];
+  let on = true;
+  const tick = (t) => { log.push([t, cam.rotation.x, cam.rotation.y, cam.position.x, cam.position.y, cam.position.z]); if (on) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  for (let i = 0; i < 4; i++) { game.input.hit(null); await wait(700); }
+  on = false;
+  const top = { turn: 0, move: 0 };
+  for (let i = 1; i < log.length; i++) {
+    const a = log[i - 1], b = log[i], dt = Math.max(1 / 60, (b[0] - a[0]) / 1000);
+    top.turn = Math.max(top.turn, (Math.hypot(b[1] - a[1], b[2] - a[2]) * 180) / Math.PI / dt);
+    top.move = Math.max(top.move, Math.hypot(b[3] - a[3], b[4] - a[4], b[5] - a[5]) / dt);
+  }
+  return top;
+});
 async function open(options, path = '#test') {
   const page = await (await browser.newContext(options)).newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
@@ -70,6 +92,12 @@ try {
   await touch('touchEnd', []);
   await phone.waitForFunction('!game.arena.player.blocking', undefined, { timeout: 30000 });
   await phone.screenshot({ path: `${shots}phone.png` });
+  for (const [name, page] of [['電腦', pc], ['手機', phone]]) {
+    const top = await steady(page);
+    console.log(`${name}攻擊時的鏡頭`, top);
+    assert.ok(top.turn < 70, `${name}攻擊時鏡頭轉太快：每秒 ${top.turn.toFixed(0)} 度`);
+    assert.ok(top.move < 3, `${name}攻擊時鏡頭跳動：每秒 ${top.move.toFixed(1)} 公尺`);
+  }
   await open({ viewport: { width: 480, height: 300 } }, 'samples.html');
   assert.deepEqual(errors, []);
   console.log('試玩通過', info);

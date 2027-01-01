@@ -154,20 +154,20 @@ export class Player {
     if (sprint && s > 0.2) this.spend(13 * dt);
     let speed = sprint ? 6.6 : 4.3;
     if (this.blocking || this.charging) speed = 2.3;
-    if (this.act === 'swing') speed = 2.9;
+    if (this.act === 'swing') speed = 3.7;
     if (this.act === 'skill' || this.act === 'stagger') speed = 0.7;
     speed *= 1 - this.crouched * 0.45;
     const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
     let tx = (fx * i.z - fz * i.x) * speed, tz = (fz * i.z + fx * i.x) * speed;
     // 出招時順著視線踏進一小步
-    if (this.move && this.stance === 'active') { const k = this.act === 'skill' ? 3.2 : 1.3; tx += fx * k; tz += fz * k; }
+    if (this.move && this.stance === 'active') { const k = this.act === 'skill' ? 2.8 : 0.9; tx += fx * k; tz += fz * k; }
     if (this.act === 'dodge') {
       const u = this.t / DODGE.time;
       const k = (DODGE.dist / DODGE.time) * 1.5 * (1 - u * u);
       tx = this.dash[0] * k; tz = this.dash[1] * k;
       this.vel[0] = tx; this.vel[2] = tz;
     }
-    const grip = this.ground ? 16 : 3;
+    const grip = !this.ground ? 3 : this.move ? 8 : 14;   // 出招時加減速更柔和
     this.vel[0] += (tx - this.vel[0]) * Math.min(1, grip * dt);
     this.vel[2] += (tz - this.vel[2]) * Math.min(1, grip * dt);
     if (i.jump && this.ground && (this.act === 'none' || this.act === 'swing') && this.stamina > 5) { this.vel[1] = 5.2; this.ground = false; this.spend(7); say('jump'); }
