@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { many } from '../look.ts';
-import { Person, type Props } from './person.ts';
+import { hat } from './gear.ts';
+import { beat, Person, type Props } from './person.ts';
 
 const LOOKS = ['heling', 'climber', 'shiqiu', 'azhen', 'youan', 'shizhu', 'muchuan', 'dengsui', 'zhudan', 'yadou'];
 const MOOD: Record<string, number> = { warm: 1, grumpy: 6, shy: 7, chatty: 2, dreamy: 0 };
@@ -11,7 +12,7 @@ const MOOD: Record<string, number> = { warm: 1, grumpy: 6, shy: 7, chatty: 2, dr
 /** 人群：附近的人有完整骨架與表情，遠處的人用五格人影代替。 */
 export class Crowd {
   readonly live = new Map<string, Person>();
-  private readonly idle = new Map<string, Person[]>();
+  private readonly idle = new Map<string, Person>();
   private readonly figures: THREE.InstancedMesh[][] = [];
   private readonly who = new Map<string, Citizen>();
   private readonly named = new Map<string, Citizen>();
@@ -39,19 +40,47 @@ export class Crowd {
   wave(id: string): void { this.waves.set(id, 1.9); }
   get(id: string): Person | undefined { return this.live.get(id); }
 
+  /** 依居民的色相與膚色重新上色。頭、手與露出來的手臂算皮膚，其餘是衣服。 */
+  private dye(scene: THREE.Object3D, c: Citizen): void {
+    scene.traverse((o) => {
+      const me = o as THREE.SkinnedMesh;
+      if (!me.isSkinnedMesh || (me.material as THREE.Material).name !== 'toon') return;
+      const old = me.geometry, col = old.getAttribute('color'), si = old.getAttribute('skinIndex'), sw = old.getAttribute('skinWeight'), g = new THREE.BufferGeometry(), out = new Float32Array(col.count * 4), q = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
+      for (const [n, a] of Object.entries(old.attributes)) if (n !== 'color') g.setAttribute(n, a);
+      g.setIndex(old.index);
+      const bare = me.skeleton.bones.map((b) => /^(head|neck|hand|grip|finger|thumb)/.test(b.name)), skin = new THREE.Color(0, 0, 0); let n = 0;
+      const own = (i: number) => { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > w) { w = v; b = si.getComponent(i, k); } } return bare[b]!; };
+      for (let i = 0; i < col.count; i++) if (own(i)) { skin.r += col.getX(i); skin.g += col.getY(i); skin.b += col.getZ(i); n++; }
+      if (n) skin.multiplyScalar(1 / n);
+      const tone = 0.62 + 0.42 * ((c.hue * 7.31) % 1), turn = (c.hue - 0.5) * 0.9, sat = 0.55 + ((c.hue * 13.7) % 1) * 0.75, dim = 0.78 + ((c.hue * 29.3) % 1) * 0.4;
+      for (let i = 0; i < col.count; i++) {
+        q.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+        if (own(i) || Math.hypot(q.r - skin.r, q.g - skin.g, q.b - skin.b) < 0.13) q.setRGB(q.r * tone, q.g * tone * (0.9 + tone * 0.1), q.b * tone * (0.84 + tone * 0.16));
+        else { q.getHSL(hsl); const h = (hsl.h + turn + 1) % 1, loud = h > 0.22 && h < 0.48 ? 0.5 : h > 0.7 && h < 0.95 ? 0.6 : 0.85; q.setHSL(h, Math.min(0.62, hsl.s * sat) * loud, Math.min(0.72, hsl.l * dim)); }
+        out.set([q.r, q.g, q.b, 1], i * 4);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(out, 4)); g.boundingSphere = old.boundingSphere;
+      me.geometry = g;
+    });
+  }
   private take(c: Citizen): Person {
-    const key = `${c.look}-${c.hair}-${c.color}`, spare = this.idle.get(key)?.pop();
-    if (spare) { spare.root.visible = true; spare.mood = MOOD[c.trait]!; spare.armed = c.job === 'guard'; return spare; }
+    const spare = this.idle.get(c.id);
+    if (spare) { this.idle.delete(c.id); spare.root.visible = true; return spare; }
     const body = this.bodies.get(c.look)!, hair = this.hairs[c.hair]!, copy = (g: GLTF) => ({ ...g, scene: clone(g.scene) as THREE.Group });
-    const eyes = this.eyes[LOOKS.indexOf(c.look) % 4]!.clone(), mouth = this.mouth.clone();
-    const p = new Person(this.scene, copy(body), copy(hair), eyes, mouth, c.color, c.life.tall, this.props());
+    const eyes = this.eyes[(LOOKS.indexOf(c.look) + Math.floor(c.hue * 4)) % 4]!.clone(), mouth = this.mouth.clone(), b = copy(body);
+    this.dye(b.scene, c);
+    const top = copy(hair), p = new Person(this.scene, b, top, eyes, mouth, c.color, c.life.tall, this.props());
     p.mood = MOOD[c.trait]!;
     p.armed = c.job === 'guard';
+    p.root.scale.set(c.build, 1, c.build);
+    if (c.hat) { const box = new THREE.Box3().setFromObject(hair.scene); const h = hat(c.hat, 0.112, (c.hue + 0.37) % 1); h.position.set(0, box.max.y - 0.075, -0.012); h.rotation.x = -0.1; p.head.add(h); }
+    // 太久沒出現的人先拆掉
+    if (this.idle.size > 26) { const [id, old] = this.idle.entries().next().value!; this.scene.remove(old.root); this.idle.delete(id); }
     return p;
   }
 
   update(dt: number, town: Town, eye: THREE.Vector3, yaw: number): void {
-    this.t += dt; this.frame++;
+    this.t += dt; this.frame++; beat.t = town.time;
     const near = this.low ? 13 : 20, cap = Math.round((this.low ? 5 : 11) * (0.3 + 0.7 * this.detail)), far = this.low ? 70 : 120, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const list: { r: Resident; c: Citizen; d: number }[] = [];
     const distant: { r: Resident; c: Citizen; d: number }[] = [];
@@ -64,13 +93,14 @@ export class Crowd {
     list.sort((a, b) => a.d - b.d);
     const want = new Set<string>();
     for (let i = 0; i < Math.min(cap, list.length) && list[i]!.d < near; i++) want.add(list[i]!.r.id);
-    for (const [id, p] of this.live) if (!want.has(id)) { const c = this.who.get(id)!, key = `${c.look}-${c.hair}-${c.color}`; p.root.visible = false; (this.idle.get(key) ?? this.idle.set(key, []).get(key)!).push(p); this.live.delete(id); }
+    for (const [id, p] of this.live) if (!want.has(id)) { p.root.visible = false; this.idle.set(id, p); this.live.delete(id); }
     let made = 0;
     for (const { r, c } of list) {
       if (!want.has(r.id)) break;
       let p = this.live.get(r.id);
       if (!p) { if (made >= 2) continue; made++; p = this.take(c); this.live.set(r.id, p); }
       if (r.seat !== null) p.seatH = town.seats[r.seat]!.h;
+      p.indoor = town.roomAt(r.pos[0], r.pos[2], r.pos[1]) !== null;
       const w = Math.max(0, (this.waves.get(r.id) ?? 0) - dt);
       this.waves.set(r.id, w);
       const ahead = (r.pos[0] - eye.x) * fx + (r.pos[2] - eye.z) * fz;
@@ -84,9 +114,9 @@ export class Crowd {
       if (this.live.has(r.id) || d < 2) continue;
       const walk = r.speed > 0.2, k = walk ? Math.floor(this.t * 4 * (r.speed / 0.86) / (c.life.tall / 1.66) + c.hair) % 4 : 4, m = this.figures[LOOKS.indexOf(c.look)]![k]!;
       if (m.count >= 60) continue;
-      const sit = r.seated ? 0.42 : 0;
+      const sit = r.seated || r.act === 'listen' || r.act === 'crouch' ? 0.42 : 0;
       M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1));
-      m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.set(c.tint)); m.count++;
+      m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); m.count++;
     }
     for (const row of this.figures) for (const m of row) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } }
   }

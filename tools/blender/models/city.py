@@ -668,7 +668,97 @@ def arch(m):
         K.stone_wall(m, 7.9, 1.1, t=1.2)
 
 
-STREET = dict(barrel=P.barrel, crate=P.crate, fruit=lambda m: P.crate_fruit(m, '#d6503a'), greens=lambda m: P.crate_fruit(m, '#8fa84a'), sack=P.sack, sackopen=P.sack_open, bench=P.bench, stall=P.stall, cart=P.cart, well=K.well, lamp=K.lamp_post, planter=P.planter,
+def washline(m):
+    for s in (-1, 1):
+        m.beam((s * 2.2, 0, 0), (s * 2.2, 2.15, 0), .08, .08, DARK)
+        m.beam((s * 2.2, 2.0, -.35), (s * 2.2, 2.0, .35), .05, .05, DARK)
+    for z in (-.3, .3):
+        with m.at((0, 2.05, z)):
+            P.laundry(m, 4.4, 5)
+
+
+def scaffold(m):
+    for x in (-1.7, 0, 1.7):
+        for z in (-.5, .5):
+            m.tube([(x, 0, z), (x, 3.9, z)], .045, '#a8754c', n=6)
+    for y in (1.9, 3.5):
+        for z in (-.25, .02, .28):
+            m.box((0, y, z), (3.8, .05, .25), '#b98a5c', bevel=0, jitter=.08)
+        for z in (-.5, .5):
+            m.tube([(-1.9, y - .05, z), (1.9, y - .05, z)], .035, '#a8754c', n=6)
+    m.tube([(-1.7, .1, .5), (0, 1.9, .5)], .03, '#a8754c', n=5)
+    m.box((0, 1.5, -.95), (4.0, 3.0, .3), '#cdbb98', bevel=0, jitter=0)
+    for k in range(22):
+        m.rock((m.r.uniform(-1.8, 1.8), m.r.uniform(.2, 2.3), -.8), (.5, .26, .08), mix(STONE, '#b0603f', m.r.random() * .7), bevel=0)
+    m.solid((0, 1.5, -.95), (4, 3, .35))
+    with m.at((-1.0, 1.93, 0)):
+        P.bucket(m)
+
+
+def mural(m):
+    m.box((0, 1.35, 0), (3.6, 2.7, .28), '#d9cbb0', bevel=.02, jitter=0)
+    m.solid((0, 1.3, 0), (3.6, 2.6, .35))
+    z = .15
+    sky = ['#7fc0c0', '#9fd0c4', '#f0d9a0', '#efb070']
+    for k, c in enumerate(sky):
+        m.box((0, 2.35 - k * .3, z), (3.3, .3, .01), c, bevel=0, jitter=0)
+    for k in range(13):
+        h = .35 + (k * 7 % 5) * .16
+        x = -1.5 + k * .25
+        m.box((x, .55 + h / 2, z + .01), (.22, h, .012), m.r.choice([RED, '#c98a45', TEAL, '#e8c67a', '#6b5a86', '#f0e0c0']), bevel=0, jitter=0)
+        m.add([(x - .14, .55 + h, z + .02), (x + .14, .55 + h, z + .02), (x, .75 + h, z + .02)], [(0, 1, 2)], DARK, jitter=0)
+    for k in range(4):
+        m.tube([(-1.6 + k * .3, 2.55, z + .02), (-.6 + k * .5, 2.2 - k * .1, z + .02), (1.5, 2.5 - k * .2, z + .02)], .035, ROOT, n=4)
+    m.box((1.25, 1.1, z + .005), (.8, 1.3, .012), '#d9cbb0', bevel=0, jitter=0)
+
+
+def tent(m):
+    top = (0, 2.7, 0)
+    n = 8
+    for k in range(n):
+        a, b = k * math.tau / n, (k + 1) * math.tau / n
+        if k in (1, 2):
+            continue
+        c = ['#6b3f6f', '#d8a84a'][k % 2]
+        p, q = (math.cos(a) * 1.25, 0, math.sin(a) * 1.05), (math.cos(b) * 1.25, 0, math.sin(b) * 1.05)
+        m.add([p, q, top, (p[0] * .96, .01, p[2] * .96), (q[0] * .96, .01, q[2] * .96), (0, 2.66, 0)], [(0, 2, 1), (3, 4, 5)], c)
+    m.ball((0, 2.75, 0), .09, AMBER, n=8, m=6, tag='glow')
+    m.spot('lamp', (0, 1.8, .6), tall=True)
+    m.solid((0, 1, -.5), (1.8, 2, .9))
+
+
+def caps(m):
+    for k in range(6):
+        a, r = k * 2.4, .16 * k
+        h = .5 + (k * 5 % 4) * .28
+        p = np.array([math.cos(a) * r, 0, math.sin(a) * r])
+        m.lathe([(.09, 0), (.06, h * .6), (.07, h)], '#eadcc0', c=p, n=9)
+        m.lathe([(.07, h - .04), (.34 + .05 * (k % 3), h - .06), (.26, h + .12), (.001, h + .2)], m.r.choice(['#b9583f', '#d8a04a', '#7a5a86']), c=p, n=12)
+        for j in range(5):
+            b = j * 1.26 + k
+            m.ball(p + [math.cos(b) * .2, h + .08, math.sin(b) * .2], .035, AMBER if k % 2 else CREAM, n=6, m=4, tag='glow' if k % 2 else 'toon')
+
+
+def sheep(m):
+    for k in range(18):
+        m.ball((m.r.gauss(0, .1), .56 + m.r.gauss(0, .07), m.r.uniform(-.34, .32)), m.r.uniform(.14, .19), mix(CREAM, '#fff6e4', m.r.random()), n=8, m=6)
+    m.ball((0, .68, .48), (.09, .11, .15), '#4a3a3c', n=10, m=7)
+    for s in (-1, 1):
+        m.ball((s * .11, .72, .43), (.06, .025, .03), '#4a3a3c', n=7, m=4)
+        m.ball((s * .05, .72, .6), .014, CREAM, n=6, m=4)
+        for z in (-.22, .22):
+            m.tube([(s * .11, .45, z), (s * .11, 0, z)], .03, '#4a3a3c', n=6)
+    m.solid((0, .4, 0), (.5, .8, .9))
+
+
+def catcurl(m):
+    c = m.r.choice(['#5a4a48', '#d98a45', '#b8a890'])
+    m.tube([(math.cos(a) * .15, .075, math.sin(a) * .13) for a in np.linspace(.3, 5.2, 12)], [.05, .075, .088, .092, .092, .09, .085, .08, .07, .055, .05, .035], c, n=9, flat=.95)
+    m.ball((.14, .085, .055), (.06, .052, .056), c, n=10, m=7)
+
+
+STREET = dict(washline=washline, scaffold=scaffold, mural=mural, tent=tent, caps=caps, sheep=sheep, catcurl=catcurl, longtable=lambda m: (P.table_long(m, 2.0), [P.PROPS['plate'](m) if False else None for _ in ()]),
+              barrel=P.barrel, crate=P.crate, fruit=lambda m: P.crate_fruit(m, '#d6503a'), greens=lambda m: P.crate_fruit(m, '#8fa84a'), sack=P.sack, sackopen=P.sack_open, bench=P.bench, stall=P.stall, cart=P.cart, well=K.well, lamp=K.lamp_post, planter=P.planter,
               pot=lambda m: P.pot_plant(m, 1, '#e0623a'), pot2=lambda m: P.pot_plant(m, 1.3, '#f0b84a'), notice=P.notice_board, laundry=lambda m: P.laundry(m, 5, 6), pennants=lambda m: P.pennants(m, 6.4, 11), hay=P.hay, firewood=P.firewood, trough=P.trough, ladder=P.ladder,
               table=P.table_round, stool=lambda m: P.stool(m, .46), bucket=P.bucket, basket=P.basket, broom=P.broom, fishrack=P.fish_rack, wheel=lambda m: P.wheel(m), hatch=K.cellar_hatch,
               signpost=signpost, banner=banner_pole, hedge=hedge, crops=crops, gardenwall=garden_wall, parapet=parapet, boat=boat, tree=tree)
@@ -688,7 +778,8 @@ def low_mark(name):
 
 def export(out):
     meta, tris = {}, {}
-    files = {'houses': {f'h{i}': house(i) for i in range(len(HOUSES))}, 'shops': {k: shop_out(k) for k in SHOPS}, 'rooms': {f'{k}-in': shop_in(k) for k in SHOPS}, 'marks': MARKS, 'goods': STREET}
+    # 房屋外觀由遊戲依每棟的設計即時蓋出；店鋪外殼只取牆與門窗的位置
+    files = {'shops': {k: shop_out(k) for k in SHOPS}, 'rooms': {f'{k}-in': shop_in(k) for k in SHOPS}, 'marks': MARKS, 'goods': STREET}
     budget = {'houses': (6600, 1400), 'shops': (9000, 1700), 'rooms': (99999, 7000), 'marks': (11000, 1800), 'goods': (2600, 260)}
     for group, parts in files.items():
         gs = [Glb(), Glb(), Glb()]
@@ -729,11 +820,10 @@ def export(out):
             if d is not None:
                 gs[2].mesh(name, d)
             tris[name] = [full, len(b['T']), len(c['T']), len(d['T']) if d is not None else 0]
-        for i, g in enumerate(gs[:3 if group in ('houses', 'shops', 'marks') else 2]):
+        if group == 'shops':
+            continue
+        for i, g in enumerate(gs[:3 if group == 'marks' else 2]):
             g.save(out / f'city-{group}{"" if i == 0 else f"-lod{i}"}.glb')
-    for i, (w, d, n) in enumerate(HOUSES):
-        meta[f'h{i}'].update(w=w, d=d, door={'left': -w * .27, 'mid': 0, 'right': w * .27}[['left', 'mid', 'right'][i % 3]], solids=meta[f'h{i}']['solids'])
-        meta[f'h{i}']['spots'] = []
     for k in SHOPS:
         meta[k].update(w=SW, d=SD, door=(SDOOR[0] + SDOOR[1]) / 2, room=[-SW / 2 + .1, SW / 2 - .1, -SD / 2 + .1, SD / 2 - .1, FY, TOP], hinge=[SDOOR[0] + .02, FY, SD / 2 - .1])
     (out / 'city.json').write_text(json.dumps(meta, ensure_ascii=False, separators=(',', ':')) + '\n')

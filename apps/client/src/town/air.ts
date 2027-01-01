@@ -35,6 +35,8 @@ export class Air {
   /** 眼前這間屋子的範圍，雨不會落進去。 */
   private readonly dryA = { value: new THREE.Vector3() };
   private readonly dryB = { value: new THREE.Vector3() };
+  /** 腳邊地面的高度與坡度：雨滴、螢光蟲貼著它。 */
+  private readonly slope = { value: new THREE.Vector3() };
   private readonly shafts: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly sources: { c: THREE.Vector3; w: number; h: number; out?: THREE.Vector3; seed: number }[] = [];
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -62,7 +64,7 @@ export class Air {
     this.far();
 
     // 光柱：穿過上環樹根，以及從窗戶照進屋裡
-    for (const [x, z, w] of [[-3.4, 9.5, 1.5], [3.2, 12.6, 2.0], [-8.6, 7.4, 1.3], [7.5, 7.7, 1.2], [-8.4, -1.2, 1.8], [0.2, 6.4, 1.0], [70, 25, 2.2], [82, 38, 2.6], [76, 21, 1.8], [89, 30, 1.9], [165, -19, 2.4], [156, -28, 2.0], [175, -27, 1.8], [158, 64, 2.4], [172, 77, 2.2], [165, 82, 1.8], [44, 13, 1.8], [126, 15, 2.0], [103, 30, 2.4], [103, 0, 2.2], [103, 66, 2.0], [60, -30, 1.6], [140, 52, 1.8]] as const) this.sources.push({ c: new THREE.Vector3(x, 0, z), w, h: 19, seed: rng.next() * 9 });
+    for (const [x, z, w] of [[-3.4, 9.5, 1.5], [3.2, 12.6, 2.0], [-8.6, 7.4, 1.3], [7.5, 7.7, 1.2], [-8.4, -1.2, 1.8], [0.2, 6.4, 1.0], [70, 25, 2.2], [82, 38, 2.6], [76, 21, 1.8], [89, 30, 1.9], [165, -19, 2.4], [150, -14, 2.0], [180, -20, 1.8], [158, 64, 2.4], [172, 77, 2.2], [165, 82, 1.8], [36, 9, 1.8], [50, 12, 1.6], [126, 20, 2.0], [104, 30, 2.4], [107, 0, 2.2], [112, 62, 2.0], [52, -30, 1.6], [126, 44, 1.8], [24, -66, 2.0], [66, -95, 2.2], [143, -94, 1.8], [10, 73, 2.0], [49, 111, 2.0], [194, 103, 1.8], [205, -58, 1.8]] as const) this.sources.push({ c: new THREE.Vector3(x, map.land?.(x, z) ?? 0, z), w, h: 19, seed: rng.next() * 9 });
     for (const s of map.spots) if (s.kind === 'pane' && s.room !== 'up') this.sources.push({ c: V(s), w: s.w!, h: 3.4, out: new THREE.Vector3(Math.sin((s.yaw * Math.PI) / 180), 0, Math.cos((s.yaw * Math.PI) / 180)), seed: rng.next() * 9 });
     const g = new THREE.BufferGeometry(), n = this.sources.length;
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
@@ -85,23 +87,23 @@ export class Air {
     for (let i = 0; i < count; i++) { const q = [rng.next(), rng.next(), rng.next()]; rp.push(...q, ...q); rs.push(0, 1); }
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('tip', new THREE.Float32BufferAttribute(rs, 1));
-    const dry = 'uniform vec3 uA, uB; bool dry(vec3 p){ return p.x > uA.x && p.x < uB.x && p.z > uA.z && p.z < uB.z && p.y > uA.y && p.y < uB.y + 2.5; }';
+    const dry = 'uniform vec3 uA, uB, uSlope, uEye; uniform vec4 uTurn; bool dry(vec3 w){ vec2 o = w.xz - uTurn.xy; vec3 p = vec3(uTurn.z * o.x - uTurn.w * o.y, w.y, uTurn.w * o.x + uTurn.z * o.y); return p.x > uA.x && p.x < uB.x && p.z > uA.z && p.z < uB.z && p.y > uA.y && p.y < uB.y + 2.5; }';
     this.rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color() }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uA: this.dryA, uB: this.dryB },
+      transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color() }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uA: this.dryA, uB: this.dryB, uTurn: air.turn, uSlope: this.slope },
       vertexShader: `attribute float tip; uniform float uTime, uWind; uniform vec3 uEye; varying float vA; varying vec3 vP;
         void main(){ vec3 box = vec3(17.0, 12.0, 17.0), v = vec3(1.2 + uWind * 3.0, -13.0, 0.8);
           float fall = uTime * (0.85 + 0.3 * position.y); vec3 q = position * box + v * fall;
           vec3 p = uEye + mod(q - uEye + box * 0.5, box) - box * 0.5; p += v * tip * 0.032; vP = p;
           vA = smoothstep(8.5, 3.0, length(p.xz - uEye.xz)) * smoothstep(0.5, 1.6, length(p - uEye));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uPower; varying float vA; varying vec3 vP; ${dry} void main(){ if (dry(vP) || vP.y < 0.0) discard; gl_FragColor = vec4(uColor, vA * uPower * 0.42);\n#include <colorspace_fragment>\n }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uPower; varying float vA; varying vec3 vP; ${dry} void main(){ if (dry(vP) || vP.y < uSlope.x + dot(uSlope.yz, vP.xz - uEye.xz)) discard; gl_FragColor = vec4(uColor, vA * uPower * 0.42);\n#include <colorspace_fragment>\n }`,
     }));
     this.rain.frustumCulled = false; this.rain.renderOrder = 6;
     this.drops = this.points(low ? 110 : 260, '#ffffff', `vec3 c = uEye + vec3((position.x - 0.5) * 15.0, 0.0, (position.z - 0.5) * 15.0); float id = position.y * 9.0 + uTime * (2.2 + position.x);
         float life = fract(id); vec2 j = fract(sin(vec2(floor(id) * 12.9 + position.x * 91.0, floor(id) * 78.2 + position.z * 37.0)) * 4375.5) - 0.5;
-        vec3 p = vec3(floor(c.x) + j.x * 3.0, 0.035, floor(c.z) + j.y * 3.0); vK = (1.0 - life) * step(0.5, uPower + 0.5 * position.y); size = 0.05 + life * 0.2;
-        if (p.x > uA.x && p.x < uB.x && p.z > uA.z && p.z < uB.z) vK = 0.0;`, 'float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d); gl_FragColor = vec4(uColor, ring * vK * uPower * 0.6);', false, 0.45);
-    this.flies = this.points(low ? 26 : 60, '#ffe08a', `vec3 box = vec3(34.0, 1.0, 34.0); vec3 q = vec3(uEye.x, 0.0, uEye.z) + (fract(position - vec3(uEye.x, 0.0, uEye.z) / box) - 0.5) * box; q.y = 0.3 + position.y * 2.1; vec3 p = q + vec3(sin(uTime * 0.5 + seed * 6.0), sin(uTime * 0.8 + seed * 9.0) * 0.5, cos(uTime * 0.43 + seed * 4.0)) * 0.9; vK = smoothstep(0.1, 0.8, sin(uTime * 1.3 + seed * 20.0)); size = 0.11;`, 'gl_FragColor = vec4(uColor * (smoothstep(0.5, 0.0, d) * 0.5 + smoothstep(0.14, 0.05, d)) * vK * uPower, 1.0);', true);
+        vec3 p = vec3(floor(c.x) + j.x * 3.0, 0.0, floor(c.z) + j.y * 3.0); p.y = 0.035 + uSlope.x + dot(uSlope.yz, p.xz - uEye.xz); vK = (1.0 - life) * step(0.5, uPower + 0.5 * position.y); size = 0.05 + life * 0.2;
+        vec2 o = p.xz - uTurn.xy; o = vec2(uTurn.z * o.x - uTurn.w * o.y, uTurn.w * o.x + uTurn.z * o.y); if (o.x > uA.x && o.x < uB.x && o.y > uA.z && o.y < uB.z) vK = 0.0;`, 'float ring = smoothstep(0.5, 0.42, d) * smoothstep(0.26, 0.4, d); gl_FragColor = vec4(uColor, ring * vK * uPower * 0.6);', false, 0.45);
+    this.flies = this.points(low ? 26 : 60, '#ffe08a', `vec3 box = vec3(34.0, 1.0, 34.0); vec3 q = vec3(uEye.x, 0.0, uEye.z) + (fract(position - vec3(uEye.x, 0.0, uEye.z) / box) - 0.5) * box; q.y = 0.3 + position.y * 2.1 + uSlope.x + dot(uSlope.yz, q.xz - uEye.xz); vec3 p = q + vec3(sin(uTime * 0.5 + seed * 6.0), sin(uTime * 0.8 + seed * 9.0) * 0.5, cos(uTime * 0.43 + seed * 4.0)) * 0.9; vK = smoothstep(0.1, 0.8, sin(uTime * 1.3 + seed * 20.0)); size = 0.11;`, 'gl_FragColor = vec4(uColor * (smoothstep(0.5, 0.0, d) * 0.5 + smoothstep(0.14, 0.05, d)) * vK * uPower, 1.0);', true);
     this.motes = this.points(low ? 60 : 160, '#ffe6b0', `vec3 box = vec3(9.0, 3.0, 9.0); vec3 q = uEye + (fract(position - uEye / box) - 0.5) * box; vec3 p = q + vec3(sin(uTime * 0.11 + seed * 7.0) * 0.5, mod(uTime * 0.02 + seed, 1.0) * 1.2 - 0.6, cos(uTime * 0.09 + seed * 5.0) * 0.5); vK = 0.5 + 0.5 * sin(uTime * 0.7 + seed * 30.0); size = 0.022;`, 'gl_FragColor = vec4(uColor * smoothstep(0.5, 0.1, d) * vK * uPower, 1.0);', true);
     const vents = map.spots.filter((s) => s.kind === 'smoke' || s.kind === 'steam');
     this.smoke = this.points(vents.length * (low ? 5 : 9), '#e8ddd0', `float life = fract(uTime * 0.085 + seed); vec3 p = position + vec3((uWind * 2.2 + 0.25) * life * life * 3.0 + sin(seed * 40.0 + life * 5.0) * 0.25 * life, life * 3.6, 0.3 * life); float inn = step(position.y, 3.0);
@@ -165,14 +167,16 @@ export class Air {
     add(tower, '#55475a', 0.6, 150, 90, -230);
   }
 
+  /** 會移動的燈，例如提燈隊伍。 */
+  carry(at: THREE.Vector3, on: () => number): void { this.lamps.push({ at, indoor: false, room: '', up: false, on, color: '#ffbe70', reach: 10 }); }
   private points(n: number, color: string, vert: string, frag: string, add: boolean, flat = 1, place?: (i: number) => readonly number[]): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
     const g = new THREE.BufferGeometry(), p: number[] = [], s: number[] = [];
     for (let i = 0; i < n; i++) { p.push(...(place?.(i) ?? [this.rng.next(), this.rng.next(), this.rng.next()])); s.push(this.rng.next()); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('seed', new THREE.Float32BufferAttribute(s, 1));
     const o = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uView: { value: 600 }, uA: this.dryA, uB: this.dryB },
-      vertexShader: `attribute float seed; uniform float uTime, uPower, uWind, uView; uniform vec3 uEye, uA, uB; varying float vK; void main(){ float size; ${vert} vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = size * uView / max(0.1, -m.z); }`,
+      uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uPower: { value: 0 }, uWind: air.wind, uEye: { value: new THREE.Vector3() }, uView: { value: 600 }, uA: this.dryA, uB: this.dryB, uTurn: air.turn, uSlope: this.slope },
+      vertexShader: `attribute float seed; uniform float uTime, uPower, uWind, uView; uniform vec4 uTurn; uniform vec3 uEye, uA, uB, uSlope; varying float vK; void main(){ float size; ${vert} vec4 m = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = size * uView / max(0.1, -m.z); }`,
       fragmentShader: `uniform vec3 uColor; uniform float uPower; varying float vK; void main(){ vec2 q = gl_PointCoord - 0.5; q.y /= ${flat.toFixed(2)}; float d = length(q); ${frag}\n#include <colorspace_fragment>\n }`,
     }));
     o.frustumCulled = false; o.renderOrder = 6;
@@ -184,7 +188,8 @@ export class Air {
     // 室內範圍：取最近的一間
     let close = room, best = 18;
     if (!close) for (const r of t.rooms) { const d = Math.hypot(Math.max(r.x0 - eye.x, 0, eye.x - r.x1), Math.max(r.z0 - eye.z, 0, eye.z - r.z1)); if (d < best) { best = d; close = r; } }
-    if (close) { const g = close.id === 'inn' ? 0.08 : 0; air.roomA.value.set(close.x0 + g, close.y0, close.z0 + g); air.roomB.value.set(close.x1 - g, close.id === 'inn' ? 6.12 : close.top, close.z1 - g); this.dryA.value.set(close.x0 - 0.5, close.y0 - 0.3, close.z0 - 0.5); this.dryB.value.set(close.x1 + 0.5, close.top, close.z1 + 0.6); } else { air.roomB.value.set(-999, -999, -999); this.dryB.value.set(-999, -999, -999); }
+    const { land } = t.ground.map, base = land?.(eye.x, eye.z) ?? 0; this.slope.value.set(base, ((land?.(eye.x + 3, eye.z) ?? 0) - (land?.(eye.x - 3, eye.z) ?? 0)) / 6, ((land?.(eye.x, eye.z + 3) ?? 0) - (land?.(eye.x, eye.z - 3) ?? 0)) / 6);
+    if (close) { const g = close.id === 'inn' ? 0.08 : 0, { hw, hd } = close; air.turn.value.set(...close.turn); air.roomA.value.set(g - hw, close.y0, g - hd); air.roomB.value.set(hw - g, close.id === 'inn' ? 6.12 : close.top, hd - g); this.dryA.value.set(-hw - 0.5, close.y0 - 0.3, -hd - 0.5); this.dryB.value.set(hw + 0.5, close.top, hd + 0.6); } else { air.roomB.value.set(-999, -999, -999); this.dryB.value.set(-999, -999, -999); }
     this.time.value += dt; this.frame++;
     air.time.value = this.time.value; air.wind.value = t.wind; air.wet.value = t.wet;
     const h = (this.hour = blend(t.hour, t.rain, t.fog));
@@ -228,24 +233,25 @@ export class Air {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
     this.leafAt.forEach((l, i) => {
       const gust = t.wind * (1 + 0.6 * Math.sin(this.time.value * 0.9 + l.r));
-      const up = l.p.y > 0.06 || gust > 0.75;
+      const up = l.p.y > (t.ground.map.land?.(l.p.x, l.p.z) ?? 0) + 0.06 || gust > 0.75;
       if (up) { l.p.x += gust * 3.6 * dt; l.p.z += Math.sin(this.time.value + l.r * 3) * 0.6 * dt; l.p.y += (Math.sin(this.time.value * 1.7 + l.r * 2) * 0.9 * gust - 0.45 + (gust > 0.75 ? 0.35 : 0)) * dt; }
-      l.p.y = Math.max(0.05, l.p.y);
-      if (l.p.x > eye.x + 13) { l.p.x -= 26; l.p.y = 1 + (l.r % 3.5); } else if (l.p.x < eye.x - 13) l.p.x += 26;
+      const low = t.ground.map.land?.(l.p.x, l.p.z) ?? 0; l.p.y = Math.max(low + 0.05, l.p.y);
+      if (l.p.x > eye.x + 13) { l.p.x -= 26; l.p.y = base + 1 + (l.r % 3.5); } else if (l.p.x < eye.x - 13) l.p.x += 26;
       if (l.p.z > eye.z + 13) l.p.z -= 26; else if (l.p.z < eye.z - 13) l.p.z += 26;
-      if (l.p.y < 0.07) e.set(0, l.r, 0); else e.set(this.time.value * 2.3 + l.r, l.r, this.time.value * 1.7);
-      const hide = t.roomAt(l.p.x, l.p.z, 1) ? 0 : l.s;
+      if (l.p.y < low + 0.07) e.set(0, l.r, 0); else e.set(this.time.value * 2.3 + l.r, l.r, this.time.value * 1.7);
+      const hide = t.roomAt(l.p.x, l.p.z, l.p.y + 0.6) ? 0 : l.s;
       this.leaves.setMatrixAt(i, m.compose(l.p, q.setFromEuler(e), sc.setScalar(hide)));
     });
     this.leaves.instanceMatrix.needsUpdate = true;
 
     // 燈光分配
-    const up = eye.y > 4;
+    const up = room?.id === 'inn' && eye.y > 4;
     if (this.frame % 6 === 1) this.order = this.lamps.map((l, i) => ({ i, d: l.at.distanceTo(eye) + (l.room !== (room?.id ?? '') ? 7 : 0) + (l.indoor && inside && l.up !== up ? 7 : 0) + (l.on() < 0.05 ? 60 : 0) })).sort((x, y) => x.d - y.d).slice(0, this.pool.length).map((x) => x.i);
     const order = this.order;
     for (const s of this.pool) {
       if (!order.includes(s.spot)) { s.k = Math.max(0, s.k - dt * 3); if (s.k === 0) { s.spot = order.find((i) => !this.pool.some((z) => z.spot === i)) ?? -1; if (s.spot >= 0) { s.light.position.copy(this.lamps[s.spot]!.at); s.light.color.set(this.lamps[s.spot]!.color); s.light.distance = this.lamps[s.spot]!.reach; } } }
       else s.k = Math.min(1, s.k + dt * 3);
+      if (s.spot >= 0) s.light.position.copy(this.lamps[s.spot]!.at);
       s.light.intensity = s.spot < 0 ? 0 : this.lamps[s.spot]!.on() * s.k * (this.lamps[s.spot]!.indoor ? (this.lamps[s.spot]!.reach > 9 ? 8.5 : this.lamps[s.spot]!.up ? 1.5 : 4.5) : this.lamps[s.spot]!.reach > 9 ? 7 : 3.2);
     }
     if (this.frame % 6 === 1) this.wetLamps = this.lamps.filter((l) => !l.indoor && l.at.distanceTo(eye) < 40).sort((x, y) => x.at.distanceTo(eye) - y.at.distanceTo(eye)).slice(0, 4);

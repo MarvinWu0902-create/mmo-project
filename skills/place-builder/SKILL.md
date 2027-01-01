@@ -33,10 +33,12 @@ description: 建造《恆木》的建築、街道、室內與可互動場所時�
 
 ## 整座城
 
-- 街道、街區與地標寫在 `packages/core/src/city.ts` 的開頭；組件在 `tools/blender/models/city.py`。
+- 地勢、街道走向與分區寫在 `packages/core/src/land.ts`；排房屋與道具在 `city.ts`；地標與道具模型在 `tools/blender/models/city.py`。
+- 房屋外觀在 `apps/client/src/town/houses.ts` 即時生成。新增變化時改 `BOOK`（各區建材、配色、窗型）或 `design()`。不要新增可重複貼上的房屋模型。
+- 街頭場景寫在 `packages/core/src/scenes.ts`：時段、道具、站位、動作、旁白。新動作在 `person.ts` 補手部位置。
+- 每完成一區，站在街上往兩頭各看一次：如果說不出自己在哪一區，就還不夠不同。
 - 新增可進入的店：在 `SHOPS` 加一種、寫 `shop_in` 的內容、在 `SHOP_NAMES` 取名，最後補商品與店員台詞。
 - 改完執行 `npx vitest run tests/city.test.ts`。它會檢查每扇門都走得到、房屋不重疊、五百人過完一天沒有人卡住。
-- 自動減面會弄破窗框與瓦片。建築的中級模型要另外建。
 
 ## 驗收
 
