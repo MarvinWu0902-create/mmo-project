@@ -5,6 +5,7 @@ import { Rng } from './rng.ts';
 import { toTitan, newTitan, fromTitan, stepTitan, titanField, titanTop, type Titan } from './titan.ts';
 import { beyond, field, outward } from './wild.ts';
 import { isDeep, passage } from './deep.ts';
+import { stormAt, wetAt, type Storm } from './storm.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 
 /** 街角的規則：走動、碰撞、門、座位、居民作息、時間與天氣。畫面只讀取結果。 */
@@ -551,7 +552,8 @@ export class Town {
     this.next -= (dt / 60) * this.pace;
     if (this.next < 0) this.setWeather(this.rng.pick(this.weather === 'clear' ? ['rain', 'fog', 'wind'] as Weather[] : ['clear', 'clear', this.weather === 'rain' ? 'fog' : 'rain'] as Weather[]));
     const ease = (v: number, to: number, s: number) => v + clamp(to - v, -dt / s, dt / s);
-    this.rain = ease(this.rain, this.weather === 'rain' ? 1 : 0, 9);
+    this.storm = stormAt(this.day, this.hour); this.squall = this.outside && !isDeep(this.player.pos[0]) ? wetAt(this.storm, this.player.pos[0], this.player.pos[2]) : 0;
+    this.rain = ease(this.rain, Math.max(this.weather === 'rain' ? 1 : 0, this.squall), this.squall > this.rain ? 3 : 9);
     this.fog = ease(this.fog, this.weather === 'fog' ? 1 : this.weather === 'rain' ? 0.3 : 0, 14);
     this.wind = ease(this.wind, { clear: 0.28, fog: 0.1, rain: 0.45, wind: 1 }[this.weather], 7);
     this.wet = ease(this.wet, this.rain > 0.15 ? 1 : 0, this.rain > 0.15 ? 20 : 75);
@@ -612,6 +614,8 @@ export class Town {
 
   /** 拔劍之後，玩家的移動交給戰鬥規則。 */
   held = false;
+  /** 正在橫越野外的樹脂雲，以及玩家身處其中的程度。 */
+  storm: Storm = stormAt(1, 0); squall = 0;
   /** 這一步穿過風井時的移動量，畫面要跟著平移。 */
   shifted: V3 | null = null;
   /** 城外的營地與最近的路口，由城市提供。 */
