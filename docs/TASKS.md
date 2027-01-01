@@ -5,7 +5,7 @@
 ## 專案結構
 
 ```
-hengmu-mmorpg/
+mmo-project/
   apps/client        瀏覽器遊戲：畫面、輸入、聲音、介面
   apps/server        多人世界伺服器
   packages/core      共用規則：戰鬥、AI、任務、物品
