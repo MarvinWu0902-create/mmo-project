@@ -54,8 +54,56 @@ export class Sound {
     src.start();
   }
 
+  // ---- 空間聲音 ----
+  private space?: { out: GainNode; outCut: BiquadFilterNode; room: GainNode; roomCut: BiquadFilterNode; echo: GainNode };
+  private buses() {
+    const ctx = this.ready();
+    if (!this.space) {
+      const make = () => { const g = ctx.createGain(), f = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 18000, Q: 0.3 }); g.connect(f).connect(this.master!); return [g, f] as const; };
+      const [out, outCut] = make(), [room, roomCut] = make();
+      // 木造房間的短殘響
+      const n = Math.floor(ctx.sampleRate * 0.55), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let v = 0; for (let i = 0; i < n; i++) { v += ((Math.random() * 2 - 1) - v) * 0.45; d[i] = v * Math.exp((-7 * i) / n) * (i < 400 ? i / 400 : 1); } }
+      const echo = ctx.createGain(), conv = new ConvolverNode(ctx, { buffer: ir });
+      echo.gain.value = 0;
+      roomCut.connect(echo).connect(conv).connect(this.master!);
+      this.space = { out, outCut, room, roomCut, echo };
+    }
+    return this.space;
+  }
+  /** 聽者位置與朝向。inside 為身處室內的程度，gap 為門打開的程度。 */
+  listen(x: number, y: number, z: number, yaw: number, inside: number, gap: number): void {
+    if (!this.ctx) return;
+    const l = this.ctx.listener, t = this.ctx.currentTime, s = this.buses();
+    if (l.positionX) {
+      l.positionX.setTargetAtTime(x, t, 0.02); l.positionY.setTargetAtTime(y, t, 0.02); l.positionZ.setTargetAtTime(z, t, 0.02);
+      l.forwardX.setTargetAtTime(-Math.sin(yaw), t, 0.02); l.forwardZ.setTargetAtTime(-Math.cos(yaw), t, 0.02); l.forwardY.value = 0; l.upY.value = 1; l.upX.value = l.upZ.value = 0;
+    } else { l.setPosition(x, y, z); l.setOrientation(-Math.sin(yaw), 0, -Math.cos(yaw), 0, 1, 0); }
+    const cut = (f: BiquadFilterNode, k: number) => f.frequency.setTargetAtTime(520 * 34 ** k, t, 0.12);
+    cut(s.outCut, 1 - inside * (0.92 - gap * 0.4)); cut(s.roomCut, 1 - (1 - inside) * (0.95 - gap * 0.45));
+    s.out.gain.setTargetAtTime(1 - inside * (0.55 - gap * 0.3), t, 0.12); s.room.gain.setTargetAtTime(1 - (1 - inside) * (0.6 - gap * 0.35), t, 0.12);
+    s.echo.gain.setTargetAtTime(0.1 + inside * 0.5, t, 0.2);
+  }
+  /** 從某個位置發出的聲音。room 表示聲音來自室內。 */
+  async at(name: string, gain: number, p: readonly number[], rate = 1, room = false): Promise<void> {
+    const ctx = this.ready(), buffer = await this.load(name), s = this.buses();
+    const src = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate });
+    src.connect(new GainNode(ctx, { gain })).connect(new PannerNode(ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: 1.5, rolloffFactor: 1.25, positionX: p[0]!, positionY: p[1]!, positionZ: p[2]! })).connect(room ? s.room : s.out);
+    src.start();
+  }
+  /** 持續的環境聲，回傳調整音量的函式。位置省略時四面八方都聽得到。 */
+  async ambient(name: string, seconds: number, room: boolean, p?: readonly number[]): Promise<(gain: number) => void> {
+    const ctx = this.ready(), buffer = await this.load(name), s = this.buses();
+    const src = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: PAD, loopEnd: PAD + seconds }), g = new GainNode(ctx, { gain: 0 });
+    const end = room ? s.room : s.out;
+    if (p) src.connect(g).connect(new PannerNode(ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: 1.4, rolloffFactor: 1.4, positionX: p[0]!, positionY: p[1]!, positionZ: p[2]! })).connect(end);
+    else src.connect(g).connect(end);
+    src.start(0, PAD);
+    return (v) => g.gain.setTargetAtTime(v, ctx.currentTime, 0.35);
+  }
+
   /** 三層配樂同時播放，只改變各層音量，切換時節拍不會跑掉。 */
-  async music(mode: '關' | '探索' | '戰鬥'): Promise<void> {
+  async music(mode: '關' | '探索' | '戰鬥' | '街角'): Promise<void> {
     const ctx = this.ready();
     if (!this.layers && mode !== '關') {
       this.starting ??= (async () => {
@@ -80,7 +128,7 @@ export class Sound {
       await this.starting;
     }
     if (!this.layers) return;
-    const level = { 關: [0, 0, 0], 探索: [0.55, 0.42, 0], 戰鬥: [0.3, 0.22, 0.75] }[mode];
+    const level = { 關: [0, 0, 0], 探索: [0.55, 0.42, 0], 戰鬥: [0.3, 0.22, 0.75], 街角: [0.17, 0.05, 0] }[mode];
     Object.values(this.layers).forEach((g, i) => g.gain.setTargetAtTime(level[i]!, ctx.currentTime, 0.45));
   }
 }

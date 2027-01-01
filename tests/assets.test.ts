@@ -29,8 +29,8 @@ test('尺寸符合設定', () => {
   expect(h).toBeLessThan(1.75);
 });
 
-test('八名角色共用關節與動作，可以互換髮型', () => {
-  expect(people.people).toHaveLength(8);
+test('十名角色共用關節與動作，可以互換髮型', () => {
+  expect(people.people).toHaveLength(10);
   expect(people.hair).toHaveLength(12);
   const all = people.people.map((p) => read(`person-${p.id}.glb`));
   const joints = (g: Gltf) => g.nodes.slice(0, -1).map((n) => n.name);
@@ -41,6 +41,12 @@ test('八名角色共用關節與動作，可以互換髮型', () => {
   expect(read('wolf.glb').animations!.map((a) => a.name)).toEqual(expect.arrayContaining(['待機', '警戒', '行走', '撲擊', '奔跑', '橫移', '撲擊預備', '騰空', '落地', '咬擊', '受擊', '破綻', '倒下']));
 });
 
-test('單一檔案不超過 2.5 MB', () => {
-  for (const f of readdirSync(dir)) expect(readFileSync(new URL(f, dir)).length, f).toBeLessThan(2.5e6);
+test('單一檔案不超過 2.5 MB，整條街的場景檔不超過 3.5 MB', () => {
+  for (const f of readdirSync(dir)) expect(readFileSync(new URL(f, dir)).length, f).toBeLessThan(/^(street|yard)\.glb$/.test(f) ? 3.5e6 : 2.5e6);
+});
+
+test('街角的面數預算', () => {
+  const sum = (q: string) => ['inn', 'inn-in', 'street', 'yard'].reduce((n, f) => n + tris(read(`${f}${q}.glb`)), 0);
+  expect(sum('')).toBeLessThan(260000);
+  expect(sum('-lod1')).toBeLessThan(130000);
 });

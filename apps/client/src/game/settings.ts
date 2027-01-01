@@ -1,12 +1,12 @@
 /** 玩家設定，存在自己的瀏覽器裡；讀寫失敗時使用預設值。 */
 export const ACTIONS = {
-  forward: '前進', back: '後退', left: '向左', right: '向右', sprint: '衝刺', crouch: '蹲下', jump: '跳躍', dodge: '閃避', dawn: '曦斬', gale: '橫嵐', block: '格擋',
+  forward: '前進', back: '後退', left: '向左', right: '向右', sprint: '衝刺', crouch: '蹲下', jump: '跳躍', dodge: '閃避', dawn: '曦斬', gale: '橫嵐', block: '格擋', use: '互動',
 } as const;
 export type Action = keyof typeof ACTIONS;
 
 const defaults = {
   fov: 95, shake: 40, look: 100, volume: 80, quality: 'auto' as 'auto' | 'high' | 'low', left: false,
-  keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'KeyC', jump: 'KeyV', dodge: 'Space', dawn: 'KeyQ', gale: 'KeyE', block: 'Mouse2' } as Record<Action, string>,
+  keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'KeyC', jump: 'KeyV', dodge: 'Space', dawn: 'KeyQ', gale: 'KeyE', block: 'Mouse2', use: 'KeyF' } as Record<Action, string>,
 };
 export type Settings = typeof defaults;
 const KEY = 'hengmu-settings';

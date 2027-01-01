@@ -1,4 +1,5 @@
 """建模核心：累積零件、倒角、平滑、陰影烘焙與多層簡化。"""
+import contextlib
 import math
 import random
 
@@ -49,6 +50,10 @@ class Model:
         self.r = random.Random(seed)
         self.P, self.N, self.C, self.T, self.UV, self.W, self.M = [], [], [], [], [], [], []
         self.tag = 'toon'
+        self.tf = [(np.eye(3), np.zeros(3), 0.)]
+        self.sway = None     # 函式 f(世界座標) 回傳 0–1，越大越會隨風擺動
+        self.A = []
+        self.solids, self.spots = [], []
         self.size = []   # 每個頂點所屬零件的大小，遠景時用來捨去小零件
         self.n = 0
 
@@ -59,6 +64,8 @@ class Model:
         """
         tag = tag or self.tag
         v = np.asarray(v, float)
+        R0, t0, _ = self.tf[-1]
+        v = v @ R0.T + t0
         bm = bmesh.new()
         layer = bm.verts.layers.int.new('i')
         bv = []
@@ -99,6 +106,7 @@ class Model:
             self.P.append(tuple(bvert.co))
             self.N.append(tuple(normal))
             self.C.append(np.clip(c, 0, 1))
+            self.A.append(0. if self.sway is None else float(np.clip(self.sway(np.array(bvert.co)), 0, 1)))
             self.UV.append((0, 0) if uv is None else uv[i])
             self.W.append(w if isinstance(w, (str, dict)) or w is None else w[i])
             self.size.append(ext)
@@ -129,6 +137,28 @@ class Model:
                     self.M.append(tag)
         bm.free()
         return self
+
+    # ---- 擺放：with m.at(位置, 角度) 之內的一切都跟著移動 ----
+    @contextlib.contextmanager
+    def at(self, pos, yaw=0.):
+        R0, t0, y0 = self.tf[-1]
+        self.tf.append((R0 @ rot('y', yaw), R0 @ np.asarray(pos, float) + t0, y0 + yaw))
+        try:
+            yield self
+        finally:
+            self.tf.pop()
+
+    def solid(self, c, s, yaw=0.):
+        """碰撞方塊：c 中心、s 尺寸。"""
+        R0, t0, y0 = self.tf[-1]
+        p = R0 @ np.asarray(c, float) + t0
+        self.solids.append([round(float(x), 3) for x in (*p, *(np.asarray(s) / 2), (y0 + yaw) % 360)])
+
+    def spot(self, kind, pos, yaw=0., **k):
+        """有意義的位置：門、座位、燈、可互動物。"""
+        R0, t0, y0 = self.tf[-1]
+        p = R0 @ np.asarray(pos, float) + t0
+        self.spots.append(dict(kind=kind, pos=[round(float(x), 3) for x in p], yaw=round((y0 + yaw) % 360, 1), **k))
 
     # ---- 基本形 ----
     def box(self, c, s, color, R=None, bevel=.012, taper=1., wob=0., **k):
@@ -214,10 +244,10 @@ class Model:
             raise ValueError(f'{bad.sum()} 個頂點座標無效')
         return dict(P=np.array(self.P, 'f4'), N=np.array(self.N, 'f4'), C=np.array(self.C, 'f4'),
                     UV=np.array(self.UV, 'f4'), T=np.array(self.T, 'i4').reshape(-1, 3),
-                    M=np.array(self.M), W=list(self.W), S=np.array(self.size, 'f4'))
+                    A=np.array(self.A, 'f4'), M=np.array(self.M), W=list(self.W), S=np.array(self.size, 'f4'))
 
 
-def bake_ao(a, strength=.55, reach=.6, rays=20, floor=True, skip=('glow', 'eyes', 'mouth')):
+def bake_ao(a, strength=.55, reach=.6, rays=20, floor=True, skip=('glow', 'eyes', 'mouth', 'glass')):
     """以光線取樣，把縫隙與接觸處變暗並帶一點冷色。"""
     solid = ~np.isin(a['M'], skip)
     tree = BVHTree.FromPolygons([tuple(map(float, p)) for p in a['P']], [tuple(map(int, t)) for t in a['T'][solid]])
@@ -291,7 +321,7 @@ def simplify(a, target, min_size=0.):
                 src[fi, k] = used[best[1]]
         pairs, idx = np.unique(np.stack([F.ravel(), src.ravel()], 1), axis=0, return_inverse=True)
         d = dict(P=P[pairs[:, 0]], T=idx.reshape(-1, 3).astype('i4'), M=np.array([tag] * len(F)))
-        for key in ('N', 'C', 'UV', 'S'):
+        for key in ('N', 'C', 'UV', 'S', 'A'):
             d[key] = a[key][pairs[:, 1]]
         d['W'] = [a['W'][j] for j in pairs[:, 1]]
         bpy.data.objects.remove(ob)
@@ -301,7 +331,7 @@ def simplify(a, target, min_size=0.):
 
 
 def merge(a, b):
-    o = {k: np.concatenate([a[k], b[k]]) for k in ('P', 'N', 'C', 'UV', 'M', 'S')}
+    o = {k: np.concatenate([a[k], b[k]]) for k in ('P', 'N', 'C', 'UV', 'M', 'S', 'A')}
     o['T'] = np.concatenate([a['T'], b['T'] + len(a['P'])])
     o['W'] = a['W'] + b['W']
     return o

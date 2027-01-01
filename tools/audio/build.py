@@ -300,6 +300,144 @@ def combat():
     save('fall', add(add(buf(1.4), howl(.5, 300, 130, .5), 0, .0), struck(1.3, 147, [1, 1.5, 2, 2.52], .6, .8), 0, 1.), .6)
 
 
+def birds(d):
+    x = np.zeros(int(d * SR))
+    for _ in range(int(d * .9)):
+        at, f, n = rng.uniform(.2, d - 1.4), rng.uniform(2100, 3900), rng.integers(2, 6)
+        g, k = rng.uniform(.15, .8), rng.choice([-1, 1]) * rng.uniform(900, 4200)
+        for i in range(n):
+            t = T(rng.uniform(.06, .12))
+            ph = np.cumsum(f * (1 + .05 * i) + k * t * (1 if i % 2 else -.6)) / SR * math.tau
+            add(x, np.sin(ph) * np.hanning(len(t)), at + i * rng.uniform(.11, .15), g)
+    return hall(x, 1.2, .3)
+
+
+def crickets(d):
+    """夜裡的草蟲：三隻，各有自己的節奏。"""
+    t = T(d)
+    x = np.zeros(len(t))
+    for f, r, duty, g in ((4150, .55, .4, .5), (3580, .83, .3, .35), (5060, 1.3, .25, .18)):
+        gate = np.clip(np.sin(math.tau * r * t + f) - (1 - 2 * duty), 0, .3) / .3
+        x += np.sin(math.tau * f * t) * (.5 + .5 * np.sin(math.tau * 34 * t)) ** 2 * gate * g
+    return x + band(noise(d), 200, 700) * .05
+
+
+def rain(d, roof=False):
+    x = band(noise(d), 900, 7800) * .2 if not roof else low(noise(d), 800) * .26
+    for _ in range(int(d * (260 if roof else 420))):
+        L = rng.uniform(.006, .03)
+        f = rng.uniform(260, 900) if roof else rng.uniform(1500, 6500)
+        t = T(L)
+        add(x, np.sin(math.tau * f * t) * np.exp(-t * 130), rng.uniform(0, d - .05), rng.uniform(.05, .5) ** 1.5)
+    return x
+
+
+def fire(d):
+    t = T(d)
+    x = low(noise(d), 260) * (.6 + .2 * np.sin(math.tau * 1.7 * t) + .15 * np.sin(math.tau * 4.1 * t)) * 1.2 + band(noise(d), 400, 1400) * .05
+    for _ in range(int(d * 9)):
+        L = rng.uniform(.004, .022)
+        add(x, band(noise(.05), rng.uniform(700, 2000), rng.uniform(3000, 9000)) * env(.05, .0004, L), rng.uniform(0, d - .1), rng.uniform(.1, 1.) ** 2 * 1.7)
+    return x
+
+
+def crowd(d):
+    """酒館裡聽不清內容的談話。"""
+    x = np.zeros(int(d * SR))
+    for _ in range(int(d * 2.3)):
+        v = voice(''.join(rng.choice(list('aeoiu'), rng.integers(3, 8))))
+        r = rng.uniform(.62, 1.15)
+        v = np.interp(np.arange(0, len(v), r), np.arange(len(v)), v)
+        add(x, low(v, rng.uniform(600, 1300)), rng.uniform(0, d - 2.2), rng.uniform(.2, .8))
+    for _ in range(int(d / 2.2)):
+        add(x, struck(.3, rng.uniform(900, 2100), METAL, .05, .7), rng.uniform(0, d - .5), .12)
+    return hall(x, 1.1, .5)
+
+
+def tune(d=48 * 60 / 84):
+    """角落裡的魯特琴，慢板。"""
+    x = np.zeros(int(d * SR))
+    for b, ch in enumerate(CHORDS[:16]):
+        p = ch.split()
+        for k, n in enumerate((p[0] + '3', p[1] + '3', p[2] + '4')):
+            wrap_add(x, pluck(hz(n), 2.4, .25), b * 3 * BEAT + k * BEAT + rng.uniform(-.012, .012), .4)
+    for bar, beat, name, L in THEME:
+        if beat == 0 or L >= 1:
+            wrap_add(x, pluck(hz(name), 2.2, .4), (bar * 3 + beat) * BEAT, .34)
+    return hall(x, 1.2, .3)
+
+
+def town():
+    """街角與酒館的聲音。"""
+    buf = lambda d: np.zeros(int(d * SR))
+    for n, f, d in (('birds', birds, 14), ('crickets', crickets, 9), ('rain', rain, 8), ('rain-roof', lambda q: rain(q, True), 8), ('fire', fire, 9), ('crowd', crowd, 15)):
+        save(n, loop(f, d), .5, pad=.1)
+    save('tune', tune(), .6, pad=.1)
+    def creak(d, f0, f1, g=1.):
+        t = T(d)
+        f = f0 + (f1 - f0) * (t / d) + 14 * np.sin(math.tau * 5.3 * t)
+        pulse = np.clip(np.sin(np.cumsum(f) / SR * math.tau), .86, 1) - .86
+        return band(pulse * 7, 350, 2600) * np.sin(math.pi * t / d) ** .5 * g
+    latch = lambda: add(add(buf(.16), struck(.1, 1500, METAL, .018, .8), 0, .5), wood(330, .12, .02), .03, .6)
+    x = add(buf(1.1), latch(), 0, .9)
+    save('door-open', add(x, creak(.8, 46, 88), .14, .8), .6)
+    x = add(buf(.9), creak(.35, 80, 60), 0, .5)
+    add(x, wood(92, .4, .08), .36, 1.2)
+    save('door-close', add(x, latch(), .42, .6), .7)
+    save('knock', add(add(buf(.6), wood(215, .2, .04), 0, 1.), wood(222, .2, .04), .23, .9), .6)
+    save('sit', add(add(buf(.5), low(noise(.3), 700) * env(.3, .03, .1), 0, 1.), creak(.25, 70, 50), .12, .35), .45)
+    x = add(buf(.8), band(noise(.5), 500, 2200) * env(.5, .1, .2) * .12, 0)
+    for k in range(3):
+        t = T(.13)
+        add(x, np.sin(math.tau * (190 * t - 420 * t * t)) * np.hanning(len(t)), .1 + k * .2, .9)
+    save('sip', x, .4)
+    x = buf(.6)
+    for k in range(3):
+        add(x, band(noise(.12), 900, 5200) * env(.12, .002, .03), k * .19, 1 - k * .2)
+    save('crunch', x, .45)
+    save('mug', add(add(buf(.3), wood(280, .2, .03), 0, .9), struck(.2, 1700, METAL, .03, .7), 0, .18), .5)
+    t = T(.5)
+    save('page', band(noise(.5), 1600, 8500) * (np.sin(math.pi * t / .5) ** 2 * (.5 + .5 * np.abs(np.sin(t * 40)))), .35)
+    for i, ch in enumerate(('D3 A3 D4 F4', 'C3 G3 C4 E4', 'A#2 F3 A#3 D4', 'A2 E3 A3 C#4')):
+        x = buf(2.9)
+        for k, n in enumerate(ch.split()):
+            add(x, pluck(hz(n), 2.6, .5), k * .045, .6)
+        save(f'lute-{i + 1}', x, .6)
+    x = band(noise(1.1), 500, 4200) * env(1.1, .01, .22) + buf(1.1)
+    for _ in range(26):
+        t = T(.05)
+        f = rng.uniform(500, 1700)
+        add(x, np.sin(math.tau * (f * t + f * 4 * t * t)) * np.hanning(len(t)), rng.uniform(.03, .85), rng.uniform(.1, .5))
+    save('splash', x, .55)
+    x = buf(1.7)
+    for k in range(9):
+        add(x, creak(.13, 60 + k * 3, 80), k * .17, .5)
+    save('winch', add(x, wood(140, .3, .05), 1.45, .5), .5)
+    d = 4.5
+    big = struck(d, 147, [1, 2.0, 2.41, 3.0, 4.5, 5.35, 6.7], 2.1, .84) * (1 + .12 * np.sin(math.tau * 1.9 * T(d)))
+    save('bell-big', add(big, low(noise(.1), 900) * env(.1, .0005, .02), 0, 1.5), .75)
+    save('lid', add(add(buf(.7), metal(840, .6, .14), 0, .5), metal(790, .4, .1), .09, .3), .45)
+    x = buf(.9)
+    add(x, latch(), 0, .8)
+    save('chest', add(x, creak(.6, 38, 70), .15, .9), .55)
+    x = band(noise(.5), 900, 6500) * env(.5, .03, .16)
+    save('lamp-on', add(add(buf(.6), x, 0, .5), struck(.4, 1320, [1, 2, 3], .12, .6), .05, .35), .4)
+    save('spark', add(fire(1.2) * env(1.2, .02, .4), whoosh(.5, 200, 900), 0, 1.), .55)
+    save('push', low(noise(.7), 420) * np.sin(math.pi * T(.7) / .7) + add(buf(.7), wood(110, .3, .06), .05, .6), .5)
+    save('sweep', band(noise(.55), 1800, 8000) * np.sin(math.pi * T(.55) / .55) ** 2, .3)
+    save('coin', add(add(buf(.5), metal(2900, .4, .1), 0, .4), metal(3300, .3, .1), .07, .4), .4)
+    t = T(.62)
+    f = np.interp(t / .62, [0, .3, 1], [520, 760, 430])
+    ph = np.cumsum(f) / SR * math.tau
+    save('meow', band(sum(np.sin(ph * k) / k for k in range(1, 9)), 700, 2600) * np.sin(math.pi * t / .62) ** .7, .4)
+    t = T(3)
+    save('purr', band(noise(3) * (.5 + .5 * np.sign(np.sin(math.tau * 25 * t))) * (.65 + .35 * np.sin(math.tau * .7 * t)), 60, 420) * np.minimum(1, t / .4) * np.minimum(1, (3 - t) / .5), .5)
+    for n, sy in (('say-1', 'aeo'), ('say-2', 'ioae'), ('say-3', 'oua'), ('say-4', 'eaiou')):
+        save(n, voice(sy), .5)
+    t = T(.5)
+    save('flap', band(noise(.5), 400, 2600) * (np.sin(math.tau * 13 * t) > .2) * np.exp(-t * 4), .35)
+
+
 def save(name, x, peak=.85, pad=0.):
     """pad：循環音樂在前後各多錄一小段，讓 MP3 的編碼空白不影響接縫。"""
     x = x / np.abs(x).max() * peak
@@ -333,6 +471,7 @@ def main():
     save('wind', loop(wind, 9), .5, pad=.1)
     save('brook', loop(water, 9), .5, pad=.1)
     combat()
+    town()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     for p in sorted(OUT.glob('*.mp3')):
@@ -340,4 +479,5 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    town() if sys.argv[1:] == ['town'] else main()

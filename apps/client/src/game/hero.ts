@@ -7,7 +7,7 @@ const v = () => new THREE.Vector3();
 const A = v(), B = v(), C = v(), D = v(), E = v(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QP = new THREE.Quaternion(), M = new THREE.Matrix4();
 
 /** 兩段骨骼定位：讓 end 到達 target，肘或膝朝 pole 方向。骨架的初始旋轉皆為零。 */
-function reach(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, body: THREE.Quaternion): void {
+export function reach(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, body: THREE.Quaternion): void {
   const parent = upper.parent!;
   parent.updateWorldMatrix(true, false);
   parent.getWorldQuaternion(QP);
@@ -60,7 +60,8 @@ export class Hero {
     scene.add(this.root, this.sword);
   }
 
-  update(dt: number, p: Player, at: THREE.Vector3, eye: THREE.Vector3, yaw: number, pitch: number, pose: Pose, shake: number): void {
+  /** 身體、雙腳與呼吸；戰鬥和空手走動共用。 */
+  private body(dt: number, p: Pick<Player, 'vel' | 'ground' | 'crouched'>, at: THREE.Vector3, yaw: number, pitch: number, seat = 0): THREE.Quaternion {
     const speed = Math.hypot(p.vel[0], p.vel[2]);
     const moving = THREE.MathUtils.smoothstep(speed, 0.3, 2.4) * (p.ground ? 1 : 0.2);
     const ahead = -(p.vel[0] * Math.sin(yaw) + p.vel[2] * Math.cos(yaw)) >= -0.3 ? 1 : -1;
@@ -71,7 +72,7 @@ export class Hero {
     // 往下看時身體略往後，才不會看進衣領
     const down = Math.max(0, -pitch - 0.25);
     const back = 0.15 - down * 0.08;
-    this.root.position.set(at.x + Math.sin(yaw) * back, at.y - p.crouched * 0.5, at.z + Math.cos(yaw) * back);
+    this.root.position.set(at.x + Math.sin(yaw) * back, at.y - p.crouched * 0.5 + (seat ? seat - 0.84 : 0), at.z + Math.cos(yaw) * back);
     this.root.rotation.y = yaw + Math.PI;
     const b = this.bone;
     // 動作系統只在數值改變時才寫回骨骼，所以先還原上一格，再疊加前後傾
@@ -83,7 +84,16 @@ export class Hero {
     this.root.updateMatrixWorld(true);
     const body = this.root.getWorldQuaternion(new THREE.Quaternion());
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    if (p.crouched > 0.02) {
+    if (seat) {
+      for (const [s, x] of [['l', -1], ['r', 1]] as const) {
+        const f = b[`foot_${s}`]!;
+        const t = at.clone().addScaledVector(fwd, 0.36 - back).add(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(x * 0.12));
+        t.y = at.y + 0.09;
+        reach(b[`leg1_${s}`]!, b[`leg2_${s}`]!, f, t, fwd.clone().setY(1.2), body);
+        f.parent!.updateWorldMatrix(true, false);
+        f.quaternion.copy(f.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(body);
+      }
+    } else if (p.crouched > 0.02) {
       for (const [s, x] of [['l', 1], ['r', -1]] as const) {
         const f = b[`foot_${s}`]!;
         const t = f.getWorldPosition(new THREE.Vector3());
@@ -94,7 +104,13 @@ export class Hero {
         f.quaternion.copy(f.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(body);
       }
     }
+    this.moving = moving;
+    return body;
+  }
+  private moving = 0;
 
+  update(dt: number, p: Player, at: THREE.Vector3, eye: THREE.Vector3, yaw: number, pitch: number, pose: Pose, shake: number): void {
+    const body = this.body(dt, p, at, yaw, pitch), moving = this.moving;
     // 手部的慣性：轉動視角時劍會稍微落後
     const k = 1 - Math.exp(-14 * dt);
     const dy = Math.atan2(Math.sin(yaw - this.sway.yaw), Math.cos(yaw - this.sway.yaw));
@@ -162,11 +178,37 @@ export class Hero {
     b[`grip_${s}`]!.quaternion.setFromAxisAngle(side, -x * curl * 1.9);
   }
 
+  /** 空手走動：手臂隨步伐擺動，需要時伸手去碰東西。 */
+  stroll(dt: number, p: Pick<Player, 'vel' | 'ground' | 'crouched'>, at: THREE.Vector3, yaw: number, pitch: number, seat: number, hands: { r: Grasp | null; l: Grasp | null }): void {
+    for (const s of ['l', 'r'] as const) for (const n of [`arm1_${s}`, `arm2_${s}`, `hand_${s}`, `grip_${s}`]) if (this.bare[n]) this.bone[n]!.quaternion.copy(this.bare[n]);
+    for (const s of ['l', 'r'] as const) this.bone[`clav_${s}`]!.position.copy(this.rest[`clav_${s}`]!);
+    const body = this.body(dt, p, at, yaw, pitch, seat);
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    for (const s of ['l', 'r'] as const) {
+      const names = [`arm1_${s}`, `arm2_${s}`, `hand_${s}`, `grip_${s}`];
+      for (const n of names) (this.bare[n] ??= new THREE.Quaternion()).copy(this.bone[n]!.quaternion);
+      const g = hands[s];
+      if (!g || g.k < 0.01) continue;
+      const calm = names.map((n) => this.bone[n]!.quaternion.clone()), c0 = this.rest[`clav_${s}`]!;
+      this.hand(s, g.pos, g.thumb, yaw, pitch, body, right, g.curl);
+      const k = THREE.MathUtils.smoothstep(g.k, 0, 1);
+      names.forEach((n, i) => this.bone[n]!.quaternion.copy(calm[i]!.slerp(this.bone[n]!.quaternion, k)));
+      this.bone[`clav_${s}`]!.position.lerpVectors(c0, this.bone[`clav_${s}`]!.position.clone(), k);
+    }
+    this.root.updateMatrixWorld(true);
+  }
+  private readonly bare: Record<string, THREE.Quaternion> = {};
+  /** 手掌握住的位置。 */
+  palm(s: 'l' | 'r', out: THREE.Vector3): THREE.Vector3 { return this.bone[`grip_${s}`]!.getWorldPosition(out); }
+
   blade(): [THREE.Vector3, THREE.Vector3] {
     this.sword.updateMatrixWorld();
     return [new THREE.Vector3(0, 0.16, 0).applyMatrix4(this.sword.matrixWorld), new THREE.Vector3(0, 0.83, 0).applyMatrix4(this.sword.matrixWorld)];
   }
 }
+
+/** 手要去的地方：位置、拇指朝向、彎曲程度，以及伸出的程度。 */
+export interface Grasp { pos: THREE.Vector3; thumb: THREE.Vector3; curl: number; k: number }
 
 const add3 = (a: V3, d: V3, k: number): V3 => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
 export const blendPose = mixPose;

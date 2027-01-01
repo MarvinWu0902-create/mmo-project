@@ -570,7 +570,7 @@ def hair_styles():
     return {'側辮': side_braid, '短鮑伯': bob, '長直髮': long, '高馬尾': ponytail, '雙辮': twin, '丸子頭': bun, '短刺髮': spiky, '中分短髮': parted, '捲髮': curly, '後梳': slick, '側剃': shaved, '微亂中長': messy}
 
 
-# ---- 八名角色 ----
+# ---- 十名角色 ----
 def outfits():
     F = dict(chest=1.1, hip=1.04)
     M = dict(tall=1.76, shoulder=1.16, bulk=1.1, waist=1.14, chest=.96, hip=.94, face=(1.04, .8))
@@ -607,6 +607,11 @@ def outfits():
         for a in range(-60, 241, 30):
             q = p.ring(1.235, .034, 2, a, a + 1)[0]
             p.m.ball(q, (.013, .017, .01), '#ffb648', n=8, m=5, w='chest', tag='glow')
+    def carrier(p):
+        p.pants('#7a6548', 1.08, 1.25); p.boots('#54382e', 1.2, cuff='#8a6a50'); p.shirt('#e6d3a8', 'rolled', 1.05); p.vest('#3f7f79', hem=.9, gap=24); p.belt(.98, '#54382e', off=.03); p.strap('#8a6238'); p.scarf('#e0a04a'); p.pouch(160, .92, '#8a6238', 1.1)
+
+    def child(p):
+        p.pants('#6f5a78', .95, 1.1); p.boots('#7a4a3a', 1.45); p.shirt('#f0d9a0', 'rolled'); p.vest('#c9563c', hem=.94, gap=22); p.scarf('#2f9c95'); p.pouch(15, .9, '#8a6238', .8)
     return [
         dict(id='heling', name='禾鈴', job='酒館老闆', make=keeper, body=dict(tall=1.66, **F), hair='側辮', color='#8a3f2c', eyes=0),
         dict(id='climber', name='登環者', job='玩家起始服裝', make=climber, body=dict(M, tall=1.74, bulk=1.02, skin='#eebb92'), hair='微亂中長', color='#4a4658', eyes=1),
@@ -616,6 +621,8 @@ def outfits():
         dict(id='shizhu', name='石朮', job='學者', make=scholar, body=dict(M, tall=1.72, bulk=.96, shoulder=1.04, face=(.98, 1.05), skin='#f4cba8'), hair='中分短髮', color='#8f8a94', eyes=2),
         dict(id='muchuan', name='木川', job='漁夫', make=fisher, body=dict(M, tall=1.7, bulk=1.14, skin='#b87850'), hair='後梳', color='#3a3236', eyes=0),
         dict(id='dengsui', name='燈穗', job='燈禮祭司', make=lamp, body=dict(tall=1.64, **F, skin='#f0c8a4'), hair='長直髮', color='#d9b98a', eyes=3),
+        dict(id='zhudan', name='竹擔', job='送貨員', make=carrier, body=dict(M, tall=1.78, bulk=1.16, shoulder=1.2, face=(1.05, .7), skin='#d2946c'), hair='高馬尾', color='#54352b', eyes=2),
+        dict(id='yadou', name='芽豆', job='孩子', make=child, body=dict(tall=1.16, shoulder=.84, bulk=.82, waist=1.12, chest=.9, hip=.92, face=(1.04, .55), skin='#f0bd94'), hair='短鮑伯', color='#7a4a2c', eyes=1),
     ]
 
 

@@ -67,7 +67,7 @@ class Glb:
             at = dict(
                 POSITION=self.acc(a['P'][used].astype('f4'), 5126, 'VEC3', target=34962, bounds=True),
                 NORMAL=self.acc(np.round(np.hstack([a['N'][used], pad]) * 127).astype('i1'), 5120, 'VEC3', True, 34962),
-                COLOR_0=self.acc(np.round(np.hstack([a['C'][used], pad + 1]) * 65535).astype('u2'), 5123, 'VEC4', True, 34962))
+                COLOR_0=self.acc(np.round(np.hstack([a['C'][used], 1 - a['A'][used][:, None]]) * 65535).astype('u2'), 5123, 'VEC4', True, 34962))
             if tag in ('eyes', 'mouth'):
                 at['TEXCOORD_0'] = self.acc(a['UV'][used].astype('f4'), 5126, 'VEC2', target=34962)
             if skinned:

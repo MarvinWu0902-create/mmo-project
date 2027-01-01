@@ -117,6 +117,11 @@ export class Controls {
       follow: Math.max(this.swipe, Math.min(1, way / 60)),
     };
   }
+  /** 街角用的輸入：走動，以及是否按了互動。滑鼠左鍵也算。 */
+  stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean } {
+    const r = this.read();
+    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump, use: this.attack !== null || this.pulse.has(this.set.keys.use) };
+  }
   /** 一個規則步驟用掉後，清除單次按鍵。 */
   used(): void { this.attack = null; this.pulse.clear(); }
 }
