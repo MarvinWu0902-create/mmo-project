@@ -1,4 +1,4 @@
-import { beyond, biome, CAPS, canal, DRAFTS, GROVE, land, noise, RING, ROOTS, SHAPES, SHROOMS, SIZE, TOWER, trail, WATER, wild, type Shape, type Tree } from '@hengmu/core';
+import { beyond, biome, CAPS, canal, DRAFTS, GROVE, land, march, noise, RING, ROOTS, SHAPES, SHROOMS, SIZE, TOWER, trail, WATER, wild, type Shape, type Tree } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ground as soil, many, water } from '../look.ts';
@@ -20,6 +20,7 @@ export function tint(x: number, z: number, h: number, slope: number, out: THREE.
   if (b.high > 0) out.lerp(T.copy(P.high[0]).lerp(P.high[1], g), b.high);
   if (h < WATER + 0.7) out.lerp(h < WATER + 0.1 ? P.mud : P.sand, THREE.MathUtils.smoothstep(WATER + 0.7 - h, 0, 0.5) * 0.8);
   const t = trail(x, z); if (t < 3) out.lerp(P.trail, (1 - THREE.MathUtils.smoothstep(t + 0.7 * noise(x / 2.2, z / 2.2), 0.9, 2.4)) * 0.85);
+  const mm = march(x, z); if (mm < 11) out.lerp(P.trail, (1 - THREE.MathUtils.smoothstep(mm + 2.2 * noise(x / 4, z / 4), 5, 10)) * 0.5);
   const s = THREE.MathUtils.smoothstep(slope, 0.72, 1.15);
   if (s > 0) { const ring = 0.5 + 0.5 * Math.sin(h * 1.7 + 2.2 * noise(x / 18, z / 18)); out.lerp(T.copy(P.cliff[0]).lerp(ring > 0.5 ? P.cliff[2] : P.cliff[1], Math.abs(ring - 0.5) * 1.5), s); }
   // 年輪壁越高越淡，看起來才遠

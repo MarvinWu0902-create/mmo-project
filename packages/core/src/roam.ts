@@ -6,7 +6,7 @@ export type Gait = 'walk' | 'climb' | 'glide';
 export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean }
 export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true });
 export interface Steps { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean }
-export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number }
+export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number; /** 會動的東西可以站的高度。 */ top?(x: number, z: number, y: number): number }
 
 const CHEST = 0.95, HOLD = 0.4, STEP = 0.45, DEEP = 1.15, STEEP = 1.2;
 
@@ -26,6 +26,7 @@ export function draft(x: number, y: number, z: number): number {
 export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   const s = Math.min(1, Math.hypot(i.x, i.z)), k = s > 0 ? s / Math.hypot(i.x, i.z) : 0, sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
   const wx = (i.x * cos - i.z * sin) * k, wz = (-i.x * sin - i.z * cos) * k;
+  const deck = (x: number, z: number, y: number) => Math.max(w.deck(x, z, y), w.top?.(x, z, y) ?? -999);
   const near = (x: number, y: number, z: number) => Math.min(field(x, y, z), w.extra?.(x, y, z) ?? 99);
   p.still = s > 0.1 || p.mode !== 'walk' ? 0 : p.still + dt;
   const spend = (v: number) => { p.stamina = Math.max(0, p.stamina - (v * dt) / p.breath); if (p.stamina <= 0 && !p.tired) { p.tired = true; w.say('tired', p.pos); } };
@@ -51,7 +52,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     p.pos = [q[0] - m[0] * fix, q[1] - m[1] * fix - CHEST, q[2] - m[2] * fix];
     p.vel = [move[0] / dt, move[1] / dt, move[2] / dt];
     // 爬到頂或退到地面就站起來
-    const h = Math.max(stand(...flat(p.pos), p.pos[1] + 1.0), w.deck(p.pos[0], p.pos[2], p.pos[1] + 0.8));
+    const h = Math.max(stand(...flat(p.pos), p.pos[1] + 1.0), deck(p.pos[0], p.pos[2], p.pos[1] + 0.8));
     if ((m[1] > 0.74 && h > p.pos[1] - 0.9) || (a < 0 && p.pos[1] <= h + 0.06)) { p.mode = 'walk'; p.pos[1] = Math.max(h, p.pos[1] - 0.2); p.ground = p.pos[1] <= h + 0.3; if (p.ground) p.pos[1] = h; p.air = 0; p.vel = [p.vel[0], 0, p.vel[2]]; }
     return;
   }
@@ -64,7 +65,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     p.vel[1] += (sink - p.vel[1]) * (1 - Math.exp(-(lift > 0 ? 2.6 : 3.4) * dt));
     if (lift > 0.2 && p.leap <= 0) { p.leap = 1.4; w.say('gust', p.pos); }
     spend(lift > 0 ? 0 : 0.026);
-    const q: V3 = [p.pos[0] + p.vel[0] * dt, p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt], d = near(q[0], q[1] + CHEST, q[2]), h = Math.max(stand(...flat(q), q[1]), w.deck(q[0], q[2], q[1]));
+    const q: V3 = [p.pos[0] + p.vel[0] * dt, p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt], d = near(q[0], q[1] + CHEST, q[2]), h = Math.max(stand(...flat(q), q[1]), deck(q[0], q[2], q[1]));
     if (i.jump || p.stamina <= 0 || i.crouch) { w.say('fold', p.pos); p.air = 0; p.mode = 'walk'; p.ground = false; return; }
     if (q[1] <= h) { p.mode = 'walk'; p.pos = [q[0], h, q[2]]; p.ground = true; p.air = 0; p.vel[1] = 0; w.say('fold', p.pos); w.say(p.pos[1] < WATER - 0.5 ? 'splash' : 'land', p.pos); return; }
     if (d < 0.5) { // 撞上崖壁就直接抓住
@@ -96,18 +97,25 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     if (near(...c) > 0.75 || n[1] > 0.68 || n[1] < -0.6 || -(n[0] * wx + n[2] * wz) / go < 0.3) return false;
     p.mode = 'climb'; p.wall = n; p.vel = [0, 0, 0]; p.pos = [p.pos[0], y + 0.12, p.pos[2]]; w.say('climb', p.pos); return true;
   };
+  /** 及腰的東西直接翻上去。 */
+  const vault = (): boolean => {
+    if (!p.ground || go < 0.35 || p.crouched > 0.4) return false;
+    const a = p.pos[0] + (wx / go) * 0.7, b = p.pos[2] + (wz / go) * 0.7, t = Math.max(stand(a, b, y + 0.9), deck(a, b, y + 0.9));
+    if (t < y + STEP * 0.6 || t > y + 1.4) return false;
+    p.vel[1] = Math.sqrt(26 * (t - y + 0.22)); p.ground = false; p.air = 0; p.pos = [p.pos[0], y + 0.03, p.pos[2]]; return true;
+  };
   const d0 = near(x, y + CHEST, z);
   if (d0 < 0.34) {
     const n = outward(x, y + CHEST, z, near), l = Math.hypot(n[0], n[2]);
-    if (l > 0.25) { if (cling()) return; const j = Math.min(0.5, 0.34 - d0); x += (n[0] / l) * j; z += (n[2] / l) * j; }
+    if (l > 0.25) { if (cling()) return; if (vault()) return; const j = Math.min(0.5, 0.34 - d0); x += (n[0] / l) * j; z += (n[2] / l) * j; }
   }
   [x, z] = w.push(x, z, y);
-  const h0 = Math.max(stand(x, z, y), w.deck(x, z, y)), run = Math.hypot(x - p.pos[0], z - p.pos[2]);
+  const h0 = Math.max(stand(x, z, y), deck(x, z, y)), run = Math.hypot(x - p.pos[0], z - p.pos[2]);
   if (p.ground && run > 1e-4 && h0 - y > run * STEEP) {
     const a = 0.7 / run, ahead = wild(p.pos[0] + (x - p.pos[0]) * a, p.pos[2] + (z - p.pos[2]) * a);
     if (ahead - y > 0.75 && h0 > WATER - 0.2) { if (cling()) return; x = p.pos[0]; z = p.pos[2]; p.vel[0] *= 0.3; p.vel[2] *= 0.3; }
   }
-  const h = Math.max(stand(x, z, y), w.deck(x, z, y)), moved = Math.hypot(x - p.pos[0], z - p.pos[2]) / dt, fast = Math.hypot(p.vel[0], p.vel[2]);
+  const h = Math.max(stand(x, z, y), deck(x, z, y)), moved = Math.hypot(x - p.pos[0], z - p.pos[2]) / dt, fast = Math.hypot(p.vel[0], p.vel[2]);
   if (moved < fast * 0.9 && fast > 0.01) { const q = Math.max(moved / fast, 0.1); p.vel[0] *= q; p.vel[2] *= q; }
   if (p.ground) { if (y - h > (p.crouched > 0.5 ? 0.5 : 0.012) + run * (p.crouched > 0.5 ? 2 : 1.12)) { p.ground = false; p.vel[1] = 0; p.air = 0; } else y = h; }
   if (!p.ground) {

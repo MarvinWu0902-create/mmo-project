@@ -89,6 +89,7 @@ export class Outing {
     const want = flying ? 5 + Math.min(16, Math.hypot(...p.vel) * 0.8) : p.ground && Math.hypot(p.vel[0], p.vel[2]) > 5 ? 3 : 0; this.fov += (want - this.fov) * (1 - Math.exp(-3 * dt)); if (Math.abs(this.fov - this.look) > 0.4) { this.look = this.fov; this.h.lens(this.fov); }
     // 體力環
     const full = p.stamina >= 0.999 && p.mode === 'walk'; this.ring.hidden = full; if (!full) { this.ring.style.setProperty('--v', `${Math.round(p.stamina * 360)}deg`); this.ring.classList.toggle('low', p.tired || p.stamina < 0.22); }
+    if (this.h.town.riding) { this.h.mark('ride'); this.how('ride'); }
     this.scout(at); this.show(dt, eye);
   }
   private frame = 0;
@@ -135,6 +136,7 @@ export class Outing {
       if (g.kind === 'glow') { const m = o.getObjectByName('main')!; m.position.y = 0.5 + Math.sin(t * 1.4) * 0.12; m.rotation.y = t; }
       if (g.kind === 'ring') o.getObjectByName('loose')!.visible = this.held !== g.id;
     }
+    for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]!; b.t += dt; const k = Math.sin(Math.min(1, b.t / 3.4) * Math.PI); b.o.scale.set(k, 0.3 + k * 0.7, k); if (b.t > 3.4) { this.h.root.remove(b.o); this.beams.splice(i, 1); } }
     if (this.halo) { const q = this.halo; q.t -= dt; q.o.rotation.y += dt * 0.5; q.o.scale.setScalar(1 + Math.sin(t * 4) * 0.04); const c = q.g.more[0]!; if (v(...c).distanceTo(eye) < 3.6) { this.h.root.remove(q.o); this.halo = null; this.find(q.g, v(...c)); } else if (q.t < 0) { this.h.root.remove(q.o); this.halo = null; this.h.note('光圈散了。木鈴還在原地。'); } }
     const s = this.sprite; this.speech = null;
     if (s) { s.t += dt; const k = Math.min(1, s.t / 0.35), hop = Math.abs(Math.sin(s.t * 5)) * 0.16 * (s.t < 3.4 ? 1 : 0), fly = THREE.MathUtils.smoothstep(s.t, 3.6, 4.5); s.o.position.copy(s.at).lerp(eye.clone().add(v(0, -0.3, 0)), fly); s.o.position.y += 0.05 + hop; s.o.rotation.y = Math.atan2(eye.x - s.o.position.x, eye.z - s.o.position.z) + Math.sin(s.t * 3) * 0.3; s.o.scale.setScalar(k * (1 - fly * 0.85)); if (s.t > 0.3 && s.t < 3.6) this.speech = { text: s.say, at: s.o.position.clone().add(v(0, 0.5, 0)) }; if (s.t > 4.5) { this.h.root.remove(s.o); this.sprite = null; this.h.hear('coin', 0.7, eye, 1.5); } }
@@ -163,6 +165,12 @@ export class Outing {
     }
     return out;
   }
+  /** 根潮經過時，附近還沒找到的根粒會回應一聲，並亮一下。 */
+  tide(at: THREE.Vector3): void {
+    this.how('tide');
+    for (const g of GRAINS) { const d = Math.hypot(g.at[0] - at.x, g.at[2] - at.z); if (d > 95 || this.grains.has(g.id)) continue; const p = v(...g.at); setTimeout(() => { this.h.hear('spark', 1.2, p, 1.4); const o = shape((m) => { for (const s of [-1, 1]) { const q: V[] = [[-0.16, 0, 0], [0.16, 0, 0], [0.04, 15, 0], [-0.04, 15, 0]]; m.face(s > 0 ? q : [...q].reverse(), '#ffd070', 0, 'glow'); const u: V[] = [[0, 0, -0.16], [0, 0, 0.16], [0, 15, 0.04], [0, 15, -0.04]]; m.face(s > 0 ? u : [...u].reverse(), '#ffd070', 0, 'glow'); } }, 3, false); o.position.copy(p); this.h.root.add(o); this.beams.push({ o, t: 0 }); }, d * 16); }
+  }
+  private readonly beams: { o: THREE.Group; t: number }[] = [];
   get carrying(): boolean { return this.held !== null; }
 
   // ---- 手記與地圖 ----

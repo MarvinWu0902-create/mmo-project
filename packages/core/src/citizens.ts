@@ -1,3 +1,4 @@
+import { GATES } from './wild.ts';
 import type { City, Home, Room } from './city.ts';
 import { Rng } from './rng.ts';
 import { feastOf } from './day.ts';
@@ -57,8 +58,18 @@ return { at: `t${s.id}`, act: 'tend', time, stand: s.way, face: [s.till![0], s.t
   const add = (job: Job, home: Home, keeper?: Room): void => {
     const look = r.pick(LOOK[job]), d = home.node, pool: Task[] = [], near8 = (k = 10) => near(d, roads, k);
     const rest: Task = { at: home.node, act: 'home', time: 200 }, work: Task[] = [];
-    let place = home.district;
+    let place = home.district; const { camps, trail, gates } = city.outland, camp = r.pick(camps), far = r.pick(trail), abroad = job === 'climber' || (r.next() < 0.3 && ['guard', 'carrier', 'gardener', 'mason', 'child'].includes(job));
+    const campSeat = (time: number, act: Task['act'] = 'sit'): Task => ({ at: camp.node, act, time, seat: r.pick(camp.seats) }), beside = (n: string, act: Task['act'], time: number): Task => { const [x, z] = pos(n), a = r.range(0, 6.28), d = r.range(2, 3.4); return { at: n, act, time, face: [x + Math.cos(a) * 9, z + Math.sin(a) * 9], stand: [[x + Math.cos(a) * d, z + Math.sin(a) * d]] }; };
     if (keeper) { work.push(keeperTask(keeper, 150), keeperTask(keeper, 90)); place = keeper.name; }
+    else if (abroad) {
+      // 這些人的日子在城外：守門、跑遠路、採藥、修路、撒野，或是還沒找到住處的登環者
+      if (job === 'guard') { const g = GATES[r.int(0, 3)]!, k = gates[GATES.indexOf(g)]!, s = r.pick([-1, 1]), [x, z] = pos(k); work.push({ at: k, act: 'guard', time: 240, stand: [[x + g.out[0] * 5 + g.out[1] * s * 3.1, z + g.out[1] * 5 + g.out[0] * s * 3.1]], face: [g.x + g.out[0] * 40, g.z + g.out[1] * 40] }); place = g.name; }
+      else if (job === 'carrier') { const q = r.pick(shops), cart = r.next() < 0.7; work.push(cart ? { ...spotTask(near(`d${q.id}`, roads, 3), 'load', 9), cart } : { ...shopTask(q, 8), carry: true }, { ...spotTask(camp.node, 'load', 16), cart }, campSeat(30)); place = camp.name; }
+      else if (job === 'gardener') { for (let k = 0; k < 3; k++) work.push(beside(r.pick(far), 'crouch', r.range(18, 34)), beside(r.pick(far), 'look', 9)); place = '城外的小路'; }
+      else if (job === 'mason') { work.push(beside(r.pick(far), 'hammer', 30), beside(r.pick(far), 'look', 10), campSeat(24)); place = '城外的小路'; }
+      else if (job === 'child') { for (let k = 0; k < 5; k++) work.push({ ...beside(r.pick(far.slice(0, 5)), r.pick(['play', 'play', 'look'] as const), r.range(6, 14)), run: true }); place = '城門外'; }
+      else { work.push(beside(r.pick(far), 'look', 16), campSeat(50), beside(r.pick(far), 'chat', 14), { ...beside(camp.node, 'chop', 20) }, campSeat(40, 'drink')); place = camp.name; }
+    }
     else switch (job) {
       case 'guard': { const c = near8(60), a = near(c, roads, 6), b = near(a, roads, 8); for (const n of [c, a, b, r.pick([...chapel, ...plaza])]) work.push(spotTask(n, 'guard', r.range(10, 24))); place = '巡邏路線'; break; }
       case 'carrier': { const s = [r.pick(shops), r.pick(shops), r.pick(shops)]; const cart = r.next() < 0.5; for (const q of s) work.push(cart ? { ...spotTask(near(`d${q.id}`, roads, 3), 'load', 7), cart } : { ...shopTask(q, 7), carry: true }, { ...spotTask(near(`t${q.id}`, roads, 4), 'load', 4), cart }); place = '全城的店'; break; }
@@ -68,7 +79,6 @@ return { at: `t${s.id}`, act: 'tend', time, stand: s.way, face: [s.till![0], s.t
       case 'lampkeeper': for (const n of chapel) work.push(spotTask(n, r.next() < 0.5 ? 'pray' : 'sweep', 28)); place = '燈堂'; break;
       case 'mason': for (let k = 0; k < 3; k++) work.push(spotTask(near8(24), r.pick(['hammer', 'look', 'load'] as const), 22)); place = '城裡的石牆'; break;
       case 'child': for (let k = 0; k < 6; k++) work.push({ ...spotTask(r.next() < 0.4 ? r.pick([...plaza, ...park]) : near8(14), r.pick(['play', 'play', 'look', 'chat'] as const), r.range(5, 14)), run: true }); break;
-      case 'climber': work.push(shopTask(r.pick(shops), 12), spotTask(r.pick(plaza), 'look', 15), spotTask(near8(40), 'chat', 14)); place = '還在找地方住'; break;
       default: for (let k = 0; k < 2; k++) work.push(spotTask(near8(8), 'chat', 20)); work.push(spotTask(r.pick(chapel), 'pray', 30));
     }
     // 閒暇：逛店、聊天、坐著看人
@@ -79,6 +89,8 @@ return { at: `t${s.id}`, act: 'tend', time, stand: s.way, face: [s.till![0], s.t
     const den = home.room ? city.rooms.find((q) => q.id === home.room)! : null;
     if (den) { const mine = map.spots.filter((q) => q.kind === 'seat' && q.id!.startsWith('c') && Math.hypot(q.pos[0] - den.turn[0], q.pos[2] - den.turn[1]) < 4.2 && q.pos[1] > den.y0 && q.pos[1] < den.top); for (const q of mine.slice(0, 2)) pool.unshift({ at: `t${den.id}`, act: 'sit', time: r.range(60, 120), seat: [q.pos[0], q.pos[2]] }); }
     const up = job === 'baker' ? r.range(4.2, 5) : r.range(5.6, 7.6), noon = r.range(11.2, 12.8), eve = r.range(16.6, 18.6), bed = job === 'guard' && r.next() < 0.5 ? 24 : job === 'child' ? r.range(18.4, 19.4) : r.range(20, 23.6);
+    // 登環者在營火邊過夜
+    if (job === 'climber' && !keeper) { const night: Task[] = [campSeat(90), campSeat(60, 'chat')]; pool.length = 0; pool.push(...night, beside(camp.node, 'look', 12)); rest.at = camp.node; rest.act = 'nap'; rest.seat = r.pick(camp.seats); }
     const plans: Plan[] = [{ from: 0, tasks: bed === 24 ? work : [rest] }, { from: up, tasks: work }, { from: noon, tasks: pool }, { from: noon + 1.4, tasks: work }, { from: eve, tasks: pool }];
     // 看店的人中午不離開櫃檯
     if (keeper) plans.splice(2, 2);

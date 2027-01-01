@@ -15,8 +15,8 @@ export function noise(x: number, z: number): number {
 /** 看得見的高處。大小刻意不同：大的給方向，小的擋住後面的東西。 */
 export const HILLS: [number, number, number, number, 'cone' | 'mesa'][] = [
   [300, 150, 82, 27, 'cone'], [352, -98, 11, 24, 'mesa'], [371, -84, 13, 33, 'mesa'], [359, -66, 9, 17, 'mesa'], [-70, -290, 66, 25, 'mesa'],
-  [130, -462, 165, 66, 'cone'], [252, 262, 27, 42, 'mesa'], [-112, 165, 74, 21, 'cone'], [18, -198, 62, 15, 'cone'], [322, -246, 50, 36, 'mesa'],
-  [182, 196, 46, 10, 'cone'], [52, 205, 52, 12, 'cone'], [-78, -165, 48, 13, 'cone'], [250, -165, 55, 12, 'cone'], [-40, 300, 40, 24, 'mesa'], [-205, -205, 44, 31, 'mesa'], [-330, 130, 52, 30, 'cone'], [-190, 20, 30, 16, 'mesa'],
+  [130, -462, 165, 66, 'cone'], [252, 262, 27, 42, 'mesa'], [-158, 196, 62, 21, 'cone'], [18, -198, 62, 15, 'cone'], [322, -246, 50, 36, 'mesa'],
+  [352, 214, 52, 14, 'cone'], [44, 268, 46, 12, 'cone'], [-78, -165, 48, 13, 'cone'], [250, -165, 55, 12, 'cone'], [-40, 300, 40, 24, 'mesa'], [-205, -205, 44, 31, 'mesa'], [-330, 130, 52, 30, 'cone'], [-190, 20, 30, 16, 'mesa'],
 ];
 export type Land = 'meadow' | 'forest' | 'marsh' | 'high' | 'ruin' | 'pith';
 export const LANDS: Record<Land, string> = { meadow: '琥珀草原', forest: '千葉密林', marsh: '鏡水沼澤', high: '風蝕高地', ruin: '舊環遺跡', pith: '髓道山' };
@@ -33,6 +33,10 @@ export function landAt(x: number, z: number): Land {
 /** 離城牆多遠；城內為 0。 */
 export const beyond = (x: number, z: number): number => Math.hypot(Math.max(SIZE.x0 - 1 - x, 0, x - SIZE.x1 - 1), Math.max(SIZE.z0 - 1 - z, 0, z - SIZE.z1 - 1));
 
+/** 馱山獸走的路，樹與石頭都避開。 */
+export const MARCH: [number, number][] = [[178, 146], [120, 143], [50, 143], [-22, 146], [-66, 124], [-88, 84], [-108, 104], [-100, 150], [-66, 190], [-10, 208], [56, 214], [118, 206], [168, 186], [190, 168]];
+/** 離牠的路多遠。 */
+export const march = (x: number, z: number): number => { if (x < -150 || x > 232 || z < 44 || z > 256) return 99; let d = 1e9; MARCH.forEach((a, i) => { const b = MARCH[(i + 1) % MARCH.length]!, dx = b[0] - a[0], dz = b[1] - a[1], k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z)); }); return d; };
 /** 野外的地面高度。 */
 export function wild(x: number, z: number): number {
   const d = beyond(x, z), rim = Math.hypot(x - RING.x, z - RING.z), b = biome(x, z);
@@ -48,6 +52,8 @@ export function wild(x: number, z: number): number {
   if (b.marsh > 0) h += (WATER + 0.35 + 1.1 * noise(x / 17, z / 17) + 0.6 * noise(x / 6, z / 6) - h) * b.marsh;
   // 髓道山頂是平的，塔從這裡長上去
   const pith = Math.hypot(x - 130, z + 462); if (pith < 60) h += (68 - h) * (1 - mix(34, 60, pith));
+  // 馱山獸走了幾百年，把路踩平了
+  const m = march(x, z); if (m < 30) h += (3.2 + 2.4 * noise(x / 95, z / 95) + 0.3 * noise(x / 9, z / 9) - h) * 0.9 * (1 - mix(9, 30, m));
   // 河：接著城裡的運河往南北流
   const river = Math.abs(x - canal(z)); if (river < 26 && z > -330 && z < 330) h += (WATER - 1.5 - h) * (1 - mix(3, 9 + 6 * (1 + noise(z / 30, 4)), river)) * mix(-330, -290, z) * (1 - mix(290, 330, z));
   // 年輪壁
@@ -68,7 +74,6 @@ const ROOT: [string, number, number, [number, number, number][]][] = [
   ['繞塔根', 4.6, 3.2, [[262, 2, -330], [232, 22, -356], [206, 44, -388], [196, 62, -424], [186, 72, -454], [166, 76, -474]]],
   ['斷根', 3.6, 3.9, [[196, -3, 152], [214, 8, 172], [236, 22, 196], [254, 36, 222]]],
   ['小拱', 2.4, 2, [[238, -2, -30], [246, 6, -36], [258, 9.5, -46], [270, 6, -56], [278, -2, -63]]],
-  ['小拱', 2.2, 2, [[20, -2, 152], [14, 5, 162], [4, 8, 174], [-7, 5, 185], [-14, -2, 192]]],
 ];
 /** 平滑後的巨根。點的 y 是離地高度，這裡換成世界座標。 */
 export const ROOTS: Root[] = ROOT.map(([name, r0, r1, p]) => {
@@ -84,7 +89,7 @@ export const ROOTS: Root[] = ROOT.map(([name, r0, r1, p]) => {
 export const TRAILS: [number, number][][] = [
   [[217, -3], [238, 2], [262, 22], [286, 60], [292, 104], [300, 148]], [[262, 22], [300, 2], [332, -30], [352, -60]],
   [[72, -108], [70, -128], [52, -150], [30, -186], [-10, -222], [-46, -250], [-70, -280]], [[70, -128], [96, -170], [150, -220], [196, -280], [176, -360], [140, -412]],
-  [[62, 122], [64, 142], [82, 176], [88, 226], [80, 280], [92, 330]], [[64, 142], [26, 160], [-30, 190], [-96, 168]],
+  [[62, 122], [64, 142], [82, 176], [88, 226], [80, 280], [92, 330]], [[64, 142], [26, 160], [-30, 176], [-96, 168]],
   [[-13, -33], [-36, -34], [-74, -20], [-120, 6], [-168, 40], [-214, 66], [-262, 72]],
 ];
 /** 離最近的小路多遠。 */
@@ -109,7 +114,7 @@ const BOULDERS: [number, number, number, number][] = (() => {
   const out: [number, number, number, number][] = [];
   for (let i = 0; i < 620 && out.length < 190; i++) {
     const x = RING.x + (hash(i, 11) * 2 - 1) * 450, z = RING.z + (hash(i, 23) * 2 - 1) * 450, s = 0.7 + 3.4 * hash(i, 37) ** 2.4, b = biome(x, z);
-    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70) continue;
+    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70 || march(x, z) < 14) continue;
     out.push([x, z, s, 0.6 + 0.35 * hash(i, 41)]);
   }
   return out;
@@ -129,7 +134,7 @@ export const GROVE: Tree[] = (() => {
     const b = biome(x, z), clump = 0.5 + 0.5 * noise(x / 46 + 30, z / 46), k = b.forest * 0.93 + b.marsh * 0.15 + b.high * 0.06 + (1 - Math.max(b.forest, b.marsh, b.high)) * 0.3 * clump ** 3;
     if (hash(i + 77, j + 31) > k) continue;
     const y = wild(x, z), slope = Math.hypot(wild(x + 1.5, z) - wild(x - 1.5, z), wild(x, z + 1.5) - wild(x, z - 1.5)) / 3;
-    if (slope > 0.62 || y < WATER + 0.25 || trail(x, z) < 3.4) continue;
+    if (slope > 0.62 || y < WATER + 0.25 || trail(x, z) < 3.4 || march(x, z) < 15) continue;
     const q = hash(i + 9, j + 3), pick = <T,>(l: T[]): T => l[Math.floor(hash(i + 3, j + 9) * l.length)]!;
     const land = b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : b.high > 0.5 ? 'high' : 'meadow';
     const kind = land === 'forest' ? pick(['tree', 'tree', 'pine', 'pine', 'maple']) : land === 'marsh' ? 'willow' : land === 'high' ? 'pine' : pick(['poplar', 'birch', 'blossom', 'tree', 'maple', 'birch']);

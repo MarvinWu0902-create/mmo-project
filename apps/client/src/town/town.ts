@@ -14,6 +14,7 @@ import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Outing } from './outing.ts';
 import { Lawn } from './lawn.ts';
+import { Roamers } from './roamers.ts';
 import { WildView } from './wildview.ts';
 import { Fauna } from './fauna.ts';
 import { Festival } from './feast.ts';
@@ -139,6 +140,7 @@ export class TownView {
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
     this.outing = new Outing({ town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
+    this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
     this.town.settle(320);
@@ -166,7 +168,7 @@ export class TownView {
     });
   }
 
-  outing!: Outing; private lawn!: Lawn; private wild!: WildView;
+  outing!: Outing; private lawn!: Lawn; private wild!: WildView; private roamers!: Roamers; private surge = -1; private surgeHour = -1;
   private low = false;
   private readonly greens: THREE.InstancedMesh[] = [];
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
@@ -197,6 +199,8 @@ export class TownView {
       if (i.use) this.use();
       if (this.motion && !this.motion.free) { i.x = i.z = 0; i.jump = false; }
       const events = t.step(d, i);
+      // 站在馱山獸身上，視線跟著牠一起轉
+      this.input.yaw += t.turned;
       this.prev.copy(this.now); this.now.set(...p.pos);
       for (const e of events) this.react(e);
       this.tend(d);
@@ -221,14 +225,15 @@ export class TownView {
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
-    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open);
+    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open); this.tide(g);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
+    if ((off < 42) !== this.cornerNear) { this.cornerNear = off < 42; if (this.cornerNear) { for (const o of this.stowed) o.visible = true; this.stowed.length = 0; } else for (const [k, o] of Object.entries(this.props)) if (o.visible && !k.startsWith('held-')) { this.stowed.push(o); o.visible = false; } }
     if (this.low && (off < 16) !== this.cornerShade) { this.cornerShade = off < 16; for (const c of this.corner) c.full.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.userData.cast ??= m.castShadow; m.castShadow = this.cornerShade && (m.userData.cast as boolean); }); }
     for (const p of this.greens) p.visible = p.boundingSphere!.center.distanceTo(this.eye) < p.boundingSphere!.radius + (this.low ? 26 : 38);
     this.cat.update(g, t, this.eye);
     this.birds.update(g, t, this.eye, t.residents.filter((r) => Math.abs(r.pos[0]) < 14 && r.pos[2] < 18 && r.pos[2] > 4).map((r) => r.pos), (q) => { this.sound.at('flap', 0.7, q.toArray()).catch(() => {}); });
-    for (const d of this.doors) { d.o.visible = Math.hypot(d.o.position.x - this.eye.x, d.o.position.z - this.eye.z) < 60; if (!d.o.visible) continue; const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
+    for (const d of this.doors) { d.o.visible = Math.hypot(d.o.position.x - this.eye.x, d.o.position.z - this.eye.z) < 32; if (!d.o.visible) continue; const q = t.doors.find((z) => z.id === d.id)!; d.o.rotation.y = ((q.yaw + q.max * (q.k * q.k * (3 - 2 * q.k))) * Math.PI) / 180; }
     this.air.update(g, this.eye, t.room, (glow) => setMood(this.air.hour.rim, glow));
     air.foot.value.copy(this.at);
     this.sounds();
@@ -236,6 +241,16 @@ export class TownView {
     this.signs(g);
   }
 
+  /** 根潮：入夜後每過一個時辰，琥珀光從髓道傳遍整片地。 */
+  private tide(dt: number): void {
+    const t = this.town, n = this.air.night; air.vein.value += ((n > 0.35 ? (n - 0.35) / 0.65 : 0) - air.vein.value) * Math.min(1, dt * 1.5);
+    const h = Math.floor(t.hour); if (n > 0.7 && h !== this.surgeHour) { this.surgeHour = h; this.surge = 0; this.hear('bell-big', 3, this.eye.clone().add(v(0, 30, -60)), 0.3); }
+    if (this.surge < 0) { air.wave.value.y = 0; return; }
+    const was = this.surge; this.surge += dt * 62; air.wave.value.set(this.surge, Math.min(1, n) * THREE.MathUtils.smoothstep(1050 - this.surge, 0, 300));
+    const d = Math.hypot(this.eye.x - 130, this.eye.z + 462); if (was < d && this.surge >= d && t.outside) { this.hear('sweep', 0.8, this.eye, 0.4); this.outing.tide(this.now); this.mark('tide'); }
+    if (this.surge > 1050) this.surge = -1;
+  }
+  private cornerNear = true; private readonly stowed: THREE.Object3D[] = [];
   private cornerShade = true;
   private cling = 0; private readonly face = v();
   private look(dt: number): void {
@@ -248,6 +263,7 @@ export class TownView {
     const s = (this.set.shake / 100) * (this.calm ? 0.25 : 1), w = this.hero.phase * Math.PI * 2;
     this.cling += ((p.mode === 'climb' ? 1 : 0) - this.cling) * (1 - Math.exp(-9 * dt)); if (p.mode === 'climb') this.face.set(p.wall[0], p.wall[1] * 0.4, p.wall[2]);
     this.eye.set(this.at.x, this.eyeY + Math.abs(Math.cos(w)) * 0.022 * move * s, this.at.z).addScaledVector(this.face, this.cling * 0.34);
+    const q9 = (this.roamers?.titan.quake ?? 0) * s; if (q9 > 0.01) this.eye.y += Math.sin(performance.now() * 0.045) * 0.035 * q9;
     cam.position.copy(this.eye);
     cam.rotation.set(pitch, yaw, Math.sin(w) * 0.003 * move * s, 'YXZ');
     cam.updateMatrixWorld();

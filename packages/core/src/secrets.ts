@@ -18,7 +18,7 @@ const hash = (n: number): number => { const s = Math.sin(n * 127.1 + 31.7) * 437
 const up = (x: number, z: number): V3 => [x, stand(x, z, 400), z];
 const even = (x: number, z: number, r: number): boolean => { const y = wild(x, z); for (let k = 0; k < 8; k++) if (Math.abs(wild(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r) - y) > r * 0.3) return false; return y > WATER + 0.3 && Math.abs(stand(x, z, 400) - y) < 0.05; };
 /** 在附近找一塊平地。 */
-function plain(x: number, z: number, r = 2.4): [number, number] { for (let k = 0; k < 260; k++) { const a = k * 2.4, d = Math.sqrt(k) * 2.2, u = x + Math.cos(a) * d, w = z + Math.sin(a) * d; if (beyond(u, w) > 10 && trail(u, w) > 2.5 && even(u, w, r)) return [u, w]; } return [x, z]; }
+export function plain(x: number, z: number, r = 2.4): [number, number] { for (let k = 0; k < 260; k++) { const a = k * 2.4, d = Math.sqrt(k) * 2.2, u = x + Math.cos(a) * d, w = z + Math.sin(a) * d; if (beyond(u, w) > 10 && trail(u, w) > 2.5 && even(u, w, r)) return [u, w]; } return [x, z]; }
 export const GRAINS: Grain[] = (() => {
   const out: Grain[] = [], add = (kind: GrainKind, at: V3, more: V3[] = []) => out.push({ id: `${kind}${out.filter((g) => g.kind === kind).length}`, kind, at, more });
   // 一顆不該在那裡的石頭：山頂、傘頂、根的最高處、柱頂

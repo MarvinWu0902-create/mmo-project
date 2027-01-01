@@ -77,6 +77,8 @@ export const DEEDS: Record<string, Deed> = {
   place: { label: '看', name: '走到有名字的地方' },
   rumor: { label: '記', name: '寫下一條路' },
   grain: { label: '找', name: '找到根粒' },
+  ride: { label: '乘', name: '站上馱山獸' },
+  tide: { label: '看', name: '遇見根潮' },
   curio: { label: '湊近看', name: '店裡的怪東西' },
   landmark: { label: '細看', name: '地標' },
   feast: { label: '過節', name: '過節' },

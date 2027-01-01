@@ -23,6 +23,8 @@ export const air = {
   /** 室內的中心與朝向；範圍以房間自己的座標表示。 */
   turn: { value: new THREE.Vector4(0, 0, 1, 0) }, dim: { value: 0.5 },
   sky: { value: new THREE.Color('#ffffff') }, lamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, warm: { value: new THREE.Color('#ffb45a') },
+  /** 夜裡地上的琥珀脈有多亮；從髓道傳出來的那一圈走到多遠、多強。 */
+  vein: { value: 0 }, wave: { value: new THREE.Vector2(-1, 0) },
 };
 const SWAY = `vec3 transformed = position;
   #ifdef USE_COLOR_ALPHA
@@ -49,6 +51,9 @@ const swaying = (s: THREE.WebGLProgramParametersWithUniforms): void => {
 const WHERE = `vAt = (modelMatrix *
   #ifdef USE_INSTANCING
   instanceMatrix *
+  #endif
+  #ifdef USE_BATCHING
+  batchingMatrix *
   #endif
   vec4(transformed, 1.0)).xyz;`;
 
@@ -278,9 +283,16 @@ export function ground(): THREE.MeshToonMaterial {
     float turf = (0.9 + 0.2 * soft(vAt.xz * 2.3)) * (0.94 + 0.12 * soft(vec2(vAt.x * 23.0 + 3.0 * soft(vAt.xz), vAt.z * 6.0)) * (1.0 - smoothstep(4.0, 22.0, d)));
     float wob = 1.6 * soft(vAt.xz * 0.12) + 0.5 * soft(vAt.xz * 0.9), ring = fract(vAt.y * 0.62 + wob), fine = fract(vAt.y * 3.1 + wob * 5.0 + 0.4 * soft(vAt.xz * 2.0));
     float grain = 0.82 + 0.22 * smoothstep(0.08, 0.3, ring) - 0.1 * close * (1.0 - smoothstep(0.06, 0.2, fine)) + 0.1 * soft(vec2(vAt.x + vAt.z, vAt.y * 4.0) * 1.3);
-    diffuseColor.rgb *= mix(turf, grain, steep); }`);
+    diffuseColor.rgb *= mix(turf, grain, steep);
+    if (uVein > 0.01) {
+      // 根潮：地底的琥珀脈，從髓道一圈一圈往外亮
+      float tower = distance(vAt.xz, vec2(130.0, -462.0)), w = soft(vAt.xz * 0.05) * 1.3 + soft(vAt.xz * 0.19) * 0.28, a = abs(fract(w * 2.6 + vAt.x * 0.006) - 0.5), b = abs(fract((soft(vAt.zx * 0.09 + 30.0) + soft(vAt.xz * 0.3) * 0.16) * 3.0) - 0.5);
+      float px = 0.004 + d * 0.00022, thin = 1.0 - smoothstep(0.012, 0.03 + px, a), twig = (1.0 - smoothstep(0.006, 0.02 + px, b)) * 0.5 * (1.0 - smoothstep(30.0, 110.0, d));
+      float beat = 0.3 + 0.7 * smoothstep(0.55, 1.0, sin(tower * 0.05 - uTime * 0.9)), ring = uWave.y * (1.0 - smoothstep(0.0, 26.0, abs(tower - uWave.x)));
+      totalEmissiveRadiance += vec3(1.0, 0.56, 0.16) * (thin + twig) * uVein * (beat * 0.75 + ring * 3.2) + vec3(0.9, 0.5, 0.18) * ring * 0.09;
+    } }`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HASH}\n${SOFT}`); };
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uVein = air.vein; s.uniforms.uWave = air.wave; s.uniforms.uTime = air.time; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uVein, uTime; uniform vec2 uWave;\n${HASH}\n${SOFT}`); };
   m.customProgramCacheKey = () => 'wild';
   return m;
 }

@@ -1,4 +1,5 @@
 import { BRIDGES, canal, head, CORNER, HILL, land, PARK, SIZE, SQUARE, STREETS, zoneAt, type Style } from './land.ts';
+import { outland, type Outland } from './outland.ts';
 import { beyond, GATES, RING, wild } from './wild.ts';
 import { box, gap, hits, into, type Box } from './boxes.ts';
 import { furnish, RECIPES, type Recipe } from './furnish.ts';
@@ -17,7 +18,7 @@ export interface Room { id: string; kind: string; name: string; x0: number; x1: 
 export type Roof = 'gable' | 'cross' | 'hip' | 'shed' | 'flat' | 'dome' | 'thatch' | 'steep' | 'moss';
 export interface House { style: Style; seed: number; w: number; d: number; floors: number[]; jut: number[]; lean: number; roof: Roof; side: boolean; pitch: number; wing: { s: -1 | 1; w: number; d: number; h: number } | null; turret: -1 | 0 | 1; door: number; chimney: [number, number] | null; lamp: boolean; base: number; shop: string | null; name?: string; /** 店面：門中央、窗的左右，以及室內的配色。 */ front?: { door: number; win: [number, number]; recipe: Recipe } }
 export interface Home { id: string; kind: string; x: number; y: number; z: number; yaw: number; node: string; district: string; spec: House; room?: string }
-export interface City { map: TownMap; placed: Placed[]; rooms: Room[]; homes: Home[]; names: Map<string, string>; banks: { node: string; stand: [number, number]; face: [number, number] }[]; scenes: Scenery[]; sites: Site[]; /** 三十六盞石燈。 */ stones: V3[]; landmarks: Landmark[]; /** 固定的東西有多少，之後的是當天才擺出來的。 */ fixed: number; hens: [number, number][]; paved(x: number, z: number): 'cobble' | 'flag' | 'grass' | 'dirt'; /** 離路緣多遠；負值在路上，最多 12。 */ curb(x: number, z: number): number }
+export interface City { map: TownMap; placed: Placed[]; /** 城外的小路與營地。 */ outland: Outland; rooms: Room[]; homes: Home[]; names: Map<string, string>; banks: { node: string; stand: [number, number]; face: [number, number] }[]; scenes: Scenery[]; sites: Site[]; /** 三十六盞石燈。 */ stones: V3[]; landmarks: Landmark[]; /** 固定的東西有多少，之後的是當天才擺出來的。 */ fixed: number; hens: [number, number][]; paved(x: number, z: number): 'cobble' | 'flag' | 'grass' | 'dirt'; /** 離路緣多遠；負值在路上，最多 12。 */ curb(x: number, z: number): number }
 export { SIZE } from './land.ts';
 const RAD = Math.PI / 180;
 /** 各區的樹與路燈。 */
@@ -397,5 +398,10 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     const s = zoneAt(x, z).style;
     return s === 'craft' || s === 'tower' || s === 'river' ? 'dirt' : 'grass';
   };
-  return { map, placed, rooms, homes, names, banks, scenes: [], sites, landmarks, stones, fixed: map.spots.length, hens, paved, curb };
+  // 草原門內側的雜物收掉，才走得出去
+  const jam = (x: number, z: number) => Math.abs(x - 213) < 5 && z > -6.2 && z < -3.4;
+  for (let i = placed.length - 1; i >= 0; i--) if (jam(placed[i]!.x, placed[i]!.z) && placed[i]!.kind !== 'arch') placed.splice(i, 1);
+  map.solids = map.solids.filter((s) => !(jam(s[0]!, s[2]!) && s[3]! < 0.8));
+  const out = outland(map, nearest);
+  return { map, placed, outland: out, rooms, homes, names, banks, scenes: [], sites, landmarks, stones, fixed: map.spots.length, hens, paved, curb };
 }

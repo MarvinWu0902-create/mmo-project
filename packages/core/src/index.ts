@@ -16,4 +16,6 @@ export * from './wolf.ts';
 export * from './town.ts';
 export * from './wild.ts';
 export * from './roam.ts';
+export * from './titan.ts';
 export * from './secrets.ts';
+export * from './outland.ts';
