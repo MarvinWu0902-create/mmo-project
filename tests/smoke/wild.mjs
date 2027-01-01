@@ -69,6 +69,16 @@ try {
   assert.equal(told.more, 1, '聽完路應該寫進手記'); assert.ok(told.book > 1);
   await pc.evaluate('{ const t = game.town; t.place([300, t.town.ground.height(300, 158, 99) + 27, 158], 0); t.now.y = t.city.map.land(300, 158); for (let i = 0; i < 80; i++) t.outing.update(0.05, t.now, t.eye); }');
   assert.ok(await pc.evaluate("game.town.outing.state.places > 0"), '走到望風丘應該記下來');
+  // 馱山獸：從背上被帶著走
+  const ride = await pc.evaluate(() => { const t = game.town, q = t.town.titan, c = Math.cos(q.yaw), s = Math.sin(q.yaw); t.setHour(10); q.rest = 0; t.place([q.x - 4 * s, q.y + 17, q.z - 4 * c], 0); return [q.x, q.z]; });
+  await tick(pc, 12, {}); const rode = await pc.evaluate(() => { const t = game.town, q = t.town.titan, p = t.town.player.pos; return { riding: t.town.riding, moved: [q.x, q.z], off: Math.hypot(p[0] - q.x, p[2] - q.z) }; });
+  assert.ok(rode.riding && rode.off < 9, '站在馱山獸背上要跟著走'); assert.ok(Math.hypot(rode.moved[0] - ride[0], rode.moved[1] - ride[1]) > 2, '馱山獸要在走');
+  await pc.waitForTimeout(400); await pc.screenshot({ path: `${shots}wild-ride.png` }); await load(pc, '獸背上', 650, 2000000);
+  // 入夜：營火邊有人，根潮會經過
+  const camp = await pc.evaluate(() => { const t = game.town, c = t.city.outland.camps[0]; t.setHour(22.2); t.place([c.x, t.city.map.land(c.x, c.z + 12), c.z + 12], 0, -0.1); for (let i = 0; i < 40; i++) t.advance(0.05, true); return t.town.residents.filter((r) => t.city.outland.camps.some((q) => Math.hypot(q.x - r.pos[0], q.z - r.pos[2]) < 9)).length; });
+  assert.ok(camp >= 4, `夜裡的營火邊應該有人，現在 ${camp} 位`);
+  await pc.evaluate('{ const t = game.town; t.surge = Math.hypot(t.now.x - 130, t.now.z + 462) - 30; t.surgeHour = Math.floor(t.town.hour); }'); await pc.waitForFunction('!!game.town.done.has("tide")', undefined, { timeout: 60000 });
+  await pc.screenshot({ path: `${shots}wild-tide.png` }); await load(pc, '夜裡營火', 650, 2000000);
   await pc.evaluate("game.town.place([300, game.town.city.map.land(300, 158), 158], 0)"); await pc.keyboard.press('KeyM'); await pc.waitForFunction("!!document.querySelector('#page:not([hidden]) canvas.map')");
   await pc.waitForTimeout(300); await pc.screenshot({ path: `${shots}wild-map.png` }); await pc.keyboard.press('Escape');
   await pc.close();

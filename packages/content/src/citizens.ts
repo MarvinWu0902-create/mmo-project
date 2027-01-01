@@ -1,6 +1,6 @@
 /** 一般居民的談話。由工作、個性、時間、天氣、交情與街坊傳聞組成，語氣依 docs/world。 */
 export interface Person { id: string; name: string; job: string; trait: string; work: string; district: string; kin: string[]; friend: string }
-export interface Scene { hour: number; rain: number; fog: number; wind: number; bond: number; times: number; parcel: string | null; badge: boolean; name(id: string): string; shop(): string; street: string; kind(id: string): string }
+export interface Scene { /** 在城外時，是在營火邊還是路上。 */ out?: 'camp' | 'road' | undefined; hour: number; rain: number; fog: number; wind: number; bond: number; times: number; parcel: string | null; badge: boolean; name(id: string): string; shop(): string; street: string; kind(id: string): string }
 export interface Line { mood: number; text: string[] }
 
 export const JOB_NAMES: Record<string, string> = { baker: '麵包師', smith: '鐵匠', herbalist: '草藥師', tailor: '裁縫', scholar: '書商', guard: '守衛', carrier: '送貨員', fisher: '漁夫', lampkeeper: '燈堂的人', gardener: '園丁', vendor: '攤販', mason: '石匠', child: '孩子', climber: '登環者', elder: '老人家' };
@@ -43,6 +43,17 @@ const TRAIT: Record<string, { first: string[]; again: string[]; close: string[] 
 };
 const THANKS: Record<string, string[]> = { warm: ['給我的？你也太客氣了。下次換我。', '我會好好留著。'], grumpy: ['……放著吧。', '幹嘛。我可沒有要謝你。……謝了。'], shy: ['這、這個，真的可以嗎？', '謝謝……我會記得的。'], chatty: ['天啊你怎麼知道我想要這個！我要跟整條街說！', '你這個人，我認了！'], dreamy: ['好像很久以前，也有人給過我一樣的東西。', '謝謝。它聞起來像早晨。'] };
 
+/** 在城外遇到時會說的話。camp 是營火邊，road 是路上。 */
+export const ABROAD: Record<'camp' | 'road', string[][]> = {
+  camp: [
+    ['火別讓它滅。滅了以後，第一個來的通常是好奇，第二個才是冷。'], ['坐啊，木頭又不收錢。', '那段有點歪的是我的位置。'], ['我數過，從這裡看得到七堆火。', '哪天晚上變成六堆，我們就會走過去看看。'],
+    ['等一下地底會亮。亮到你腳邊的時候，豎起耳朵。', '會回應的東西，平常都躲著。'], ['有人睡在馱山獸背上，醒來已經在另一頭了。', '他說那是他這輩子最貴的一段路，因為靴子還留在這裡。'], ['以前這裡坐得下十個人。', '現在也坐得下。'],
+  ],
+  road: [
+    ['馱山獸來的時候不用躲，牠會等你。', '你要上去的話，從尾巴走。牠不介意。'], ['那群風鬃只要抬頭，就是聽見你了。', '蹲低一點走，牠們會讓你看很久。'], ['看到縮成一團的圓東西別踢。', '……我知道很想踢。'],
+    ['我走這條路二十年，沒有一次一模一樣。', '路上那塊石頭，昨天在左邊。'], ['天快凝了就往火光走，總有人在那裡。'], ['你有葉翼吧？高的地方我就不陪你去了，上面有什麼回來跟我說。'],
+  ],
+};
 const pick = <T,>(a: readonly T[], n: number): T => a[((n % a.length) + a.length) % a.length]!;
 export const hail = (p: Person, s: Scene, n: number): string => { const t = TRAIT[p.trait]!; return pick(s.bond >= 4 ? t.close : s.times > 0 ? t.again : t.first, n); };
 export const thanks = (p: Person, n: number): string => pick(THANKS[p.trait]!, n);
@@ -60,6 +71,7 @@ export function converse(p: Person, s: Scene, seed: number): Line {
   if (s.bond >= 1 || p.trait === 'chatty') topics.push(pick(ABOUT, n + seed)(s.name(p.friend), s.kind(p.friend), s.shop()));
   if (p.kin.length && s.times > 0) topics.push(pick(FAMILY, n)(s.name(pick(p.kin, n))));
   topics.push(pick(JOB[p.job]!, n + 1), pick(JOB[p.job]!, n + 2));
+  if (s.out) { topics.length = 0; topics.push(...Array.from({ length: 6 }, (_, k) => ABROAD[s.out!][(k + seed) % 6]!)); }
   out.push(...pick(topics, s.times));
   return { mood, text: out.slice(0, 4) };
 }

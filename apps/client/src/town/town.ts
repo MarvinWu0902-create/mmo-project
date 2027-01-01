@@ -561,7 +561,7 @@ export class TownView {
   private endTalk(): void { if (this.telling) { this.outing.write(this.telling); this.telling = null; } if (this.chat && this.chat.line >= this.chat.talk.text.length) this.afterTalk(this.chat.id); const c = this.chat; this.chat = null; if (c) { const r = this.resident(c.id); r.asked = 0; r.talking = 0; } this.ui.talk('', ''); }
   private scene(c: Citizen): Scene {
     const t = this.town, r = t.rng;
-    return { hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, bond: this.purse.bond[c.id] ?? 0, times: this.purse.met[c.id] ?? 0, parcel: this.parcel?.item ?? null, badge: this.cue.badge, name: (id) => this.nameOf(id), kind: (id) => JOB_NAMES[this.who.get(id)?.job ?? 'elder']!, shop: () => r.pick(this.city.rooms.slice(1)).name, street: this.streetAt() };
+    return { hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, bond: this.purse.bond[c.id] ?? 0, times: this.purse.met[c.id] ?? 0, parcel: this.parcel?.item ?? null, badge: this.cue.badge, name: (id) => this.nameOf(id), kind: (id) => JOB_NAMES[this.who.get(id)?.job ?? 'elder']!, shop: () => r.pick(this.city.rooms.slice(1)).name, street: this.streetAt(), out: this.town.outside ? (this.city.outland.camps.some((q) => Math.hypot(q.x - this.now.x, q.z - this.now.z) < 12) ? 'camp' : 'road') : undefined };
   }
   private keep(): void { try { localStorage.setItem(`${KEY}-purse`, JSON.stringify(this.purse)); } catch { /* 無法儲存時只保留到離開 */ } }
 

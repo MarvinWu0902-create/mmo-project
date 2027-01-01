@@ -1,7 +1,7 @@
 import { beyond, biome, foot, fromTitan, GARDEN, land, noise, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { many } from '../look.ts';
+import { air, many } from '../look.ts';
 import { shape } from './gear.ts';
 import { Mason, mix, type V } from './masonry.ts';
 
@@ -29,7 +29,7 @@ class TitanView {
       const T: [number, number, number][] = [[10.4, -10, 3.3], [8.2, -13.5, 2.75], [6, -17, 2.2], [4.1, -20.5, 1.7], [2.2, -24, 1.2], [1.25, -27, 0.85], [0.3, -30, 0.5]];
       for (let j = 0; j + 1 < T.length; j++) for (let i = 0; i < 12; i++) { const f = ([y, z, r]: [number, number, number], k: number): V => { const g = (k / 12) * TAU; return [Math.cos(g) * r, y + Math.sin(g) * r, z]; }, top = Math.sin(((i + 0.5) / 12) * TAU) > 0.4; m.face([f(T[j + 1]!, i), f(T[j]!, i), f(T[j]!, i + 1), f(T[j + 1]!, i + 1)], top ? mix('#8a8f4a', '#756a5e', m.r.next() * 0.5) : mix(skin(i + j), '#4f463f', 0.1)); }
       // 小草與小徑旁的花
-      for (let i = 0; i < 170; i++) { const g = m.r.range(0, TAU), q = Math.sqrt(m.r.next()) * 0.86, x = Math.sin(g) * q * 11, z = Math.cos(g) * q * 11, y = 12.6 + Math.sqrt(1 - q * q) * 3.96, l = m.r.range(0.25, 0.6), b = m.r.range(0, 6), u = Math.cos(b) * 0.05, v = Math.sin(b) * 0.05, c = i % 9 === 0 ? '#f0b8c4' : mix('#b8a84a', '#8f9c46', m.r.next()), p: V[] = [[x - u, y - 0.05, z - v], [x + u, y - 0.05, z + v], [x + m.r.range(-0.15, 0.15), y + l, z + m.r.range(-0.15, 0.15)]]; m.face(p, c, 0, 'toon', [0, 0, 0.4]); m.face([...p].reverse(), c, 0, 'toon', [0.4, 0, 0]); }
+      for (let i = 0; i < 460; i++) { const g = m.r.range(0, TAU), q = Math.sqrt(m.r.next()) * 0.9, x = Math.sin(g) * q * 11, z = Math.cos(g) * q * 11, y = 12.6 + Math.sqrt(1 - q * q) * 3.96, l = m.r.range(0.14, 0.42), b = m.r.range(0, 6), u = Math.cos(b) * 0.05, v = Math.sin(b) * 0.05, c = i % 9 === 0 ? '#f0b8c4' : mix('#b8a84a', '#8f9c46', m.r.next()), p: V[] = [[x - u, y - 0.05, z - v], [x + u, y - 0.05, z + v], [x + m.r.range(-0.15, 0.15), y + l, z + m.r.range(-0.15, 0.15)]]; m.face(p, c, 0, 'toon', [0, 0, 0.4]); m.face([...p].reverse(), c, 0, 'toon', [0.4, 0, 0]); }
       for (const g of GARDEN) {
         const q = Math.hypot(g.x, g.z) / 11, y = 12.6 + Math.sqrt(1 - q * q) * 3.96;
         m.at(g.x, y, g.z, () => {
@@ -117,7 +117,8 @@ export class Roamers {
     for (const m of Object.values(X)) m.count = 0;
     const p = town.player, noisy = p.crouched > 0.5 ? 6 : Math.hypot(p.vel[0], p.vel[2]) > 4 || p.mode === 'glide' ? 19 : 12;
     // ---- 營火：晚上火大，白天只剩一縷煙 ----
-    if (out > 0.01) for (const q of this.camps) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d > 520) continue; const y = wild(q.x, q.z), k = (0.45 + night * 0.75) * (1 - town.rain * 0.5); if (d < 260) for (let i = 0; i < 4; i++) { const f = 1 + 0.25 * Math.sin(this.t * (9 + i * 2.3) + i * 2 + q.x); set(X.flame, q.x + Math.cos(i * 2.1) * 0.12 * (i ? 1 : 0), y + 0.1, q.z + Math.sin(i * 2.1) * 0.12 * (i ? 1 : 0), 0.1 * Math.sin(this.t * 5 + i), i, 0.1 * Math.cos(this.t * 4 + i), [k * (i ? 0.7 : 1.15), k * f * (i ? 0.8 : 1.3), k * (i ? 0.7 : 1.15)]); } const n = this.low ? 6 : 11; for (let i = 0; i < n; i++) { const u = (this.t * 0.045 + i / n) % 1, w = town.wind * 9 * u * u; set(X.puff, q.x + w + Math.sin(i * 3 + this.t * 0.3) * 0.8 * u, y + 1 + u * 19, q.z + w * 0.4 + Math.cos(i * 2.2 + this.t * 0.24) * 0.8 * u, u * 2, i, 0, (0.35 + u * 2.6) * Math.min(1, (1 - u) * 2.2, u * 9), night > 0.5 ? '#5a5a6a' : '#d8cfc4'); } }
+    let hot = 140; air.fire.value.w = 0;
+    if (out > 0.01) for (const q of this.camps) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d > 520) continue; if (d < hot) { hot = d; air.fire.value.set(q.x, q.z, wild(q.x, q.z) + 0.5, (0.12 + night * 1.5) * (1 - town.rain * 0.5)); } const y = wild(q.x, q.z), k = (0.45 + night * 0.75) * (1 - town.rain * 0.5); if (d < 260) for (let i = 0; i < 4; i++) { const f = 1 + 0.25 * Math.sin(this.t * (9 + i * 2.3) + i * 2 + q.x); set(X.flame, q.x + Math.cos(i * 2.1) * 0.12 * (i ? 1 : 0), y + 0.1, q.z + Math.sin(i * 2.1) * 0.12 * (i ? 1 : 0), 0.1 * Math.sin(this.t * 5 + i), i, 0.1 * Math.cos(this.t * 4 + i), [k * (i ? 0.7 : 1.15), k * f * (i ? 0.8 : 1.3), k * (i ? 0.7 : 1.15)]); } const n = this.low ? 6 : 11; for (let i = 0; i < n; i++) { const u = (this.t * 0.045 + i / n) % 1, w = town.wind * 9 * u * u; set(X.puff, q.x + w + Math.sin(i * 3 + this.t * 0.3) * 0.8 * u, y + 1 + u * 19, q.z + w * 0.4 + Math.cos(i * 2.2 + this.t * 0.24) * 0.8 * u, u * 2, i, 0, (0.35 + u * 2.6) * Math.min(1, (1 - u) * 2.2, u * 9), night > 0.5 ? '#5a5a6a' : '#d8cfc4'); } }
     if (out > 0.02) {
       // ---- 獸群：整群一起移動，一起逃 ----
       for (const h of this.herds) {
