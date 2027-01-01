@@ -1,4 +1,4 @@
-import type { Rng } from '@hengmu/core';
+import { Rng } from '@hengmu/core';
 import * as THREE from 'three';
 
 export type V = [number, number, number];
@@ -17,7 +17,9 @@ export class Mason {
   private readonly out = new THREE.Vector3();
   /** 整棟往旁邊歪多少。 */
   lean = 0;
-  constructor(readonly r: Rng, readonly fine: boolean) {}
+  constructor(public r: Rng, readonly fine: boolean) {}
+  /** 換一組亂數做事；裡面用掉多少次都不影響後面，所以中級與細級的窗戶花盆會一模一樣。 */
+  fork(run: () => void): void { const keep = this.r; this.r = new Rng(keep.int(0, 1e9)); run(); this.r = keep; }
   /** 在新的座標裡做事：平移後繞 Y、X、Z 轉。 */
   at(x: number, y: number, z: number, run: () => void, ry = 0, rx = 0, rz = 0): void {
     const keep = this.m;

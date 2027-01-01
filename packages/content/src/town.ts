@@ -69,6 +69,7 @@ export const DEEDS: Record<string, Deed> = {
   sit: { label: '坐下', name: '坐下' },
   scene: { label: '看看', name: '湊熱鬧' },
   help: { label: '幫忙', name: '街頭幫手' },
+  hush: { label: '聽', name: '路過聽見' },
   curio: { label: '湊近看', name: '店裡的怪東西' },
   landmark: { label: '細看', name: '地標' },
   feast: { label: '過節', name: '過節' },

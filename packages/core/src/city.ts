@@ -19,6 +19,9 @@ export interface Home { id: string; kind: string; x: number; y: number; z: numbe
 export interface City { map: TownMap; placed: Placed[]; rooms: Room[]; homes: Home[]; names: Map<string, string>; banks: { node: string; stand: [number, number]; face: [number, number] }[]; scenes: Scenery[]; sites: Site[]; /** 三十六盞石燈。 */ stones: V3[]; landmarks: Landmark[]; /** 固定的東西有多少，之後的是當天才擺出來的。 */ fixed: number; hens: [number, number][]; paved(x: number, z: number): 'cobble' | 'flag' | 'grass' | 'dirt'; /** 離路緣多遠；負值在路上，最多 12。 */ curb(x: number, z: number): number }
 export { SIZE } from './land.ts';
 const RAD = Math.PI / 180;
+/** 各區的樹與路燈。 */
+export const SPECIES: Record<Style, string[]> = { gate: ['tree', 'tree', 'birch'], craft: ['maple', 'maple', 'birch'], river: ['willow', 'willow', 'poplar'], lamp: ['blossom', 'blossom', 'birch'], wheat: ['poplar', 'tree', 'blossom', 'poplar'], root: ['pine', 'pine', 'tree'], tower: ['maple', 'birch', 'pine'] };
+export const LAMPS: Record<Style, string> = { gate: 'lamp', craft: 'lampcraft', river: 'lampriver', lamp: 'lamphill', wheat: 'lampfarm', root: 'lamproot', tower: 'lamptower' };
 export { into } from './boxes.ts';
 const ROOFS: Record<Style, [Roof, number][]> = {
   gate: [['gable', 5], ['cross', 3], ['hip', 2], ['steep', 1]], craft: [['shed', 4], ['gable', 3], ['flat', 1], ['cross', 2]], river: [['steep', 6], ['gable', 2], ['cross', 2]],
@@ -290,7 +293,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     put('chapel', x, z - 0.5, 0);
     const n = nearest(165, -18), e = node('chapelE', x + 7.4, z + 6.5), w = node('chapelW', x - 7.4, z + 6.5), f = node('chapelN', x, z + 8.6);
     link(f, e); link(f, w); link(f, n);
-    for (const s of [-1, 1]) { put('bench', x + s * 9.5, z + 1, -s * 90); put('banner', x + s * 3.4, z + 8, 90); put('tree', x + s * 10, z - 7, r.range(0, 360), 0, 0.9, r.next()); put('planter', x + s * 7.6, z + 9.6, 0); }
+    for (const s of [-1, 1]) { put('bench', x + s * 9.5, z + 1, -s * 90); put('banner', x + s * 3.4, z + 8, 90); put('blossom', x + s * 10, z - 7, r.range(0, 360), 0, 0.9, r.next()); put('planter', x + s * 7.6, z + 9.6, 0); }
   }
   // ---- 根鬚園 ----
   {
@@ -303,7 +306,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     const lane = (x: number, z: number) => Math.min(...lanes.map(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(ax + dx * t - x, az + dz * t - z); }));
     const open = (x: number, z: number, g: number) => Math.hypot(x - cx, z - cz) > 5.6 + g && Math.hypot(x - cx, z - cz) < PARK.r - g && lane(x, z) > 1.3 + g && curb(x, z) > 0.2 + g && Math.hypot(x - 178, z - 84) > 4 + g;
     const trees: [number, number][] = [];
-    for (let i = 0; i < 700 && trees.length < 26; i++) { const x = cx + r.range(-21, 21), z = cz + r.range(-21, 21); if (!open(x, z, 0.6) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 2.9)) continue; trees.push([x, z]); put('tree', x, z, r.range(0, 360), 0, r.range(0.6, 1.4), r.next()); }
+    for (let i = 0; i < 700 && trees.length < 26; i++) { const x = cx + r.range(-21, 21), z = cz + r.range(-21, 21); if (!open(x, z, 0.6) || trees.some(([a, b]) => Math.hypot(a - x, b - z) < 2.9)) continue; trees.push([x, z]); put(r.pick(['tree', 'tree', 'blossom', 'birch', 'willow', 'maple']), x, z, r.range(0, 360), 0, r.range(0.6, 1.4), r.next()); }
     for (let k = 0; k < 5; k++) { const a = k * 1.257 + 0.6, x = cx + Math.cos(a) * 6.3, z = cz + Math.sin(a) * 6.3; if (lane(x, z) > 1.2 && trees.every(([u, v]) => Math.hypot(u - x, v - z) > 1.6)) put('bench', x, z, Math.atan2(cx - x, cz - z) / RAD); }
     for (let i = 0; i < 620; i++) { const x = cx + r.range(-21, 21), z = cz + r.range(-21, 21); if (open(x, z, 0)) map.plants.push([r.pick(['grass', 'grass', 'grass', 'clover', 'daisy', 'bellflower', 'poppy', 'fern', 'bush', 'wheatgrass', 'ambercap', 'rootfern']), +x.toFixed(2), +ground(x, z).toFixed(2), +z.toFixed(2), Math.round(r.range(0, 360)), +r.range(0.8, 1.4).toFixed(2)]); }
   }
@@ -355,7 +358,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
   // 三十六盞石燈，沿著坡道排到山頂
   { const way = STREETS.find((s) => s.name === '燈堂坡道')!; let n = 0, run = 0; way.line.forEach(([x, z], i) => { const q = way.line[i + 1]; if (!q) return; const L = Math.hypot(q[0] - x, q[1] - z); for (let k = 0; k < L && n < 36; k += 0.5) { run -= 0.5; if (run > 0) continue; const t = k / L, px = x + (q[0] - x) * t, pz = z + (q[1] - z) * t; for (const e of n % 2 ? [1, -1] : [-1, 1]) { const u = px + ((q[1] - z) / L) * e * (way.w / 2 + 0.25), v = pz - ((q[0] - x) / L) * e * (way.w / 2 + 0.25); if (curb(u, v) < 0.1 || nearDoor.some(([a, b]) => Math.hypot(a - u, b - v) < 1) || boxes.some((o) => gap(o, u, v) < 0.3)) continue; stones.push([u, ground(u, v), v]); map.solids.push([u, ground(u, v) + 0.6, v, 0.2, 0.6, 0.2, 0]); if (n % 3 === 0 && n !== 30) map.spots.push({ kind: 'lamp', pos: [u, ground(u, v) + 0.45, v], yaw: 0 }); taken.push([u, v]); n++; run = 2.7; break; } } }); }
   // 街燈只在夠寬的路上，窄巷靠窗光與燈堂的人
-  for (const s of STREETS) { if (s.w < 3.5) continue; let run = r.range(4, 12); s.line.forEach(([x, z], i) => { const q = s.line[i + 1]; if (!q) return; const L = Math.hypot(q[0] - x, q[1] - z); run -= L; if (run > 0) return; for (const e of r.next() < 0.5 ? [1, -1] : [-1, 1]) { const u = x + ((q[1] - z) / L) * e * (s.w / 2 - 0.1), v = z - ((q[0] - x) / L) * e * (s.w / 2 - 0.1); if (clear(u, v, 1.5) && curb(u, v) > -0.35 && taken.every(([a, b]) => Math.hypot(a - u, b - v) > 1.2)) { put('lamp', u, v, Math.atan2(x - u, z - v) / RAD); taken.push([u, v]); run = r.range(13, 24); return; } } }); }
+  for (const s of STREETS) { if (s.w < 3.5) continue; let run = r.range(4, 12); s.line.forEach(([x, z], i) => { const q = s.line[i + 1]; if (!q) return; const L = Math.hypot(q[0] - x, q[1] - z); run -= L; if (run > 0) return; for (const e of r.next() < 0.5 ? [1, -1] : [-1, 1]) { const u = x + ((q[1] - z) / L) * e * (s.w / 2 - 0.1), v = z - ((q[0] - x) / L) * e * (s.w / 2 - 0.1); if (clear(u, v, 1.5) && curb(u, v) > -0.35 && taken.every(([a, b]) => Math.hypot(a - u, b - v) > 1.2)) { put(LAMPS[zoneAt(u, v).style], u, v, Math.atan2(x - u, z - v) / RAD); taken.push([u, v]); run = r.range(13, 24); return; } } }); }
   // 跨街的晾衣繩與旗子：只掛在兩邊都有房子的地方
   for (const q of path) { if (q.w > 5.2 || r.next() > 0.16 || kept(q.x, q.z, 2)) continue; const st = zoneAt(q.x, q.z).style; if (st === 'lamp') continue; const near = homes.filter((h) => Math.hypot(h.x - q.x, h.z - q.z) < 9 && h.spec.floors.length > 1); if (near.length < 2) continue; const a = near[0]!, b = near.find((h) => (h.x - q.x) * (a.x - q.x) + (h.z - q.z) * (a.z - q.z) < 0); if (b) placed.push({ kind: st === 'gate' || st === 'wheat' ? 'pennants' : 'laundry', x: q.x, y: ground(q.x, q.z) + r.range(3.6, 5), z: q.z, yaw: -Math.atan2(b.z - a.z, b.x - a.x) / RAD, s: (q.w + 1.6) / 5.6 }); }
 
@@ -373,7 +376,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     if (!yard(x, z, pick[1])) continue;
     stuff.push([x, z, pick[1]]);
     if (pick[0] === 'wheel') placed.push({ kind: 'wheel', x, y: ground(x, z) + 0.1, z, yaw: r.range(0, 360), s: 1 });
-    else put(pick[0], x, z, r.range(0, 360), 0, pick[0] === 'tree' ? r.range(0.5, 1.35) : 1, pick[0] === 'tree' ? r.next() : undefined);
+    else put(pick[0] === 'tree' ? r.pick(SPECIES[zoneAt(x, z).style]) : pick[0], x, z, r.range(0, 360), 0, pick[0] === 'tree' ? r.range(0.5, 1.35) : 1, pick[0] === 'tree' ? r.next() : undefined);
     if (pick[0] === 'crops' && r.next() < 0.25 && hens.length < 26) hens.push([x + 1.6, z + 1.2]);
   }
   const GREEN: Record<Style, string[]> = { gate: ['grass', 'clover', 'daisy', 'fern'], craft: ['grass', 'grass', 'wheatgrass'], river: ['reed', 'grass', 'fern', 'clover'], lamp: ['grass', 'bellflower', 'daisy', 'bush'], wheat: ['wheatgrass', 'grass', 'poppy', 'daisy', 'clover'], root: ['fern', 'rootfern', 'ambercap', 'grass', 'fern'], tower: ['grass', 'clover', 'fern'] };

@@ -95,7 +95,7 @@ export class Ground {
   }
 
   /** 城裡鋪面以外的地方：草地與泥土。 */
-  soil?: (x: number, z: number) => 'grass' | 'dirt' | null;
+  soil?: (x: number, z: number) => 'grass' | 'dirt' | 'wood' | null;
 
   private inside(s: Solid, x: number, z: number, grow: number): boolean {
     const dx = x - s.x, dz = z - s.z;
@@ -209,6 +209,8 @@ export class Resident {
   /** 尚未計算的時間。 */
   owed = 0;
   talking = 0; hail = 0; asked = 0;
+  /** 正在跟誰聊天；cool 為聊完後多久才會再找人聊。 */
+  mate: Resident | null = null; cool = 0; private before: Doing = 'idle';
   /** 正在看玩家的程度，0 到 1。 */
   notice = 0;
   private node: string; private index = -1; private plan = -1; private stuck = 0; private wait = 0; private aside = 0; private voice = 0;
@@ -230,10 +232,17 @@ export class Resident {
   get carry(): boolean { return this.task.carry === true && this.act === 'walk'; }
   get seated(): boolean { return this.seat !== null && this.path.length === 0; }
 
+  /** 可以停下來聊天：站著閒聊，或是空著手慢慢走。 */
+  get idleTalk(): 'stand' | 'pass' | null {
+    if (!this.lane || this.mate || this.cool > 0 || this.asked > 0 || !this.task || this.task.out || this.seated) return null;
+    return this.act === 'chat' ? 'stand' : this.act === 'walk' && this.path.length > 1 && !this.task.run && !this.task.carry && !this.task.cart && this.speed > 0.4 ? 'pass' : null;
+  }
+  meet(o: Resident): void { this.mate = o; this.before = this.act; this.act = 'chat'; }
+  part(): void { if (!this.mate) return; this.mate = null; this.cool = 45 + this.town.rng.next() * 40; this.act = this.before; }
   /** 帶傘出門的人。 */
   get brolly(): boolean { return this.lane !== 0 && Math.abs(this.lane * 1000) % 10 < 5; }
   /** 新的一天：重新挑行程。昨天的座位可能已經收走。 */
-  renew(fixed: number): void { if (this.seat !== null && this.seat >= fixed) { this.seat = null; this.path = []; } this.plan = -1; if (this.task?.out) { this.from = []; this.choose(); } }
+  renew(fixed: number): void { this.part(); if (this.seat !== null && this.seat >= fixed) { this.seat = null; this.path = []; } this.plan = -1; if (this.task?.out) { this.from = []; this.choose(); } }
   /** 依時間挑選行程；天氣不好時，戶外閒坐的人會進屋。 */
   private choose(): void {
     const h = this.town.hour;
@@ -281,7 +290,7 @@ export class Resident {
     const town = this.town, p = town.player;
     if (!this.task) this.choose();
     if (this.away) { this.t += dt; if (this.t > this.task.time) this.choose(); return; }
-    this.t += dt; this.talking = Math.max(0, this.talking - dt); this.hail = Math.max(0, this.hail - dt); this.asked = Math.max(0, this.asked - dt); this.voice -= dt;
+    this.t += dt; this.talking = Math.max(0, this.talking - dt); this.hail = Math.max(0, this.hail - dt); this.asked = Math.max(0, this.asked - dt); this.cool -= dt; this.voice -= dt;
     const dx = p.pos[0] - this.pos[0], dz = p.pos[2] - this.pos[2], d = Math.hypot(dx, dz), same = Math.abs(p.pos[1] - this.pos[1]) < 1.2;
     const toward = Math.atan2(dx, dz), off = Math.abs(turn(this.yaw, toward));
     const sees = same && d < 4.2 && off < 1.9 && this.act !== 'nap' && !town.walled(this.pos, p.pos);
@@ -292,6 +301,13 @@ export class Resident {
       this.speed += (0 - this.speed) * Math.min(1, dt * 8);
       if (!this.seated) this.face(toward, dt, 5);
       this.t -= dt;
+      return;
+    }
+    if (this.mate) {
+      // 聊天：站到伸手可及的距離，看著對方
+      const o = this.mate.pos, gx = o[0] - this.pos[0], gz = o[2] - this.pos[2], g = Math.hypot(gx, gz) || 1, want = g > 1.25 ? 0.7 : g < 0.72 ? -0.4 : 0;
+      this.t -= dt; this.speed += (Math.abs(want) - this.speed) * Math.min(1, dt * 6); this.face(Math.atan2(gx, gz), dt, 5);
+      if (want) { const [x, z] = town.ground.push(this.pos[0] + (gx / g) * want * dt, this.pos[2] + (gz / g) * want * dt, this.pos[1], 1.5, 0.22); this.pos = [x, town.ground.height(x, z, this.pos[1]), z]; }
       return;
     }
     const next = this.path[0];
@@ -336,6 +352,10 @@ export class Resident {
   }
   private face(a: number, dt: number, k: number): void { this.yaw += clamp(turn(this.yaw, a), -k * dt, k * dt); }
 }
+
+/** 兩位居民的一段閒聊。turn 為目前說到第幾句，偶數由 a 說。 */
+export interface Chat { a: Resident; b: Resident; seed: number; turn: number; t: number }
+export const TURNS = 4;
 
 export interface Seat { id: string; pos: V3; yaw: number; h: number; by: string | null }
 export interface Door { id: string; pos: V3; mid: V3; yaw: number; w: number; max: number; open: boolean; k: number; hold: number }
@@ -484,7 +504,32 @@ export class Town {
       if (far < 42) r.step(dt + r.owed); else if ((this.beat + n) % 12 === 0) r.step(dt + r.owed); else { r.owed += dt; return; }
       r.owed = 0;
     });
+    this.mingle(dt);
     return this.events;
+  }
+
+  /** 附近正在進行的閒聊。 */
+  readonly chats: Chat[] = [];
+  /** 讓站著閒聊的人找到對象，也讓路過的人偶爾停下來。 */
+  private mingle(dt: number): void {
+    const near = (r: Resident) => Math.hypot(r.pos[0] - this.player.pos[0], r.pos[2] - this.player.pos[2]);
+    for (let n = this.chats.length - 1; n >= 0; n--) {
+      const c = this.chats[n]!, gone = !c.a.mate || !c.b.mate || near(c.a) > 40 || (this.rain > 0.5 && !(c.a.brolly && c.b.brolly));
+      if (c.a.asked > 0 || c.b.asked > 0) continue;
+      c.t += dt;
+      const apart = Math.hypot(c.a.pos[0] - c.b.pos[0], c.a.pos[2] - c.b.pos[2]);
+      if (c.turn < 0 ? apart < 1.4 || c.t > 4 : c.t > 3.3) { c.turn++; c.t = 0; if (c.turn < TURNS) { const r = c.turn % 2 ? c.b : c.a; r.talking = 2.1; this.say('say', r.id, r.pos); } }
+      if (gone || c.turn >= TURNS) { c.a.part(); c.b.part(); this.chats.splice(n, 1); }
+    }
+    if (this.beat % 30) return;
+    const free = this.residents.filter((r) => r.idleTalk && near(r) < 26);
+    for (const a of free) {
+      if (a.idleTalk === null || (a.idleTalk === 'pass' && this.rng.next() > 0.05)) continue;
+      let best = 3, b: Resident | null = null;
+      for (const q of free) { const d = Math.hypot(q.pos[0] - a.pos[0], q.pos[2] - a.pos[2]); if (q !== a && q.idleTalk && d < best && Math.abs(q.pos[1] - a.pos[1]) < 0.5 && !this.walled(a.pos, q.pos)) { best = d; b = q; } }
+      if (!b || (this.rain > 0.4 && !(a.brolly && b.brolly))) continue;
+      a.meet(b); b.meet(a); this.chats.push({ a, b, seed: this.rng.int(0, 1e6), turn: -1, t: 0 });
+    }
   }
 
   private walk(dt: number, i: Stroll): void {

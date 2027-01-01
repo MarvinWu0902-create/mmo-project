@@ -1,7 +1,7 @@
 import { canal, type City, type Home, type Placed, SIZE, zoneAt } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { earth, many, toon, water } from '../look.ts';
+import { earth, many, STYLES, toon, water } from '../look.ts';
 import { raise } from './houses.ts';
 
 interface Level { meshes: THREE.InstancedMesh[]; outlines: THREE.InstancedMesh[]; max: number; n: number }
@@ -41,8 +41,8 @@ export class CityView {
     const by = new Map<string, Placed[]>();
     for (const p of city.placed) (by.get(p.kind) ?? by.set(p.kind, []).get(p.kind)!).push(p);
     const rule: Record<string, { cut: number[]; r: number }> = low
-      ? { decor: { cut: [3.5, 15], r: 1 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
-      : { decor: { cut: [10, 24], r: 1 }, marks: { cut: [46, 110, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
+      ? { decor: { cut: [3.5, 15], r: 1 }, trees: { cut: [12, 75], r: 2.5 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
+      : { decor: { cut: [10, 24], r: 1 }, trees: { cut: [18, 125], r: 2.5 }, marks: { cut: [46, 110, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
     this.sets = sets;
     for (const [group, gltfs] of Object.entries(sets)) {
       for (const node of [...gltfs[0]!.scene.children]) {
@@ -78,8 +78,8 @@ export class CityView {
       const inst = new THREE.InstancedMesh(me.geometry, mat, max);
       inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       inst.frustumCulled = false; inst.count = 0;
-      inst.castShadow = mat === many.toon && i === 0 && (!this.low || name === 'tree') && !SMALL.has(name); inst.receiveShadow = mat === many.toon;
-      if (name === 'tree' && mat === many.toon) inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
+      inst.castShadow = mat === many.toon && i === 0 && (!this.low || group === 'trees') && !SMALL.has(name); inst.receiveShadow = mat === many.toon;
+      if (group === 'trees' && mat === many.toon) inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
       meshes.push(inst); this.root.add(inst);
       if (mat === many.toon && ((i === 0 && !(this.low && group !== 'goods')) || (i === 1 && !this.low && group === 'marks'))) {
         const ink = new THREE.InstancedMesh(me.geometry, many.line, max);
@@ -92,13 +92,14 @@ export class CityView {
 
   /** 地面跟著地勢起伏，分成小塊讓看不見的部分不必畫。 */
   private ground(city: City): void {
-    const N = 460, W = SIZE.x1 - SIZE.x0 + 4, x0 = SIZE.x0 - 2, z0 = SIZE.z0 - 2, D = SIZE.z1 - SIZE.z0 + 4, px = new Uint8Array(N * N * 4), land = city.map.land!;
+    const N = 460, W = SIZE.x1 - SIZE.x0 + 4, x0 = SIZE.x0 - 2, z0 = SIZE.z0 - 2, D = SIZE.z1 - SIZE.z0 + 4, px = new Uint8Array(N * N * 4), kd = new Uint8Array(N * N * 4), land = city.map.land!;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = x0 + ((i + 0.5) / N) * W, z = z0 + ((j + 0.5) / N) * D, k = (j * N + i) * 4, near = city.curb(x, z), kind = city.paved(x, z), s = zoneAt(x, z).style;
-      px[k] = Math.max(0, Math.min(255, (near / 8 + 0.5) * 255)); px[k + 1] = kind === 'flag' ? 255 : 0; px[k + 2] = s === 'craft' || s === 'tower' || s === 'river' ? 255 : 0; px[k + 3] = s === 'wheat' || s === 'gate' ? 190 : s === 'lamp' ? 90 : 0;
+      kd[k] = STYLES.indexOf(s) * 30; kd[k + 3] = 255; px[k] = Math.max(0, Math.min(255, (near / 8 + 0.5) * 255)); px[k + 1] = kind === 'flag' ? 255 : 0; px[k + 2] = s === 'craft' || s === 'tower' || s === 'river' ? 255 : 0; px[k + 3] = s === 'wheat' || s === 'gate' ? 190 : s === 'lamp' ? 90 : 0;
     }
     const map = new THREE.DataTexture(px, N, N); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true;
-    const mat = earth(map, new THREE.Vector4(x0, z0, W, D)), step = this.low ? 1.5 : 1, block = 24, n = block / step;
+    const kind = new THREE.DataTexture(kd, N, N); kind.magFilter = kind.minFilter = THREE.NearestFilter; kind.needsUpdate = true;
+    const mat = earth(map, kind, new THREE.Vector4(x0, z0, W, D)), step = this.low ? 1.5 : 1, block = 24, n = block / step;
     for (let bx = x0; bx < x0 + W; bx += block) for (let bz = z0; bz < z0 + D; bz += block) {
       const p: number[] = [], nn: number[] = [], ix: number[] = [], e = 0.4;
       for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = bx + i * step, z = bz + j * step, v = new THREE.Vector3(land(x - e, z) - land(x + e, z), e * 2, land(x, z - e) - land(x, z + e)).normalize(); p.push(x, land(x, z), z); nn.push(v.x, v.y, v.z); }
@@ -122,7 +123,7 @@ export class CityView {
   }
 
   // ---- 房屋：遠處共用一份簡單的外形，走近才蓋出細節 ----
-  private readonly homes: { h: Home; id: number; pane: number; lit: number; near: THREE.Group | null; d: number; r: number }[] = [];
+  private readonly homes: { h: Home; id: number; pane: number; lit: number; near: THREE.Group | null; fine: boolean; d: number; r: number }[] = [];
   private far!: THREE.BatchedMesh; private panes!: THREE.BatchedMesh;
   private street(city: City): void {
     const rough = city.homes.map((h) => { const m = raise(h.spec, false), turn = M.clone().compose(P.set(h.x, h.y, h.z), Q.setFromAxisAngle(UP, (h.yaw * Math.PI) / 180), S.set(1, 1, 1)); return { body: m.geometry('toon')!.applyMatrix4(turn), glass: m.geometry('glass')?.applyMatrix4(turn) ?? null }; });
@@ -133,11 +134,11 @@ export class CityView {
     };
     const a = batch(rough.map((q) => q.body), many.toon), c = batch(rough.map((q) => q.glass), many.glass);
     a.b.receiveShadow = true; this.far = a.b; this.panes = c.b;
-    city.homes.forEach((h, i) => this.homes.push({ h, id: a.ids[i]!, pane: c.ids[i]!, lit: 0, near: null, d: 0, r: Math.hypot(h.spec.w, h.spec.d) / 2 }));
+    city.homes.forEach((h, i) => this.homes.push({ h, id: a.ids[i]!, pane: c.ids[i]!, lit: 0, near: null, fine: false, d: 0, r: Math.hypot(h.spec.w, h.spec.d) / 2 }));
   }
   /** 蓋好一棟細緻的房子。 */
-  private build(h: Home): THREE.Group {
-    const m = raise(h.spec, true), g = new THREE.Group();
+  private build(h: Home, fine: boolean): THREE.Group {
+    const m = raise(h.spec, true, !fine), g = new THREE.Group();
     for (const tag of ['toon', 'glass', 'clear', 'glow'] as const) {
       const geo = m.geometry(tag);
       if (!geo) continue;
@@ -152,17 +153,18 @@ export class CityView {
   /** 立刻蓋好附近所有細節，換地方時用。 */
   warm(eye: THREE.Vector3): void { for (let i = 0; i < 60; i++) if (!this.blocks(eye)) return; }
   private blocks(eye: THREE.Vector3): boolean {
-    const reach = (this.low ? 19 : 40) * this.detail, ink = this.low ? 8 : 24;
+    const reach = (this.low ? 19 : 40) * this.detail, ink = this.low ? 8 : 18, close = this.low ? 1 : 8;
     let todo: (typeof this.homes)[number] | null = null;
+    const drop = (q: (typeof this.homes)[number]) => { for (const o of q.near!.children) (o as THREE.Mesh).geometry.dispose(); this.root.remove(q.near!); q.near = null; };
     for (const q of this.homes) {
       q.d = Math.hypot(q.h.x - eye.x, q.h.z - eye.z) - q.r;
       const on = q.d < reach * (q.near ? 1.08 : 1);
-      if (on && !q.near && (!todo || q.d < todo.d)) todo = q;
+      if (on && (!q.near || (!q.fine && q.d < close) || (q.fine && q.d > close * 1.8)) && (!todo || q.d < todo.d)) todo = q;
       const show = on && q.near !== null;
-      if (q.near) { q.near.visible = show; for (const o of q.near.children) { if (o.name === 'ink') o.visible = q.d < ink; else if (o.castShadow || (o as THREE.Mesh).material === many.toon) o.castShadow = q.d < 18; } if (q.d > reach * 2.2) { for (const o of q.near.children) (o as THREE.Mesh).geometry.dispose(); this.root.remove(q.near); q.near = null; } }
+      if (q.near) { q.near.visible = show; for (const o of q.near.children) { if (o.name === 'ink') o.visible = q.d < ink; else if (o.castShadow || (o as THREE.Mesh).material === many.toon) o.castShadow = q.d < 18; } if (q.d > reach * 2.2) drop(q); }
       this.far.setVisibleAt(q.id, !show); if (q.pane >= 0) this.panes.setVisibleAt(q.pane, !show);
     }
-    if (todo) { todo.near = this.build(todo.h); this.root.add(todo.near); }
+    if (todo) { const fine = todo.d < close * (todo.near && todo.fine ? 1.8 : 1), made = this.build(todo.h, fine); if (todo.near) drop(todo); todo.near = made; todo.fine = fine; this.root.add(todo.near); }
     return todo !== null;
   }
 

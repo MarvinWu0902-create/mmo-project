@@ -1,5 +1,5 @@
-import { converse, CURIOS, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -81,7 +81,7 @@ export class TownView {
     for (const c of people) this.who.set(c.id, c);
     const folk = Object.keys(LIVES).map((id) => cast.people.find((p) => p.id === id)!);
     const files = [`inn${q}`, `inn-in${q}`, `street${q}`, `yard${q}`, 'things', 'plants', ...folk.map((p) => `person-${p.id}`), ...folk.map((p) => `hair-${cast.hair.indexOf(p.hair)}`), ...cast.people.map((p) => `person-${p.id}-lod1`), ...cast.hair.map((_, i) => `hair-${i}-lod1`), 'figures',
-      'city-decor', 'city-decor-lod1', 'city-marks', 'city-marks-lod1', 'city-marks-lod2', 'city-goods', 'city-goods-lod1', ...(low ? [] : ['inn-lod1', 'street-lod1', 'yard-lod1'])]
+      'city-decor', 'city-decor-lod1', 'city-marks', 'city-marks-lod1', 'city-marks-lod2', 'city-goods', 'city-goods-lod1', 'city-trees', 'city-trees-lod1', ...(low ? [] : ['inn-lod1', 'street-lod1', 'yard-lod1'])]
       .filter((n) => !low || !['city-decor', 'city-marks'].includes(n));
     let n = 0;
     const got = await Promise.all(files.map((f) => loader.loadAsync(`${base}${f}.glb`).then((g) => { progress(++n, files.length); return g; })));
@@ -91,7 +91,7 @@ export class TownView {
     this.town = new Town(this.map, 7, this.city.rooms, people);
     try { const d = Number(localStorage.getItem(`${KEY}-day`)); if (Number.isInteger(d) && d > 0 && d < 1e6) this.town.day = d; } catch { /* 從第一天開始 */ }
     const props = openDay(this.city, this.parts, people, this.town, this.town.day);
-    this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return 'dirt'; const k = this.city.paved(x, z); return k === 'grass' || k === 'dirt' ? k : null; };
+    this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return 'dirt'; const k = this.city.paved(x, z), s = zoneAt(x, z).style; return k === 'grass' || k === 'dirt' ? k : k === 'flag' ? null : s === 'river' ? 'wood' : s === 'wheat' || s === 'root' ? 'dirt' : null; };
     for (let i = 0; i < 4; i++) {
       const g = got[i]!.scene;
       dress(g, { see: i < 2, outline: !(low && i === 3) });
@@ -124,7 +124,7 @@ export class TownView {
     const extra = (): { mug: THREE.Object3D; broom: THREE.Object3D; box: THREE.Object3D; cloth: THREE.Object3D; spear: THREE.Object3D } => ({ mug: copy('mug'), broom: copy('broom'), box: copy('box'), cloth: copy('cloth'), spear: copy('spear') });
     this.crowd = new Crowd(this.root, people, new Map(cast.people.map((p) => [p.id, file(`person-${p.id}-lod1`)])), cast.hair.map((_, k) => file(`hair-${k}-lod1`)), eyes, await tex('mouth'), file('figures'), extra, low);
     const set = (n: string, k: number[]) => k.map((q) => file(`city-${n}${q ? `-lod${q}` : ''}`));
-    this.cityView = new CityView(this.city, low ? { decor: set('decor', [1, 1]), marks: set('marks', [1, 1, 2]), goods: set('goods', [0, 1]) } : { decor: set('decor', [0, 1]), marks: set('marks', [0, 1, 2]), goods: set('goods', [0, 1]) }, low);
+    this.cityView = new CityView(this.city, low ? { decor: set('decor', [1, 1]), marks: set('marks', [1, 1, 2]), goods: set('goods', [0, 1]), trees: set('trees', [0, 1]) } : { decor: set('decor', [0, 1]), marks: set('marks', [0, 1, 2]), goods: set('goods', [0, 1]), trees: set('trees', [0, 1]) }, low);
     this.root.add(this.cityView.root); this.cityView.today(props);
     const bed = this.map.spots.find((s) => s.kind === 'cat')!;
     this.cat = new Cat(this.root, copy, v(...bed.pos));
@@ -170,7 +170,7 @@ export class TownView {
     this.input.yaw = -0.28; this.input.pitch = 0.05;
     void this.ambience();
   }
-  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
+  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { for (const b of this.bubbles) b.hidden = true; air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
 
   private async ambience(): Promise<void> {
     if (this.loops.wind) return;
@@ -213,7 +213,7 @@ export class TownView {
     this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
-    this.bustle(g); this.mend(g);
+    this.bustle(g); this.mend(g); this.overhear();
     this.cityView.update(g, this.eye, this.input.yaw, t.wind);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
@@ -449,6 +449,34 @@ export class TownView {
     this.done.add(k);
     try { localStorage.setItem(KEY, JSON.stringify([...this.done])); } catch { /* 無法儲存時只保留到離開 */ }
     this.ui.found(this.done.size, Object.keys(DEEDS).length, DEEDS[k]!.name);
+  }
+
+  // ---- 聽見別人聊天 ----
+  private readonly bubbles: HTMLElement[] = []; private readonly scripts = new WeakMap<Chat, string[]>();
+  /** 走近正在聊天的人，對話會浮在說話的人頭上。 */
+  private overhear(): void {
+    if (!this.bubbles.length) for (let i = 0; i < 2; i++) { const p = document.createElement('p'); p.className = 'hush'; p.hidden = true; document.getElementById('hud')!.append(p); this.bubbles.push(p); }
+    const t = this.town, far = this.low ? 5 : 6.5, cam = this.stage.camera, w = innerWidth, h = innerHeight;
+    const list = this.chat || this.motion ? [] : t.chats.filter((c) => c.turn >= 0 && c.turn < TURNS).map((c) => { const r = c.turn % 2 ? c.b : c.a; return { c, r, d: Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) }; }).filter((q) => q.d < far && !t.walled(t.player.pos, q.r.pos)).sort((a, b) => a.d - b.d);
+    this.bubbles.forEach((el, i) => {
+      const q = this.low && i ? undefined : list[i], at = q && v(q.r.pos[0], q.r.pos[1] + this.who.get(q.r.id)!.life.tall + 0.24, q.r.pos[2]).project(cam);
+      if (!q || !at || at.z > 1 || Math.abs(at.x) > 0.95) { el.hidden = true; return; }
+      const say = this.lines(q.c)[q.c.turn]!;
+      if (el.textContent !== say) el.textContent = say;
+      el.hidden = false; this.mark('hush');
+      const half = Math.min(w * 0.3, 20 + say.length * 8.5), x = THREE.MathUtils.clamp(((at.x + 1) / 2) * w, half + 8, w - half - 8), y = THREE.MathUtils.clamp(((1 - at.y) / 2) * h, 104, h * 0.62);
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+      el.style.opacity = String(Math.min(1, (far - q.d) * 0.9 + 0.15));
+    });
+  }
+  private lines(c: Chat): string[] {
+    let s = this.scripts.get(c);
+    if (!s) {
+      const a = this.who.get(c.a.id)!, b = this.who.get(c.b.id)!, t = this.town, all = [...this.who.values()], other = this.who.get(a.friend), who = other && other !== b ? other : all[c.seed % all.length]!;
+      s = gossip({ a, b, kin: a.kin.includes(b.id), hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, feast: feastOf(t.day), helped: [...new Set([...this.helped].map((id) => this.city.scenes.find((q) => q.id === id)?.kind).filter((q) => q !== undefined))], who: who.name, craft: JOB_NAMES[who.job]!, shop: this.city.rooms[1 + (c.seed % (this.city.rooms.length - 1))]!.name, street: STREETS[c.seed % STREETS.length]!.name }, c.seed);
+      this.scripts.set(c, s);
+    }
+    return s;
   }
 
   // ---- 對話 ----

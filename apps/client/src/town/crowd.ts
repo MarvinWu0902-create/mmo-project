@@ -4,6 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { many } from '../look.ts';
 import { hat, shape } from './gear.ts';
+import { wear } from './wear.ts';
 import { beat, Person, type Props } from './person.ts';
 
 const LOOKS = ['heling', 'climber', 'shiqiu', 'azhen', 'youan', 'shizhu', 'muchuan', 'dengsui', 'zhudan', 'yadou'];
@@ -75,6 +76,7 @@ export class Crowd {
     const eyes = this.eyes[(LOOKS.indexOf(c.look) + Math.floor(c.hue * 4)) % 4]!.clone(), mouth = this.mouth.clone(), b = copy(body);
     this.dye(b.scene, c);
     const top = copy(hair), p = new Person(this.scene, b, top, eyes, mouth, c.color, c.life.tall, this.props());
+    wear(c, b.scene);
     p.mood = MOOD[c.trait]!;
     p.armed = c.job === 'guard';
     p.root.scale.set(c.build, 1, c.build);

@@ -17,7 +17,8 @@ const BOOK: Record<House['style'], { base: Wall[]; up: Wall[]; paint: string[]; 
 const FLOWERS = ['#e0623a', '#f0c04a', '#d87aa0', '#f4ead8', '#9a7ac8', '#e84f5a'], LEAF = ['#5f7a3a', '#7a8f42', '#4f6a3c'];
 interface Hole { x0: number; x1: number; y0: number; y1: number }
 
-export function raise(h: House, fine: boolean): Mason {
+/** mid：走近前的中級，瓦片較大、石塊較少，其他全部相同。 */
+export function raise(h: House, fine: boolean, mid = false): Mason {
   const r = new Rng(h.seed), m = new Mason(new Rng(h.seed + 7), fine), B = BOOK[h.style];
   m.lean = h.lean;
   const paint = r.pick(B.paint), paint2 = r.next() < 0.45 ? r.pick(B.paint) : paint, stone = r.pick(B.stone), roofC = mix(r.pick(B.roof), r.pick(B.roof), 0.3), trim = r.pick(B.trim), accent = r.pick(B.accent), dark = mix(trim, '#1c1418', 0.4);
@@ -28,7 +29,8 @@ export function raise(h: House, fine: boolean): Mason {
   // ---- 零件 ----
   const hit = (q: Hole[], x0: number, x1: number, y0: number, y1: number) => q.some((o) => x1 > o.x0 && x0 < o.x1 && y1 > o.y0 && y0 < o.y1);
   /** 一面牆。座標：x 橫、y 由牆腳往上、z 朝外。 */
-  const wall = (w: number, hh: number, kind: Wall, color: string, holes: Hole[], front: boolean, gable = 0): void => {
+  const wall = (...a: Parameters<typeof wall0>): void => m.fork(() => wall0(...a));
+  const wall0 = (w: number, hh: number, kind: Wall, color: string, holes: Hole[], front: boolean, gable = 0): void => {
     const c = kind === 'stone' ? stone : kind === 'logs' ? mix(color, trim, 0.25) : color, lo = mix(c, '#3a2a2c', grime + 0.1);
     const pts: V[] = gable ? [[-w / 2, 0, 0], [w / 2, 0, 0], [w / 2, hh, 0], [0, hh + gable, 0], [-w / 2, hh, 0]] : [[-w / 2, 0, 0], [w / 2, 0, 0], [w / 2, hh, 0], [-w / 2, hh, 0]];
     const big = holes.find((o) => o.y0 < 0);
@@ -39,7 +41,7 @@ export function raise(h: House, fine: boolean): Mason {
     }
     const wide = (y: number) => (y <= hh ? w : w * Math.max(0, 1 - (y - hh) / (gable || 1))), R = m.r, tall = hh + gable;
     if (kind === 'stone' || kind === 'brick' || kind === 'ashlar') {
-      const rh = kind === 'stone' ? 0.3 : kind === 'brick' ? 0.13 : 0.42, keep = kind === 'stone' ? 0.62 : kind === 'brick' ? (front ? 0.3 : 0.12) : 0.16;
+      const rh = kind === 'stone' ? 0.3 : kind === 'brick' ? 0.13 : 0.42, keep = (kind === 'stone' ? 0.62 : kind === 'brick' ? (front ? 0.3 : 0.12) : 0.16) * (mid ? 0.4 : 1);
       for (let y = 0.04; y + rh < tall; y += rh) { const W = wide(y + rh); for (let x = -W / 2 + 0.02 + R.range(0, 0.15); x < W / 2 - 0.2;) { const l = kind === 'stone' ? R.range(0.3, 0.72) : kind === 'brick' ? 0.27 : R.range(0.6, 1), e = Math.min(x + l, W / 2); if (R.next() < keep && !hit(holes, x, e, y, y + rh)) m.box((x + e) / 2, y + rh / 2, 0.016, e - x - 0.025, rh - 0.025, 0.05, mix(c, R.pick(['#6a5a66', '#e0c8a0', '#7a8078', '#8a4f3a']), R.range(0.05, 0.3)), 0.04, 'flrt'); x = e; } }
     } else if (kind === 'planks') {
       for (let x = -w / 2; x < w / 2 - 0.05;) { const l = R.range(0.16, 0.3), e = Math.min(x + l, w / 2), y1 = gable ? hh + gable * (1 - Math.abs((x + e) / 2) / (w / 2)) : hh, cut = holes.filter((o) => e > o.x0 && x < o.x1).sort((a, b) => a.y0 - b.y0); let y = 0; for (const o of [...cut, { y0: y1, y1: y1 }]) { if (o.y0 - y > 0.1) m.box((x + e) / 2, (y + o.y0) / 2, 0.01, e - x - 0.02, o.y0 - y, 0.03 + R.range(0, 0.02), c, 0.12, 'flr'); y = Math.max(y, o.y1); } x = e; }
@@ -105,7 +107,8 @@ export function raise(h: House, fine: boolean): Mason {
 
   // ---- 屋頂 ----
   /** 在四個角之間鋪瓦；a、b 為簷口，c、d 為屋脊。 */
-  const slope = (a: V, b: V, c: V, d: V, color: string, kind: 'tile' | 'thatch' | 'slate' | 'plank'): void => {
+  const slope = (...a: Parameters<typeof slope0>): void => m.fork(() => slope0(...a));
+  const slope0 = (a: V, b: V, c: V, d: V, color: string, kind: 'tile' | 'thatch' | 'slate' | 'plank'): void => {
     const sag = h.style === 'root' ? 0.22 : h.style === 'gate' || h.style === 'tower' ? 0.07 : 0, P = (u: number, t: number, up: number): V => { const q = (i: 0 | 1 | 2) => (a[i] + (b[i] - a[i]) * u) * (1 - t) + (d[i] + (c[i] - d[i]) * u) * t; return [q(0) + nn[0] * up, q(1) + nn[1] * up - sag * Math.sin(Math.PI * u) * (0.3 + 0.7 * t), q(2) + nn[2] * up]; };
     const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] + c[0] - a[0] - b[0], d[1] + c[1] - a[1] - b[1], d[2] + c[2] - a[2] - b[2]], cr: V = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!], ln = Math.hypot(...cr) || 1, nn: V = [cr[0] / ln, cr[1] / ln, cr[2] / ln];
     const L = Math.hypot(...(e1 as V)), S = Math.hypot(...(e2 as V)) / 2, R = m.r;
@@ -113,16 +116,16 @@ export function raise(h: House, fine: boolean): Mason {
     m.face([P(0, 0, 0), P(0.5, 0, 0), P(0.5, 1, 0), P(0, 1, 0)], mix(color, '#201820', 0.45)); m.face([P(0.5, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0.5, 1, 0)], mix(color, '#201820', 0.45));
     m.face([P(0, 1, -0.03), P(1, 1, -0.03), P(1, 0, -0.03), P(0, 0, -0.03)], mix(trim, '#201820', 0.3));
     if (kind === 'thatch') {
-      const rows = Math.max(3, Math.round(S / 0.55)), cols = Math.max(6, Math.round(L / 0.3));
+      const rows = Math.max(3, Math.round(S / 0.55)), cols = Math.max(6, Math.round(L / (mid ? 0.6 : 0.3)));
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const u0 = i / cols, u1 = (i + 1) / cols, t0 = Math.max(-0.03, j / rows - R.range(0, 0.06)), t1 = Math.min(1, (j + 1) / rows + 0.03), q = mix(color, R.pick(['#f0d890', '#6a4a2c', '#a8823c']), R.range(0, 0.24)), up = 0.27 - j * 0.012; m.face([P(u0, t0, up), P(u1, t0, up), P(u1, t1, up - 0.1), P(u0, t1, up - 0.1)], q); m.face([P(u0, t0 + 0.012, j ? 0.1 : 0), P(u1, t0 + 0.012, j ? 0.1 : 0), P(u1, t0, up), P(u0, t0, up)], mix(q, '#4a3220', 0.45)); }
       for (const u of [0, 1]) m.face((u ? [P(1, 0, 0), P(1, 1, 0), P(1, 1, 0.2), P(1, 0, 0.27)] : [P(0, 0, 0.27), P(0, 1, 0.2), P(0, 1, 0), P(0, 0, 0)]) as V[], mix(color, '#4a3220', 0.3));
       return;
     }
     if (kind === 'plank') { const n = Math.round(L / 0.3); for (let i = 0; i < n; i++) m.face([P(i / n + 0.004, -0.02, 0.05 + (i % 2) * 0.03), P((i + 1) / n - 0.004, -0.02, 0.05 + (i % 2) * 0.03), P((i + 1) / n - 0.004, 1, 0.05 + (i % 2) * 0.03), P(i / n + 0.004, 1, 0.05 + (i % 2) * 0.03)], mix(color, R.pick(['#a8703c', '#8a8a92', '#2a2228']), R.range(0, 0.3))); return; }
-    const rh = kind === 'slate' ? 0.36 : 0.42, tw = kind === 'slate' ? 0.36 : 0.32, rows = Math.max(3, Math.round(S / rh)), cols = Math.max(5, Math.round(L / tw)), moss = h.roof === 'moss', hue = [mix(color, '#f0c890', 0.22), mix(color, '#201820', 0.16), color, mix(color, h.style === 'lamp' ? '#c0e0e8' : '#a8603c', 0.25)];
+    const rh = kind === 'slate' ? 0.36 : 0.42, tw = (kind === 'slate' ? 0.36 : 0.32) * (mid ? 2.2 : 1), rows = Math.max(3, Math.round(S / rh)), cols = Math.max(5, Math.round(L / tw)), moss = h.roof === 'moss', hue = [mix(color, '#f0c890', 0.22), mix(color, '#201820', 0.16), color, mix(color, h.style === 'lamp' ? '#c0e0e8' : '#a8603c', 0.25)];
     for (let j = 0; j < rows; j++) for (let i = -1; i < cols; i++) {
       const o = j % 2 ? 0.5 : 0, u0 = Math.max(0, (i + o) / cols), u1 = Math.min(1, (i + 1 + o) / cols); if (u1 - u0 < 0.004 || R.next() < 0.006) continue;
-      const t0 = j / rows - 0.02 - R.range(0, 0.012), t1 = Math.min(1, (j + 1) / rows + 0.01), q = mix(R.pick(hue), '#7a8f4a', moss ? R.range(0.1, 0.5) : 0), up = 0.075 + R.range(0, 0.02); m.face([P(u0, t0, up), P(u1, t0, up), P(u1, t1, up - 0.045), P(u0, t1, up - 0.045)], q); m.face([P(u0 + 0.002, t0, 0.01), P(u1 - 0.002, t0, 0.01), P(u1, t0, up), P(u0, t0, up)], mix(q, '#201820', 0.4));
+      const t0 = j / rows - 0.02 - R.range(0, 0.012), t1 = Math.min(1, (j + 1) / rows + 0.01), q = mix(R.pick(hue), '#7a8f4a', moss ? R.range(0.1, 0.5) : 0), up = 0.075 + R.range(0, 0.02); m.face([P(u0, t0, up), P(u1, t0, up), P(u1, t1, up - 0.045), P(u0, t1, up - 0.045)], q); if (!mid) m.face([P(u0 + 0.002, t0, 0.01), P(u1 - 0.002, t0, 0.01), P(u1, t0, up), P(u0, t0, up)], mix(q, '#201820', 0.4));
     }
     if (moss) for (let i = 0; i < 16; i++) { const u = R.next(), t = R.next() * 0.9, p = P(u, t, 0.07), s = R.range(0.1, 0.26); m.at(...p, () => m.lathe([[s, 0], [s * 0.7, s * 0.3], [0.001, s * 0.4]], R.pick(['#7f9a4a', '#5f7a3a', '#9aa850']), 6)); if (i < 7) m.face([[p[0] - 0.03, p[1], p[2]], [p[0] + 0.03, p[1], p[2]], [p[0], p[1] + R.range(0.2, 0.45), p[2]]], '#8fa850', 0, 'toon', [0, 0, 0.6]); }
   };
@@ -198,12 +201,53 @@ export function raise(h: House, fine: boolean): Mason {
     m.box(0, 2.98, 0, w - 0.3, 0.06, d - 0.3, mix(paper, '#fff6e4', 0.35), 0, 'd');
     const n = 2 + (h.seed % 3); for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * W; if (h.seed % 2) m.box(x, 2.86, 0, 0.16, 0.18, D, wood, 0.05, 'lrd'); else m.box(0, 2.86, ((i + 0.5) / n - 0.5) * D, W, 0.18, 0.16, wood, 0.05, 'fbd'); }
   };
+  /** 側牆與背牆：在最大的空白處放一件事，讓它看起來有人住過。 */
+  const dress = (w: number, hh: number, c: string, holes: Hole[], f: number, s: number): void => m.fork(() => {
+    const R = new Rng(h.seed * 7 + f * 31 + s * 101), edge = [...holes].sort((a, b) => a.x0 - b.x0); let x0 = 0, x1 = 0, from = -w / 2 + 0.2;
+    for (const o of [...edge, { x0: w / 2 - 0.2, x1: w / 2 }]) { if (o.x0 - from > x1 - x0) { x0 = from; x1 = o.x0; } from = Math.max(from, o.x1); }
+    const W = x1 - x0, cx = (x0 + x1) / 2; if (W < 1.1 || R.next() < (f ? 0.45 : 0.1)) return;
+    const k = f ? R.pick([0, 0, 1, 2]) : R.pick([0, 0, 1, 2, 3, 3, 4, 5, 6]), q = mix(c, accent, 0.6), pale = mix(c, '#fff2d8', 0.5), flat = (pts: [number, number][], col: string, z = 0.06) => m.face(pts.map(([x, y]): V => [x, y, z]), col);
+    const disc = (x: number, y: number, a: number, b: number, col: string, z = 0.06, n = 14) => flat(Array.from({ length: n }, (_, i): [number, number] => [x + Math.cos((i / n) * 6.283) * a, y + Math.sin((i / n) * 6.283) * b]), col, z);
+    if (k === 0) { // 褪色的壁畫，遠處也看得見
+      const a = Math.min(W * 0.42, hh * 0.36, 1.25), y = hh * 0.52, kind = { gate: 0, craft: 3, river: 1, lamp: 4, wheat: 2, root: 0, tower: R.int(0, 4) }[h.style];
+      if (kind === 1) { disc(cx, y + a * 0.2, a * 0.8, a * 0.42, q); flat([[cx + a * 0.6, y + a * 0.2], [cx + a * 1.1, y - a * 0.15], [cx + a * 1.1, y + a * 0.55]], q); disc(cx - a * 0.45, y + a * 0.28, a * 0.09, a * 0.09, pale, 0.066, 8); for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) m.strip(cx + (i / 3 - 1) * a, y - a * (0.55 + j * 0.22) + (i % 2) * 0.1 * a, cx + ((i + 1) / 3 - 1) * a, y - a * (0.55 + j * 0.22) + ((i + 1) % 2) * 0.1 * a, 0.07, 0.06, pale); }
+      else if (kind === 2) for (const t of [-0.45, 0, 0.45]) { m.strip(cx, y - a, cx + t * a, y + a * 0.5, 0.06, 0.06, q); for (let i = 0; i < 4; i++) for (const u of [-1, 1]) disc(cx + t * a * (0.7 + i * 0.13) + u * 0.1 * a, y + a * (0.1 + i * 0.22), a * 0.09, a * 0.14, mix(c, '#e0a83c', 0.75), 0.064, 7); }
+      else if (kind === 3) { disc(cx, y, a * 0.72, a * 0.72, q); disc(cx, y, a * 0.45, a * 0.45, mix(c, '#201820', 0.2), 0.064); for (let i = 0; i < 8; i++) { const t = i * 0.785; flat([[-0.15, 0.68], [0.15, 0.68], [0.1, 0.95], [-0.1, 0.95]].map(([u, v]): [number, number] => [cx + (u! * Math.cos(t) - v! * Math.sin(t)) * a, y + (u! * Math.sin(t) + v! * Math.cos(t)) * a]), q); } }
+      else if (kind === 4) { for (let i = 0; i < 8; i++) { const t = i * 0.785; disc(cx + Math.cos(t) * a * 0.55, y + Math.sin(t) * a * 0.55, a * 0.24, a * 0.24, i % 2 ? q : pale, 0.06, 9); } disc(cx, y, a * 0.3, a * 0.3, mix(c, '#e0a83c', 0.7), 0.066, 10); }
+      else { m.strip(cx, y - a, cx, y + a * 0.2, 0.16 * a, 0.06, q); for (const [u, v, b] of [[-0.45, 0.25, 0.42], [0.45, 0.3, 0.42], [0, 0.65, 0.46]] as const) { m.strip(cx, y - a * 0.2, cx + u * a, y + v * a, 0.08, 0.06, q); disc(cx + u * a, y + v * a, b * a, b * a, mix(c, LEAF[u > 0 ? 1 : 0]!, 0.55), 0.064, 11); } }
+      return;
+    }
+    if (k === 1) { // 封起來的舊窗
+      const a = 0.42, b = Math.min(0.6, hh * 0.24), y = hh * 0.54; m.box(cx, y, 0.02, a * 2, b * 2, 0.04, mix(stone, '#8a5a48', 0.5), 0, 'flrt'); if (!fine) return;
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (R.next() < 0.7) m.box(cx + (i - 1 + (j % 2) * 0.3) * 0.25, y + (j / 5 - 0.4) * b * 2, 0.045, 0.22, b * 0.34, 0.03, mix(stone, '#a8603c', R.range(0.2, 0.8)), 0.05, 'flrt');
+      for (const u of [-1, 1]) m.box(cx + u * (a + 0.05), y, 0.04, 0.11, b * 2 + 0.2, 0.08, trim, 0, 'flrtd'); m.box(cx, y + b + 0.06, 0.04, a * 2 + 0.3, 0.12, 0.1, trim, 0, 'flrtd'); m.box(cx, y - b - 0.05, 0.06, a * 2 + 0.24, 0.08, 0.16, trim, 0, 'flrtd'); return;
+    }
+    if (!fine) return;
+    if (k === 2) { // 爬牆藤，順著枝條長
+      const x = cx + R.range(-0.2, 0.2) * W, top = hh * R.range(0.8, 1), n = mid ? 45 : 90, autumn = R.next() < 0.4;
+      for (let i = 0; i < n; i++) { const t = Math.sqrt(R.next()), u = x + Math.sin(t * 5 + (i % 3) * 2.1) * W * 0.22 * (0.4 + t) + R.range(-0.16, 0.16), y = t * top, z = R.range(0.05, 0.13), l = R.range(0.1, 0.19) * (mid ? 1.35 : 1); m.face([[u - l, y, z], [u, y - l * 0.9, z + 0.03], [u + l, y, z], [u, y + l * 0.6, z]], autumn ? R.pick(['#c98a3a', '#b9562e', '#a8a04a']) : R.pick(LEAF), 0.12, 'toon', [0.1, 0.2, 0.1, 0]); } return;
+    }
+    if (k === 3) { // 靠牆的梯子與掛起來的水桶
+      const x = cx, t = Math.min(hh * 0.95, 2.9), lean = 0.55; for (const u of [-0.22, 0.22]) m.tube([[x + u, 0, lean], [x + u * 0.85, t, 0.06]], 0.035, WOOD[0]!, 4); for (let y = 0.3; y < t - 0.1; y += 0.34) m.tube([[x - 0.22, y, lean * (1 - y / t) + 0.03], [x + 0.22, y, lean * (1 - y / t) + 0.03]], 0.025, WOOD[1]!, 4); return;
+    }
+    if (k === 4) { // 一排晾著的香草、蒜頭與魚
+      const y = Math.min(hh - 0.5, 1.95), L = Math.min(W - 0.2, 2.4), n = Math.round(L / 0.3); m.tube([[cx - L / 2, y, 0.16], [cx + L / 2, y, 0.16]], 0.025, trim, 4); for (const u of [-1, 1]) m.box(cx + (u * L) / 2, y, 0.08, 0.05, 0.05, 0.16, trim, 0, 'flrtd');
+      for (let i = 0; i < n; i++) { const u = cx + ((i + 0.5) / n - 0.5) * L, l = R.range(0.3, 0.5), col = h.style === 'river' ? R.pick(['#a8b8c0', '#c9a890']) : R.pick(['#8fa04a', '#b98ac0', '#e8dcc0', '#c9482a', '#d8a84a']); m.at(u, y, 0.17, () => m.lathe([[0.012, 0], [0.03, -0.1], [0.085, -l * 0.75], [0.001, -l]], col, 5)); } return;
+    }
+    if (k === 5) { // 柴棚：屋簷下整齊碼好的柴
+      const L = Math.min(W - 0.2, 1.9), rows = 4; slope([cx - L / 2 - 0.1, 1.22, 0.62], [cx + L / 2 + 0.1, 1.22, 0.62], [cx + L / 2 + 0.1, 1.5, 0], [cx - L / 2 - 0.1, 1.5, 0], WOOD[0]!, 'plank'); for (const u of [-1, 1]) m.box(cx + (u * L) / 2, 0.62, 0.5, 0.09, 1.24, 0.09, trim, 0, 'fblr');
+      for (let j = 0; j < rows; j++) for (let i = 0; i < L / 0.24 - 1; i++) { const a = 0.1, x = cx - L / 2 + 0.2 + i * 0.24 + (j % 2) * 0.1, y = 0.13 + j * 0.2; if (x > cx + L / 2 - 0.12) continue; m.at(x, y, 0, () => m.lathe([[a, 0], [a, 0.5], [a * 0.82, 0.5], [0.001, 0.505]], (e) => (e < 1 ? WOOD[i % 3]! : '#e0b880'), 6), 0, Math.PI / 2); } return;
+    }
+    // 雨水管與接水的桶子
+    m.tube([[cx, hh, 0.1], [cx, 1.0, 0.1], [cx, 0.9, 0.24]], 0.055, '#7a6a5a', 6); for (const y of [1.3, hh - 0.3]) m.box(cx, y, 0.07, 0.17, 0.05, 0.14, '#3c3a42', 0, 'flrtd');
+    m.at(cx, 0, 0.42, () => { m.lathe([[0.25, 0], [0.31, 0.35], [0.27, 0.72], [0.23, 0.72], [0.23, 0.64], [0.001, 0.64]], (e) => (e === 4 ? '#5f8f9a' : WOOD[0]!), 10); for (const y of [0.15, 0.55]) m.lathe([[0.285, y], [0.315, y + 0.03], [0.285, y + 0.07]], '#3c3a42', 10); });
+  });
   const block = (x: number, z: number, w: number, d: number, floors: number[], jut: number[], main: boolean): number => {
     let y = 0, out = 0;
     m.at(x, 0, z, () => {
       // 牆腳往下延伸到坡面
       const fc = h.style === 'lamp' ? mix(stone, '#ffffff', 0.1) : mix(stone, '#4a3c40', 0.2); { const t = h.shop && main ? 0.1 : 0.3; m.box(0, (t - h.base) / 2, 0, w + 0.14, t + h.base, d + 0.14, fc, 0, 'fblrt'); }
-      if (fine) for (let s = 0; s < 4; s++) { const L = s % 2 ? d : w, o = (s % 2 ? w : d) / 2 + 0.07; m.at(0, 0, 0, () => { for (let yy = 0.3; yy > -h.base; yy -= 0.3) for (let u = -L / 2; u < L / 2 - 0.1;) { const l = m.r.range(0.3, 0.7), e = Math.min(u + l, L / 2); if (m.r.next() < 0.6 && !(h.shop && s === 0 && main)) m.box((u + e) / 2, yy - 0.15, o, e - u - 0.03, 0.26, 0.06, mix(fc, m.r.pick(['#8a7a6a', '#5a5258', '#a89878']), 0.3), 0.04, 'flrt'); u = e; } }, (s * Math.PI) / 2); }
+      if (fine && !mid) m.fork(() => { for (let s = 0; s < 4; s++) { const L = s % 2 ? d : w, o = (s % 2 ? w : d) / 2 + 0.07; m.at(0, 0, 0, () => { for (let yy = 0.3; yy > -h.base; yy -= 0.3) for (let u = -L / 2; u < L / 2 - 0.1;) { const l = m.r.range(0.3, 0.7), e = Math.min(u + l, L / 2); if (m.r.next() < 0.6 && !(h.shop && s === 0 && main)) m.box((u + e) / 2, yy - 0.15, o, e - u - 0.03, 0.26, 0.06, mix(fc, m.r.pick(['#8a7a6a', '#5a5258', '#a89878']), 0.3), 0.04, 'flrt'); u = e; } }, (s * Math.PI) / 2); } });
       floors.forEach((hh, f) => {
         out += jut[f] ?? 0;
         const D = d + out, zc = out / 2, wk = f ? upW : baseW, wc = wk === 'stone' ? stone : f ? (f === floors.length - 1 && floors.length > 2 ? paint2 : paint) : wk === 'plaster' || wk === 'cob' ? paint : mix(paint, stone, 0.2), hollow = h.shop && f === 0 && main;
@@ -217,7 +261,7 @@ export function raise(h: House, fine: boolean): Mason {
               const { door: dc, win: [e, g1], recipe } = h.front!, [paper, , wood] = recipe.tone, a = dc - 0.58, b = dc + 0.58;
               // 內側貼上這間店自己的牆面，下半截是護牆板
               const line = (x0: number, x1: number, y0: number, y1: number) => { if (!fine || x1 - x0 < 0.02) return; m.face([[x1, y0, -t - 0.004], [x0, y0, -t - 0.004], [x0, y1, -t - 0.004], [x1, y1, -t - 0.004]], paper); const top = Math.min(y1, 1.05); if (y0 < 0.2) { const n = Math.max(1, Math.round((x1 - x0) / 0.3)); for (let i = 0; i < n; i++) m.box(x0 + ((i + 0.5) * (x1 - x0)) / n, (y0 + top) / 2, -t - 0.014, (x1 - x0) / n - 0.016, top - y0, 0.02, mix(wood, paper, 0.25), 0.06, 'bt'); m.box((x0 + x1) / 2, top, -t - 0.03, x1 - x0, 0.05, 0.05, wood, 0, 'btd'); } };
-              if (!front) { pan(-W / 2, W / 2, 0, hh); wall(W, hh, wk, c, [], false); line(-W / 2, W / 2, 0, hh); return; }
+              if (!front) { pan(-W / 2, W / 2, 0, hh); wall(W, hh, wk, c, [], false); dress(W, hh, c, [], f, s); line(-W / 2, W / 2, 0, hh); return; }
               const part = (x0: number, x1: number, y0: number, y1: number) => { pan(x0, x1, y0, y1); line(x0, x1, y0, y1); }, left = dc < 0;
               part(a, b, 2.38, hh); part(e, g1, 0, 1.13); part(e, g1, 2.28, hh);
               if (left) { part(-W / 2, a, 0, hh); part(b, e, 0, hh); part(g1, W / 2, 0, hh); } else { part(-W / 2, e, 0, hh); part(g1, a, 0, hh); part(b, W / 2, 0, hh); }
@@ -226,9 +270,9 @@ export function raise(h: House, fine: boolean): Mason {
               m.at((a + b) / 2, 0, 0, () => steps(1.4, feet)); return;
             }
             const isDoor = front && main && f === 0, av: [number, number] | null = isDoor ? [dx - x - dw / 2 - (h.style === 'root' ? 0.25 : 0.05), dx - x + dw / 2 + (h.style === 'root' ? 0.25 : 0.05)] : null;
-            const ws = s === 2 && !fine ? [] : layout(W, hh, av, f === 0 ? (h.style === 'craft' ? 'wide' : otherWin) : mainWin, f * 10 + s * 3 + (main ? 0 : 50)).filter((_, i) => front || i % 2 === 0);
+            const ws = s === 2 && !fine ? [] : layout(W, hh, av, f === 0 ? (h.style === 'craft' ? 'wide' : otherWin) : mainWin, f * 10 + s * 3 + (main ? 0 : 50)).filter((_, i) => front || (f > 0 && s !== 2) || i % 2 === 0);
             const holes: Hole[] = ws.map((q) => ({ x0: q.x - q.w / 2 - 0.08, x1: q.x + q.w / 2 + 0.08, y0: q.y - q.h / 2 - 0.1, y1: q.y + q.h / 2 + 0.08 })); if (av) holes.push({ x0: av[0], x1: av[1], y0: 0, y1: dh + 0.3 });
-            wall(W, hh, wk, wc, holes, front);
+            wall(W, hh, wk, wc, holes, front); if (!front) dress(W, hh, wc, holes, f, s);
             for (const q of ws) m.at(q.x, q.y, 0, () => window(q.k, q.w, q.h, front ? q.deco : 0.3));
             if (isDoor) m.at(dx - x, 0, 0.0, () => { m.at(0, feet, 0, () => door(kind, dw, dh)); steps(dw + 0.3, feet); });
           }, (s * Math.PI) / 2);

@@ -164,7 +164,7 @@ export function dress(root: THREE.Object3D, opts: { folk?: boolean; faces?: Reco
   const found: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) found.push(o as THREE.Mesh); });
   for (const mesh of found) {
-    const tag = (mesh.material as THREE.Material).name;
+    const tag = (mesh.material as THREE.Material).name; mesh.userData.tag = tag;
     mesh.frustumCulled = false;
     if (tag === 'eyes' || tag === 'mouth') {
       mesh.material = toon(opts.faces?.[tag]);
@@ -226,17 +226,47 @@ const PAVE: Record<string, string> = {
   dirt: '{ float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); diffuseColor.rgb = mix(vec3(0.33, 0.23, 0.14), vec3(0.40, 0.29, 0.185), 0.5 + 0.5 * n) * (0.94 + 0.12 * hh(floor(vAt.xz * 7.0))); }',
   grass: '{ float n = sin(vAt.x * 0.9 + sin(vAt.z * 0.7) * 2.0) * sin(vAt.z * 1.1 + sin(vAt.x * 0.5) * 2.0); diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.09), vec3(0.33, 0.31, 0.12), 0.5 + 0.5 * n) * (0.9 + 0.2 * hh(floor(vAt.xz * 5.0))); }',
 };
-/** 整座城的地面：一張圖記錄離路緣多遠、是不是石板地、是草還是土，交界處自然不規則。 */
-export function earth(map: THREE.Texture, size: THREE.Vector4): THREE.MeshToonMaterial {
-  const q = PAVE as Record<'cobble' | 'flag' | 'dirt' | 'grass', string>, out = (k: keyof typeof q, v: string) => `vec3 ${v}; ${q[k].replaceAll('diffuseColor.rgb', v)}`;
-  const m = toon(undefined, `if (abs(vAt.x - (103.5 + 7.0 * (1.0 - cos((vAt.z - 22.0) / 34.0)))) < 3.55 || (vAt.x < 13.0 && vAt.z > -6.1 && vAt.z < 23.9)) discard;
-    vec4 where = texture2D(uMap, (vAt.xz - uSize.xy) / uSize.zw); float rag = (hh(floor(vAt.xz * 3.1)) - 0.5) * 0.5 + 0.16 * sin(vAt.x * 2.3 + vAt.z * 1.1);
-    float road = 1.0 - smoothstep(-0.05, 0.1, (where.r - 0.5) * 8.0 + rag * 0.55 - 0.05), worn = 1.0 - smoothstep(0.0, 1.5, (where.r - 0.5) * 8.0 + rag);
-    ${out('cobble', 'cA')} ${out('flag', 'cB')} ${out('dirt', 'cC')} ${out('grass', 'cD')}
-    cA *= mix(vec3(1.0), vec3(1.16, 1.0, 0.86), where.a); vec3 open = mix(cD, cC, clamp(smoothstep(0.35, 0.65, where.b + rag * 0.4) + worn * 0.75, 0.0, 1.0));
-    diffuseColor.rgb = mix(mix(open, cA, road), cB, smoothstep(0.4, 0.6, where.g));`);
+/** 各區的路面，順序同 STYLES。每種在遠處淡成平均色，避免閃爍。 */
+export const STYLES = ['gate', 'craft', 'river', 'lamp', 'wheat', 'root', 'tower'] as const;
+const FAR = 'float far = smoothstep(8.0, 28.0, distance(vAt, cameraPosition));', R = 'diffuseColor.rgb';
+/** 隨機散布的圓：回傳離最近圓心的距離與編號。 */
+const DOTS = 'vec2 dots(vec2 g) { vec2 c = floor(g), f = fract(g); float d = 9.0, id = 0.0; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = vec2(float(i), float(j)), p = o + 0.5 + 0.36 * (vec2(hh(c + o), hh(c + o + 31.0)) - 0.5) * 2.0 - f; float q = dot(p, p); if (q < d) { d = q; id = hh(c + o + 7.0); } } return vec2(sqrt(d), id); }';
+const ROADS = [
+  PAVE.cobble!,
+  // 煤渣板：又大又黑，縫裡有鐵鏽
+  `{ vec2 g = vAt.xz; float row = floor(g.y / 0.62); float w = 0.7 + 0.35 * hh(vec2(row, 5.0)); float o = hh(vec2(row, 2.0)) * 3.0; vec2 c = vec2(floor((g.x + o) / w), row), f = vec2(fract((g.x + o) / w) * w, fract(g.y / 0.62) * 0.62); vec2 e = min(f, vec2(w, 0.62) - f); float gap = smoothstep(0.012, 0.03, min(e.x, e.y)); ${FAR}
+    vec3 s = mix(vec3(0.155, 0.135, 0.14), vec3(0.215, 0.175, 0.16), hh(c)) * (0.92 + 0.16 * hh(floor(g * 9.0))); ${R} = mix(mix(vec3(0.27, 0.125, 0.06), s, gap), vec3(0.185, 0.15, 0.145), far); }`,
+  // 木棧道：一條條橫板，有釘子
+  `{ vec2 g = vAt.xz; float row = floor(g.y / 0.235), y = fract(g.y / 0.235) * 0.235, o = hh(vec2(row, 4.0)) * 2.6, c = floor((g.x + o) / 2.6), x = fract((g.x + o) / 2.6) * 2.6; float gap = smoothstep(0.006, 0.018, min(min(y, 0.235 - y), min(x, 2.6 - x))); ${FAR}
+    vec3 s = mix(vec3(0.33, 0.235, 0.155), vec3(0.27, 0.235, 0.205), hh(vec2(c, row))) * (0.93 + 0.1 * sin(g.x * 2.0 + row * 9.0) * sin(y * 90.0)); float nail = step(length(vec2(min(x, 2.6 - x) - 0.07, y - 0.117)), 0.013); s = mix(s, vec3(0.1), nail); ${R} = mix(mix(vec3(0.075, 0.06, 0.055), s, gap), vec3(0.265, 0.2, 0.15), far); }`,
+  // 白石六角磚
+  `{ vec2 g = vAt.xz / 0.44, s1 = vec2(1.0, 1.7320508), a = mod(g, s1) - s1 * 0.5, b = mod(g + s1 * 0.5, s1) - s1 * 0.5, h = dot(a, a) < dot(b, b) ? a : b, c = g - h; vec2 q = abs(h); float e = 0.5 - max(q.x, dot(q, vec2(0.5, 0.8660254))); float gap = smoothstep(0.02, 0.055, e), id = hh(floor(c * 7.0 + 0.5)); ${FAR}
+    vec3 s = mix(vec3(0.53, 0.47, 0.375), vec3(0.45, 0.415, 0.36), id); s = mix(s, vec3(0.30, 0.40, 0.44), step(0.93, id)); ${R} = mix(mix(vec3(0.30, 0.25, 0.195), s, gap), vec3(0.475, 0.425, 0.345), far); }`,
+  // 踩實的土路，嵌著零星圓石與車轍
+  `{ vec2 d = dots(vAt.xz / 0.62); ${FAR} float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); vec3 s = mix(vec3(0.40, 0.285, 0.16), vec3(0.47, 0.35, 0.205), 0.5 + 0.5 * n) * (0.95 + 0.1 * hh(floor(vAt.xz * 8.0)));
+    float r = 0.16 + 0.2 * fract(d.y * 7.0), on = step(0.45, d.y) * (1.0 - smoothstep(r - 0.05, r, d.x)); s *= 1.0 - 0.3 * step(0.45, d.y) * (1.0 - smoothstep(r, r + 0.07, d.x)) * (1.0 - on); ${R} = mix(mix(s, mix(vec3(0.42, 0.36, 0.29), vec3(0.34, 0.31, 0.29), fract(d.y * 13.0)), on), vec3(0.43, 0.32, 0.19), far); }`,
+  // 圓木切片鋪在苔蘚裡，看得到年輪
+  `{ vec2 d = dots(vAt.xz / 0.58); ${FAR} float r = 0.36 + 0.1 * fract(d.y * 5.0), on = 1.0 - smoothstep(r - 0.03, r, d.x), bark = smoothstep(r - 0.09, r - 0.055, d.x), ring = 0.5 + 0.5 * sin(d.x * (55.0 + 20.0 * d.y)); vec3 wood = mix(mix(vec3(0.40, 0.275, 0.16), vec3(0.32, 0.245, 0.17), fract(d.y * 9.0)), vec3(0.24, 0.155, 0.09), ring * 0.45);
+    vec3 moss = mix(vec3(0.155, 0.19, 0.07), vec3(0.22, 0.24, 0.085), hh(floor(vAt.xz * 11.0))); ${R} = mix(mix(moss, mix(wood, vec3(0.145, 0.095, 0.07), bark), on), vec3(0.265, 0.215, 0.115), far); }`,
+  // 紅磚，三塊一組橫直交錯
+  `{ vec2 g = vAt.xz / 0.48, c = floor(g), f = fract(g); if (mod(c.x + c.y, 2.0) > 0.5) f = f.yx; float k = floor(f.y * 3.0), y = fract(f.y * 3.0); float gap = smoothstep(0.03, 0.09, min(min(f.x, 1.0 - f.x) * 1.0, min(y, 1.0 - y) * 0.4)); ${FAR}
+    vec3 s = mix(vec3(0.37, 0.165, 0.105), vec3(0.30, 0.17, 0.135), hh(c + k * 3.1)); s = mix(s, vec3(0.42, 0.27, 0.165), step(0.9, hh(c * 1.7 + k))); ${R} = mix(mix(vec3(0.23, 0.185, 0.15), s, gap), vec3(0.325, 0.18, 0.13), far); }`,
+];
+/** 整座城的地面：一張圖記錄離路緣多遠、是不是廣場、是草還是土；另一張記錄屬於哪一區。交界處自然不規則。 */
+export function earth(map: THREE.Texture, kind: THREE.Texture, size: THREE.Vector4): THREE.MeshToonMaterial {
+  const into = (code: string, v: string) => code.replaceAll(R, v);
+  const m = toon(undefined, `if (abs(vAt.x - (103.5 + 7.0 * (1.0 - cos((vAt.z - 22.0) / 34.0)))) < 3.55 || (vAt.x < 13.0 && vAt.z > 4.4 && vAt.z < 23.9)) discard;
+    vec2 at = (vAt.xz - uSize.xy) / uSize.zw; vec4 where = texture2D(uMap, at); float rag = (hh(floor(vAt.xz * 3.1)) - 0.5) * 0.5 + 0.16 * sin(vAt.x * 2.3 + vAt.z * 1.1);
+    float road = 1.0 - smoothstep(-0.05, 0.1, (where.r - 0.5) * 8.0 + rag * 0.55 - 0.05), worn = 1.0 - smoothstep(0.0, 1.5, (where.r - 0.5) * 8.0 + rag), plaza = smoothstep(0.4, 0.6, where.g);
+    vec3 cA = vec3(0.3), cB = vec3(0.3), cC = vec3(0.3), cD = vec3(0.3);
+    if (road > 0.001 && plaza < 0.999) { float k = floor(texture2D(uKind, at + (vec2(hh(floor(vAt.xz * 2.1)), hh(floor(vAt.zx * 2.1) + 5.0)) - 0.5) * 0.012).r * 255.0 / 30.0 + 0.5);
+      ${ROADS.map((c, i) => `${i ? 'else ' : ''}if (k < ${i}.5) ${into(c, 'cA')}`).join('\n      ')} }
+    if (plaza > 0.001) ${into(PAVE.flag!, 'cB')}
+    if (road < 0.999 && plaza < 0.999) { ${into(PAVE.dirt!, 'cC')} ${into(PAVE.grass!, 'cD')} }
+    vec3 open = mix(cD, cC, clamp(smoothstep(0.35, 0.65, where.b + rag * 0.4) + worn * 0.75, 0.0, 1.0));
+    diffuseColor.rgb = mix(mix(open, cA, road), cB, plaza);`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap; uniform vec4 uSize;\n${HASH}`); };
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uKind = { value: kind }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap, uKind; uniform vec4 uSize;\n${HASH}\n${DOTS}`); };
   m.customProgramCacheKey = () => 'earth';
   return m;
 }
