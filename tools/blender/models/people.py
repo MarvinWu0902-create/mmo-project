@@ -680,6 +680,22 @@ def export(out):
             g.save(out / f'person-{spec["id"]}{"" if i == 0 else f"-lod{i}"}.glb')
             tris.setdefault(spec['id'], []).append(len(b['T']))
         info.append({k: spec[k] for k in ('id', 'name', 'job', 'hair', 'color', 'eyes')})
+    # 第一人稱身體：沒有頭，避免擋住視線
+    spec = next(q for q in outfits() if q['id'] == 'climber')
+    p = Person(spec)
+    # 領子與披風貼近眼睛，只在別人眼中才需要
+    p.collar = p.cape = lambda *a, **k: None
+    spec['make'](p)
+    p.hands()
+    a = bake_ao(p.m.arrays(), strength=.4, reach=.12, rays=16, floor=False)
+    g = Glb()
+    g.skeleton(p.sk)
+    g.mesh('self', a, skinned=True)
+    for c in clips(p.sk):
+        if c['name'] in ('待機', '行走'):
+            g.animation(c)
+    g.save(out / 'self.glb')
+    tris['self'] = [len(a['T'])]
     sk = Skeleton([('head', None, (0, 0, 0)), ('hair', 'head', (0, .135, -.09))])
     for i, (name, make) in enumerate(hair_styles().items()):
         h = Hair('#ffffff', i + 1)
