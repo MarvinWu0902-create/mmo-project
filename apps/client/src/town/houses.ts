@@ -185,11 +185,24 @@ export function raise(h: House, fine: boolean): Mason {
     return out;
   };
   const dw = h.shop ? 1.16 : h.style === 'craft' && r.next() < 0.5 ? 1.7 : r.range(0.92, 1.12), dh = r.range(1.95, 2.15), dx = h.door, feet = 0.18, kind = r.int(0, 5);
+  /** 店裡的地板、天花板與地毯。 */
+  const parlour = (w: number, d: number): void => {
+    const { recipe } = h.front!, [paper, ground, wood, rug] = recipe.tone, W = w - 0.36, D = d - 0.36, y = feet, R = m.r, q = (x0: number, z0: number, x1: number, z1: number, c: string, j = 0.07, up = 0) => m.face([[x0, y + up, z1], [x1, y + up, z1], [x1, y + up, z0], [x0, y + up, z0]], c, j);
+    q(-w / 2 + 0.1, -d / 2 + 0.1, w / 2 - 0.1, d / 2, mix(ground, '#201820', 0.45), 0, -0.006);
+    if (recipe.floor === 'plank') { const n = Math.round(D / 0.24); for (let i = 0; i < n; i++) { const z = -D / 2 + (i * D) / n, cut = R.range(-0.3, 0.3) * W; q(-W / 2, z + 0.006, cut, z + D / n - 0.006, ground, 0.12); q(cut + 0.01, z + 0.006, W / 2, z + D / n - 0.006, ground, 0.12); } }
+    else if (recipe.floor === 'tile') { const n = Math.round(W / 0.46), k = Math.round(D / 0.46), two = mix(ground, paper, 0.6); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) q(-W / 2 + (i * W) / n + 0.008, -D / 2 + (j * D) / k + 0.008, -W / 2 + ((i + 1) * W) / n - 0.008, -D / 2 + ((j + 1) * D) / k - 0.008, (i + j) % 2 ? ground : two, 0.04); }
+    else if (recipe.floor === 'stone') { const k = Math.round(D / 0.6); for (let j = 0; j < k; j++) for (let x = -W / 2; x < W / 2 - 0.05;) { const e = Math.min(W / 2, x + R.range(0.45, 0.95)); q(x + 0.012, -D / 2 + (j * D) / k + 0.012, e - 0.012, -D / 2 + ((j + 1) * D) / k - 0.012, ground, 0.1); x = e; } }
+    else if (recipe.floor === 'herring') { const L = 0.56, b = 0.14; for (let i = -Math.ceil(W / b); i < W / b + 4; i++) for (let j = 0; j < D / (L * 0.7) + 2; j++) for (const s of [-1, 1]) { const x = -W / 2 + j * 0, cx = -W / 2 + i * b * 1.42 + (s > 0 ? L * 0.35 : 0) + x * 0, cz = -D / 2 + j * L * 0.71 * 2 * 0.5 + (s > 0 ? L * 0.35 : 0); if (Math.abs(cx) > W / 2 - 0.2 || Math.abs(cz) > D / 2 - 0.2) continue; m.at(cx, y + (s > 0 ? 0.0006 : 0), cz, () => m.face([[-L / 2, 0, b / 2 - 0.006], [L / 2, 0, b / 2 - 0.006], [L / 2, 0, -b / 2 + 0.006], [-L / 2, 0, -b / 2 + 0.006]], ground, 0.12), (s * Math.PI) / 4); } }
+    else { q(-W / 2, -D / 2, W / 2, D / 2, ground, 0, -0.002); for (let i = 0; i < 150; i++) { const x = R.range(-0.49, 0.49) * W, z = R.range(-0.49, 0.49) * D, l = R.range(0.2, 0.5); m.at(x, y + R.range(0.001, 0.006), z, () => m.face([[-l / 2, 0, 0.012], [l / 2, 0, 0.012], [l / 2, 0, -0.012], [-l / 2, 0, -0.012]], mix(ground, R.pick(['#f0d890', '#8a7a40', '#c9b060']), 0.5), 0.1), R.range(0, 3.14)); } }
+    if (rug) { const s = -Math.sign(h.door), cx = s * 0.1, cz = D * 0.16, round = h.seed % 2 === 0, sizes: [number, string][] = [[1, rug], [0.86, mix(rug, '#f6e6c0', 0.7)], [0.76, rug], [0.4, mix(rug, '#201820', 0.35)], [0.3, mix(rug, '#f6e6c0', 0.5)]]; sizes.forEach(([k, c], i) => { if (round) m.at(cx, y + 0.006 + i * 0.002, cz, () => m.lathe([[1.15 * k, 0], [0.001, 0]], c, 22)); else q(cx - 1.25 * k, cz - 0.85 * k, cx + 1.25 * k, cz + 0.85 * k, c, 0, 0.006 + i * 0.002); }); }
+    m.box(0, 2.98, 0, w - 0.3, 0.06, d - 0.3, mix(paper, '#fff6e4', 0.35), 0, 'd');
+    const n = 2 + (h.seed % 3); for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * W; if (h.seed % 2) m.box(x, 2.86, 0, 0.16, 0.18, D, wood, 0.05, 'lrd'); else m.box(0, 2.86, ((i + 0.5) / n - 0.5) * D, W, 0.18, 0.16, wood, 0.05, 'fbd'); }
+  };
   const block = (x: number, z: number, w: number, d: number, floors: number[], jut: number[], main: boolean): number => {
     let y = 0, out = 0;
     m.at(x, 0, z, () => {
       // 牆腳往下延伸到坡面
-      const fc = h.style === 'lamp' ? mix(stone, '#ffffff', 0.1) : mix(stone, '#4a3c40', 0.2); m.box(0, (0.3 - h.base) / 2, 0, w + 0.14, 0.3 + h.base, d + 0.14, fc, 0, 'fblrt');
+      const fc = h.style === 'lamp' ? mix(stone, '#ffffff', 0.1) : mix(stone, '#4a3c40', 0.2); { const t = h.shop && main ? 0.1 : 0.3; m.box(0, (t - h.base) / 2, 0, w + 0.14, t + h.base, d + 0.14, fc, 0, 'fblrt'); }
       if (fine) for (let s = 0; s < 4; s++) { const L = s % 2 ? d : w, o = (s % 2 ? w : d) / 2 + 0.07; m.at(0, 0, 0, () => { for (let yy = 0.3; yy > -h.base; yy -= 0.3) for (let u = -L / 2; u < L / 2 - 0.1;) { const l = m.r.range(0.3, 0.7), e = Math.min(u + l, L / 2); if (m.r.next() < 0.6 && !(h.shop && s === 0 && main)) m.box((u + e) / 2, yy - 0.15, o, e - u - 0.03, 0.26, 0.06, mix(fc, m.r.pick(['#8a7a6a', '#5a5258', '#a89878']), 0.3), 0.04, 'flrt'); u = e; } }, (s * Math.PI) / 2); }
       floors.forEach((hh, f) => {
         out += jut[f] ?? 0;
@@ -201,8 +214,13 @@ export function raise(h: House, fine: boolean): Mason {
             if (hollow) {
               // 可以走進去的一樓：留門洞與大窗
               const t = 0.2, c = wc, pan = (x0: number, x1: number, y0: number, y1: number) => m.box((x0 + x1) / 2, (y0 + y1) / 2, -t / 2, x1 - x0, y1 - y0, t, c, 0, 'fblrtd');
-              if (!front) { pan(-W / 2, W / 2, 0, hh); wall(W, hh, wk, c, [], false); return; }
-              const a = -2.6, b = -1.44, e = 0.2, g1 = 2.6; pan(-W / 2, a, 0, hh); pan(a, b, 2.38, hh); pan(b, e, 0, hh); pan(e, g1, 0, 1.13); pan(e, g1, 2.28, hh); pan(g1, W / 2, 0, hh);
+              const { door: dc, win: [e, g1], recipe } = h.front!, [paper, , wood] = recipe.tone, a = dc - 0.58, b = dc + 0.58;
+              // 內側貼上這間店自己的牆面，下半截是護牆板
+              const line = (x0: number, x1: number, y0: number, y1: number) => { if (!fine || x1 - x0 < 0.02) return; m.face([[x1, y0, -t - 0.004], [x0, y0, -t - 0.004], [x0, y1, -t - 0.004], [x1, y1, -t - 0.004]], paper); const top = Math.min(y1, 1.05); if (y0 < 0.2) { const n = Math.max(1, Math.round((x1 - x0) / 0.3)); for (let i = 0; i < n; i++) m.box(x0 + ((i + 0.5) * (x1 - x0)) / n, (y0 + top) / 2, -t - 0.014, (x1 - x0) / n - 0.016, top - y0, 0.02, mix(wood, paper, 0.25), 0.06, 'bt'); m.box((x0 + x1) / 2, top, -t - 0.03, x1 - x0, 0.05, 0.05, wood, 0, 'btd'); } };
+              if (!front) { pan(-W / 2, W / 2, 0, hh); wall(W, hh, wk, c, [], false); line(-W / 2, W / 2, 0, hh); return; }
+              const part = (x0: number, x1: number, y0: number, y1: number) => { pan(x0, x1, y0, y1); line(x0, x1, y0, y1); }, left = dc < 0;
+              part(a, b, 2.38, hh); part(e, g1, 0, 1.13); part(e, g1, 2.28, hh);
+              if (left) { part(-W / 2, a, 0, hh); part(b, e, 0, hh); part(g1, W / 2, 0, hh); } else { part(-W / 2, e, 0, hh); part(g1, a, 0, hh); part(b, W / 2, 0, hh); }
               wall(W, hh, wk, c, [{ x0: a, x1: b, y0: -1, y1: 2.45 }, { x0: e, x1: g1, y0: 1.05, y1: 2.35 }], true);
               m.at((e + g1) / 2, 1.705, 0, () => window('wide', g1 - e, 1.15, 0.2, fine)); m.box((a + b) / 2, 2.42, 0.04, b - a + 0.3, 0.16, 0.2, trim); for (const x of [a - 0.07, b + 0.07]) m.box(x, 1.2, 0.03, 0.14, 2.4, 0.14, trim, 0, 'fblr');
               m.at((a + b) / 2, 0, 0, () => steps(1.4, feet)); return;
@@ -216,7 +234,7 @@ export function raise(h: House, fine: boolean): Mason {
           }, (s * Math.PI) / 2);
         }
         y += hh;
-        if (hollow && fine) m.box(0, y - 0.05, 0, w - 0.1, 0.1, d - 0.1, trim, 0, 'd');
+        if (hollow && fine) parlour(w, d);
       });
     });
     return y;
@@ -231,18 +249,18 @@ export function raise(h: House, fine: boolean): Mason {
   if (!h.side && ['cross', 'gable', 'moss', 'steep', 'thatch'].includes(h.roof) && (h.roof === 'cross' || r.next() < 0.45)) { const w = h.roof === 'cross' ? bw * r.range(0.4, 0.56) : 1.3, x = r.range(-0.5, 0.5) * (bw - w) * 0.8, dd = h.roof === 'cross' ? D * 0.5 : 1.4, hh = h.roof === 'cross' ? 0.25 : 0.95; eave(() => m.at(0, 0, -dd / 2 - (h.roof === 'cross' ? 0 : 0.6), () => { for (const s of [0, 1, 3]) m.at(s === 0 ? 0 : (s === 1 ? 1 : -1) * (w / 2), 0, s === 0 ? dd / 2 : 0, () => wall(s ? dd : w, hh, upW === 'logs' ? 'planks' : upW, paint, [], false), (s * Math.PI) / 2); if (h.roof !== 'cross') m.at(0, 0.62, dd / 2, () => window('square', 0.62, 0.66, 0.2)); m.at(0, hh, 0, () => roof(h.roof === 'thatch' ? 'thatch' : 'gable', w, dd, false, w * 0.55, roofC, upW === 'logs' ? 'planks' : upW, paint)); }), x); }
   // 角塔
   if (h.turret) { const R = Math.min(1.15, bw * 0.22), x = bx + h.turret * (bw / 2 - 0.1), z = h.d / 2 + jut - 0.1, y0 = h.floors[0]! + 0.1, y1 = H + r.range(0.6, 1.6), n = fine ? 12 : 7; m.at(x, 0, z, () => { const c = h.style === 'lamp' ? mix(paint, '#ffffff', 0.2) : paint2; m.lathe([[0.12, y0 - 0.9], [R * 0.7, y0 - 0.3], [R, y0], [R, y1]], c, n); m.lathe([[R + 0.3, y1 - 0.1], [R * 0.55, y1 + R * 0.9], [0.001, y1 + R * 2.5]], mix(roofC, accent, 0.25), n); if (fine) { m.lathe([[R + 0.06, y0 - 0.06], [R + 0.06, y0 + 0.1]], trim, n); m.lathe([[R + 0.05, y1 - 0.25], [R + 0.05, y1 - 0.08]], trim, n); } for (const a of [-0.7, 0, 0.7]) m.at(Math.sin(a) * (R - 0.02), (y0 + y1) / 2 + 0.1, Math.cos(a) * (R - 0.02), () => window('arch', 0.42, 0.95, 0.2), a); m.at(0, y1 + R * 2.4, 0, () => m.lathe([[0.05, 0], [0.02, 0.5], [0.001, 0.6]], '#d8a84a', 5)); }); }
-  if (!fine) { if (h.shop) m.at(1.4, 2.75, h.d / 2 + 0.5, () => m.box(0, 0, 0, 2.9, 0.06, 1, accent, 0, 'fblrtd'), 0, 0.35); return m; }
+  if (!fine) { if (h.shop) m.at((h.front!.win[0] + h.front!.win[1]) / 2, 2.75, h.d / 2 + 0.5, () => m.box(0, 0, 0, h.front!.win[1] - h.front!.win[0] + 0.4, 0.06, 1, accent, 0, 'fblrtd'), 0, 0.35); return m; }
 
   // ---- 只有走近才看得見的東西 ----
   const F = h.d / 2, R = new Rng(h.seed + 99), side = dx > bx ? -1 : 1;
   // 門燈與門上的東西
-  if (h.lamp || h.shop) m.at(h.shop ? -0.95 : dx + 0.85, h.shop ? 1.9 : 2.0, F + 0.06, () => { m.box(0, 0.24, 0.12, 0.04, 0.04, 0.28, '#3c3a42'); m.box(0, 0.05, 0.24, 0.17, 0.25, 0.17, '#ffc46a', 0, 'fblrtd', 'glow'); m.box(0, 0.2, 0.24, 0.23, 0.05, 0.23, '#3c3a42', 0, 'fblrtd'); m.box(0, -0.09, 0.24, 0.2, 0.04, 0.2, '#3c3a42', 0, 'fblrtd'); });
+  if (h.lamp || h.shop) m.at(h.front ? h.front.door - Math.sign(h.front.door) * 1.02 : dx + 0.85, h.shop ? 1.9 : 2.0, F + 0.06, () => { m.box(0, 0.24, 0.12, 0.04, 0.04, 0.28, '#3c3a42'); m.box(0, 0.05, 0.24, 0.17, 0.25, 0.17, '#ffc46a', 0, 'fblrtd', 'glow'); m.box(0, 0.2, 0.24, 0.23, 0.05, 0.23, '#3c3a42', 0, 'fblrtd'); m.box(0, -0.09, 0.24, 0.2, 0.04, 0.2, '#3c3a42', 0, 'fblrtd'); });
   if (!h.shop && R.next() < 0.5) m.at(dx, feet + dh + 0.32, F, () => { const w = dw + 0.7, d = 0.8; if (h.style === 'wheat') slope([-w / 2, -0.2, d], [w / 2, -0.2, d], [w / 2, 0.25, 0], [-w / 2, 0.25, 0], roofC, 'thatch'); else if (h.style === 'lamp') { m.box(0, 0.1, d / 2, w, 0.16, d, mix(stone, '#ffffff', 0.2)); for (const s of [-1, 1]) m.at(s * (w / 2 - 0.12), -dh - 0.4, d - 0.14, () => m.lathe([[0.13, 0], [0.1, 0.2], [0.085, dh + 0.3], [0.14, dh + 0.42]], mix(stone, '#ffffff', 0.3), 9)); } else { slope([-w / 2, -0.15, d], [w / 2, -0.15, d], [w / 2, 0.35, 0], [-w / 2, 0.35, 0], roofC, 'tile'); for (const s of [-1, 1]) m.tube([[s * (w / 2 - 0.1), -0.5, 0.03], [s * (w / 2 - 0.1), -0.1, d - 0.2]], 0.045, trim, 4); } });
   // 店招與遮雨棚
   if (h.shop) {
-    const c = accent, n = 7, aw = R.next(), A = (run: () => void) => m.at(1.4, 2.72, F + 0.06, run), W = 2.9, dd = R.range(0.8, 1.1);
+    const c = accent, n = 7, aw = R.next(), A = (run: () => void) => m.at((h.front!.win[0] + h.front!.win[1]) / 2, 2.72, F + 0.06, run), W = h.front!.win[1] - h.front!.win[0] + 0.4, dd = R.range(0.8, 1.1);
     A(() => { if (aw < 0.6) for (let i = 0; i < n; i++) { const x0 = (i / n - 0.5) * W, x1 = ((i + 1) / n - 0.5) * W, q = i % 2 ? '#f0e6d0' : c; m.face([[x0, -0.35, dd], [x1, -0.35, dd], [x1, 0.15, 0], [x0, 0.15, 0]], q); m.face([[x0, 0.14, 0], [x1, 0.14, 0], [x1, -0.36, dd], [x0, -0.36, dd]], mix(q, '#201820', 0.3)); m.face([[x0, -0.35, dd], [(x0 + x1) / 2, -0.58, dd + 0.01], [x1, -0.35, dd]], q, 0, 'toon', [0, 0.3, 0]); } else slope([-W / 2, -0.3, dd], [W / 2, -0.3, dd], [W / 2, 0.2, 0], [-W / 2, 0.2, 0], roofC, h.roof === 'thatch' ? 'thatch' : 'plank'); });
-    m.at(-0.55, 2.95, F + 0.05, () => { m.box(0, 0.32, 0.5, 0.05, 0.05, 1.0, '#3c3a42'); m.tube([[0, 0.05, 0.03], [0, 0.3, 0.4]], 0.02, '#3c3a42', 4); m.at(0, -0.12, 0.62, () => { const b = mix(c, '#3a2a2c', 0.35), shape = R.int(0, 2); if (shape === 0) m.box(0, 0, 0, 0.06, 0.62, 0.66, b, 0, 'fblrtd'); else m.at(0, 0, 0, () => m.lathe([[0.001, -0.03], [0.34, -0.03], [0.34, 0.03], [0.001, 0.03]], b, shape === 1 ? 14 : 6), 0, 0, Math.PI / 2); for (const s of [-1, 1]) m.at(s * 0.04, 0, 0, () => emblem(h.shop!), (s * Math.PI) / 2); for (const z of [-0.2, 0.2]) m.tube([[0, 0.28, z], [0, 0.44, z]], 0.012, '#3c3a42', 4); }); });
+    m.at(h.front!.door - Math.sign(h.front!.door) * 0.72, 2.95, F + 0.05, () => { m.box(0, 0.32, 0.5, 0.05, 0.05, 1.0, '#3c3a42'); m.tube([[0, 0.05, 0.03], [0, 0.3, 0.4]], 0.02, '#3c3a42', 4); m.at(0, -0.12, 0.62, () => { const b = mix(c, '#3a2a2c', 0.35), shape = R.int(0, 2); if (shape === 0) m.box(0, 0, 0, 0.06, 0.62, 0.66, b, 0, 'fblrtd'); else m.at(0, 0, 0, () => m.lathe([[0.001, -0.03], [0.34, -0.03], [0.34, 0.03], [0.001, 0.03]], b, shape === 1 ? 14 : 6), 0, 0, Math.PI / 2); for (const s of [-1, 1]) m.at(s * 0.04, 0, 0, () => emblem(h.shop!), (s * Math.PI) / 2); for (const z of [-0.2, 0.2]) m.tube([[0, 0.28, z], [0, 0.44, z]], 0.012, '#3c3a42', 4); }); });
   }
   function emblem(k: string): void { // 用圖形說明賣什麼，不寫字
     const c = '#f4e0a8', dot = (x: number, y: number, s: number, q = c) => m.face(Array.from({ length: 9 }, (_, i): V => [x + Math.cos((i / 9) * 6.283) * s, y + Math.sin((i / 9) * 6.283) * s, 0.01]), q);

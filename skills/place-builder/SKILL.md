@@ -37,7 +37,9 @@ description: 建造《恆木》的建築、街道、室內與可互動場所時�
 - 房屋外觀在 `apps/client/src/town/houses.ts` 即時生成。新增變化時改 `BOOK`（各區建材、配色、窗型）或 `design()`。不要新增可重複貼上的房屋模型。
 - 街頭場景寫在 `packages/core/src/scenes.ts`：時段、道具、站位、動作、旁白。新動作在 `person.ts` 補手部位置。
 - 每完成一區，站在街上往兩頭各看一次：如果說不出自己在哪一區，就還不夠不同。
-- 新增可進入的店：在 `SHOPS` 加一種、寫 `shop_in` 的內容、在 `SHOP_NAMES` 取名，最後補商品與店員台詞。
+- 新增可進入的店：在 `packages/core/src/furnish.ts` 的 `RECIPES` 加一份食譜（大小、櫃檯位置、地板、配色、家具），在 `sights.ts` 的 `CURIOS` 寫那件獨有的東西。新家具加在 `tools/blender/models/decor.py`，並在 `FURN` 登記寬深。
+- 新增街頭場景：`scenes.ts` 加場景，`sights.ts` 的 `HELP` 加能幫的忙。它會自動排進每日輪替。
+- 新增地標：`landmarks.ts` 登記位置與障礙物，`monuments.ts` 寫外形，`SIGHTS` 寫細看的話。
 - 改完執行 `npx vitest run tests/city.test.ts`。它會檢查每扇門都走得到、房屋不重疊、五百人過完一天沒有人卡住。
 
 ## 驗收

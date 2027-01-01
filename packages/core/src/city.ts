@@ -1,44 +1,25 @@
 import { BRIDGES, canal, head, CORNER, HILL, land, PARK, SIZE, SQUARE, STREETS, zoneAt, type Style } from './land.ts';
+import { box, gap, hits, into, type Box } from './boxes.ts';
+import { furnish, RECIPES, type Recipe } from './furnish.ts';
+import { LANDMARKS, type Landmark } from './landmarks.ts';
 import { Rng } from './rng.ts';
-import { SCENES, type Scenery } from './scenes.ts';
+import { SCENES, type Scenery, type Site } from './scenes.ts';
 import type { Spot, TownMap } from './town.ts';
 import type { V3 } from './vec.ts';
 
 /** 根前城的配置。同一個種子永遠得到同一座城，畫面與規則讀同一份資料。 */
-export interface Template { solids: number[][]; spots: Spot[]; w?: number; d?: number; door?: number; room?: [number, number, number, number, number, number]; hinge?: V3 }
-export interface Placed { kind: string; x: number; y: number; z: number; yaw: number; s: number; tint?: number }
+export interface Template { solids: number[][]; spots: Spot[]; }
+export interface Placed { kind: string; x: number; y: number; z: number; yaw: number; s: number; tint?: number; id?: string }
 /** 室內。x0–z1 為外框；turn 為中心與朝向，hw、hd 為半寬與半深。 */
-export interface Room { id: string; kind: string; name: string; x0: number; x1: number; z0: number; z1: number; y0: number; top: number; turn: [number, number, number, number]; hw: number; hd: number; keeper?: [number, number, number, number]; till?: V3 }
+export interface Room { id: string; kind: string; name: string; x0: number; x1: number; z0: number; z1: number; y0: number; top: number; turn: [number, number, number, number]; hw: number; hd: number; /** 從客人站的地方走到櫃檯後面的路。 */ way: [number, number][]; recipe: Recipe | null; keeper?: [number, number, number, number]; till?: V3 }
 /** 一棟房子的設計。每棟都不同，細節由 seed 決定。 */
 export type Roof = 'gable' | 'cross' | 'hip' | 'shed' | 'flat' | 'dome' | 'thatch' | 'steep' | 'moss';
-export interface House { style: Style; seed: number; w: number; d: number; floors: number[]; jut: number[]; lean: number; roof: Roof; side: boolean; pitch: number; wing: { s: -1 | 1; w: number; d: number; h: number } | null; turret: -1 | 0 | 1; door: number; chimney: [number, number] | null; lamp: boolean; base: number; shop: string | null; name?: string }
+export interface House { style: Style; seed: number; w: number; d: number; floors: number[]; jut: number[]; lean: number; roof: Roof; side: boolean; pitch: number; wing: { s: -1 | 1; w: number; d: number; h: number } | null; turret: -1 | 0 | 1; door: number; chimney: [number, number] | null; lamp: boolean; base: number; shop: string | null; name?: string; /** 店面：門中央、窗的左右，以及室內的配色。 */ front?: { door: number; win: [number, number]; recipe: Recipe } }
 export interface Home { id: string; kind: string; x: number; y: number; z: number; yaw: number; node: string; district: string; spec: House; room?: string }
-export interface City { map: TownMap; placed: Placed[]; rooms: Room[]; homes: Home[]; names: Map<string, string>; banks: { node: string; stand: [number, number]; face: [number, number] }[]; scenes: Scenery[]; hens: [number, number][]; paved(x: number, z: number): 'cobble' | 'flag' | 'grass' | 'dirt'; /** 離路緣多遠；負值在路上，最多 12。 */ curb(x: number, z: number): number }
+export interface City { map: TownMap; placed: Placed[]; rooms: Room[]; homes: Home[]; names: Map<string, string>; banks: { node: string; stand: [number, number]; face: [number, number] }[]; scenes: Scenery[]; sites: Site[]; /** 三十六盞石燈。 */ stones: V3[]; landmarks: Landmark[]; /** 固定的東西有多少，之後的是當天才擺出來的。 */ fixed: number; hens: [number, number][]; paved(x: number, z: number): 'cobble' | 'flag' | 'grass' | 'dirt'; /** 離路緣多遠；負值在路上，最多 12。 */ curb(x: number, z: number): number }
 export { SIZE } from './land.ts';
-export const SHOP_NAMES: Record<string, string[]> = {
-  bakery: ['灰麥坊', '第二爐', '麥穗與蜜', '早起的爐子', '圓餅屋'], smithy: ['三聲鐵砧', '冷鋼鋪', '慢火打鐵', '鐵屑巷鋪'], herbs: ['苔與根', '乾葉鋪', '七種苦味', '綠瓶子'], tailor: ['細線', '兩尺半', '補丁鋪', '風衣屋'], books: ['缺頁書屋', '舊紙', '年輪書鋪'], home: ['空屋', '編織者的家', '鐘匠的家', '老水手的家', '教書人的家'],
-};
-
-
 const RAD = Math.PI / 180;
-/** 把組件座標轉成世界座標。 */
-export function into(p: { x: number; z: number; yaw: number; s: number }, x: number, z: number): [number, number] {
-  const c = Math.cos(p.yaw * RAD), s = Math.sin(p.yaw * RAD);
-  return [p.x + (x * c + z * s) * p.s, p.z + (-x * s + z * c) * p.s];
-}
-/** 有方向的矩形。 */
-interface Box { x: number; z: number; hw: number; hd: number; c: number; s: number }
-const box = (x: number, z: number, yaw: number, w: number, d: number): Box => ({ x, z, hw: w / 2, hd: d / 2, c: Math.cos(yaw * RAD), s: Math.sin(yaw * RAD) });
-function hits(a: Box, b: Box): boolean {
-  const dx = b.x - a.x, dz = b.z - a.z;
-  for (const [x, z] of [[a.c, -a.s], [a.s, a.c], [b.c, -b.s], [b.s, b.c]] as const) {
-    const r = (o: Box) => o.hw * Math.abs(o.c * x - o.s * z) + o.hd * Math.abs(o.s * x + o.c * z);
-    if (Math.abs(dx * x + dz * z) > r(a) + r(b)) return false;
-  }
-  return true;
-}
-function gap(b: Box, x: number, z: number): number { const dx = x - b.x, dz = z - b.z, u = Math.abs(b.c * dx - b.s * dz) - b.hw, v = Math.abs(b.s * dx + b.c * dz) - b.hd; return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0); }
-
+export { into } from './boxes.ts';
 const ROOFS: Record<Style, [Roof, number][]> = {
   gate: [['gable', 5], ['cross', 3], ['hip', 2], ['steep', 1]], craft: [['shed', 4], ['gable', 3], ['flat', 1], ['cross', 2]], river: [['steep', 6], ['gable', 2], ['cross', 2]],
   lamp: [['hip', 4], ['dome', 3], ['flat', 3]], wheat: [['thatch', 8], ['gable', 1]], root: [['moss', 7], ['steep', 2], ['thatch', 1]], tower: [['flat', 4], ['hip', 3], ['steep', 2], ['shed', 1]],
@@ -59,6 +40,13 @@ export function rise(h: House): number {
     default: return span * 0.46 * h.pitch;
   }
 }
+/** 店面的室內：試幾種擺法，挑每件家具都放得下的。 */
+export function interior(h: House): ReturnType<typeof furnish> {
+  const f = h.front!, m = f.door < 0 ? 1 : -1;
+  let best = furnish(f.recipe, new Rng(h.seed), m);
+  for (let k = 1; best.missing.length && k < 40; k++) { const q = furnish(f.recipe, new Rng(h.seed + k), m); if (q.missing.length < best.missing.length) best = q; }
+  return best;
+}
 /** 設計一棟房子。 */
 export function design(r: Rng, style: Style, max: number): House {
   const weigh = <T,>(list: [T, number][]): T => { let n = r.next() * list.reduce((a, b) => a + b[1], 0); for (const [v, w] of list) { n -= w; if (n <= 0) return v; } return list[0]![0]; };
@@ -75,6 +63,16 @@ export function unlike(p: House, q: House): number {
   return [Math.abs(p.w - q.w) > 0.5, Math.abs(h(p) - h(q)) > 0.5, p.roof !== q.roof, p.side !== q.side, !!p.wing !== !!q.wing, p.turret !== q.turret, p.style !== q.style].filter(Boolean).length;
 }
 
+/** 一個組件帶來的障礙物與互動位置，換成世界座標。 */
+export function lay(parts: Record<string, Template>, p: Placed, mark: string, seat: string): { solids: number[][]; spots: Spot[] } {
+  const t = parts[p.kind];
+  if (!t) throw new Error(`沒有組件 ${p.kind}`);
+  return {
+    solids: t.solids.map(([a, b, c, hx, hy, hz, q]) => { const [u, w] = into(p, a!, c!); return [u, p.y + b! * p.s, w, hx! * p.s, hy! * p.s, hz! * p.s, (q! + p.yaw) % 360]; }),
+    spots: t.spots.map((q, i) => { const [u, w] = into(p, q.pos[0], q.pos[2]); return { ...q, pos: [u, p.y + q.pos[1] * p.s, w], yaw: (q.yaw + p.yaw) % 360, ...(q.h ? { h: q.h * p.s } : {}), id: q.id ? `${q.id}${mark}` : q.kind === 'seat' ? `${seat}-${i}` : undefined } as Spot; }),
+  };
+}
+
 export function buildCity(base: TownMap, parts: Record<string, Template>, seed = 41): City {
   /** 店鋪的地基要平，所以把店底下的地整平，往外一公尺多接回原本的坡。 */
   const pads: { b: Box; y: number }[] = [];
@@ -83,23 +81,11 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
   const map: TownMap = { ...base, land: ground, solids: [...base.solids], spots: [...base.spots], floors: [...base.floors], ramps: [...base.ramps], doors: [...base.doors], nodes: { ...base.nodes }, edges: [...base.edges], plants: [...base.plants], bounds: { x0: SIZE.x0 + 0.4, x1: SIZE.x1 - 0.4, z0: SIZE.z0 + 0.4, z1: SIZE.z1 - 0.4 } };
   const placed: Placed[] = [], rooms: Room[] = [], homes: Home[] = [], names = new Map<string, string>(), i0 = base.inside;
   let serial = 0;
-  rooms.push({ id: 'inn', kind: 'inn', name: '餘燈', ...i0, y0: 0.2, top: 6.1, turn: [(i0.x0 + i0.x1) / 2, (i0.z0 + i0.z1) / 2, 1, 0], hw: (i0.x1 - i0.x0) / 2, hd: (i0.z1 - i0.z0) / 2 });
+  rooms.push({ id: 'inn', kind: 'inn', name: '餘燈', ...i0, y0: 0.2, top: 6.1, turn: [(i0.x0 + i0.x1) / 2, (i0.z0 + i0.z1) / 2, 1, 0], hw: (i0.x1 - i0.x0) / 2, hd: (i0.z1 - i0.z0) / 2, way: [], recipe: null });
 
   /** 擺放組件。y 是離地高度。 */
-  const put = (kind: string, x: number, z: number, yaw = 0, y = 0, s = 1, tint?: number): Placed => {
-    const g = ground(x, z) + y, p: Placed = { kind, x, y: g, z, yaw: ((yaw % 360) + 360) % 360, s, ...(tint === undefined ? {} : { tint }) };
-    placed.push(p);
-    const t = parts[kind];
-    if (!t) throw new Error(`沒有組件 ${kind}`);
-    for (const [a, b, c, hx, hy, hz, q] of t.solids) { const [u, w] = into(p, a!, c!); map.solids.push([u, g + b! * s, w, hx! * s, hy! * s, hz! * s, (q! + p.yaw) % 360]); }
-    for (const q of t.spots) {
-      if (q.kind === 'keeper') continue;
-      const [u, w] = into(p, q.pos[0], q.pos[2]);
-      map.spots.push({ ...q, pos: [u, g + q.pos[1] * s, w], yaw: (q.yaw + p.yaw) % 360, id: q.id ? `${q.id}#${serial}` : q.kind === 'seat' ? `c${serial}-${map.spots.length}` : undefined } as Spot);
-    }
-    serial++;
-    return p;
-  };
+  const put = (kind: string, x: number, z: number, yaw = 0, y = 0, s = 1, tint?: number): Placed => add({ kind, x, y: ground(x, z) + y, z, yaw: ((yaw % 360) + 360) % 360, s, ...(tint === undefined ? {} : { tint }) });
+  const add = (p: Placed, room?: string): Placed => { placed.push(p); const q = lay(parts, p, room ? `@${room}` : `#${serial}`, `c${serial}`); map.solids.push(...q.solids); map.spots.push(...q.spots); serial++; return p; };
 
   // ---- 路網：沿著彎曲的街道放節點，座標相同就是路口 ----
   const key = (x: number, z: number) => `${Math.round(x * 5)},${Math.round(z * 5)}`, at = new Map<string, string>();
@@ -140,43 +126,61 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
 
   // ---- 街頭場景：先留空地，房子再往旁邊讓 ----
   const nearDoor: [number, number][] = [];
-  const scenes: Scenery[] = [], keepClear: [number, number, number][] = [];
+  const sites: Site[] = [], keepClear: [number, number, number][] = [];
+  const turned = (x: number, z: number, q: { x: number; z: number }) => Math.atan2(q.x - x, q.z - z) / RAD;
+  const even = (x: number, z: number, R: number, max: number) => Math.abs(ground(x + R, z) - ground(x - R, z)) <= max && Math.abs(ground(x, z + R) - ground(x, z - R)) <= max;
+  const open = path.filter((q) => !kept(q.x, q.z, 1) && q.w >= 2.8);
+
+  // ---- 每一區獨有的地標：最先挑位置 ----
+  const landmarks: Landmark[] = [];
+  for (const k of LANDMARKS) {
+    let spot: { x: number; z: number; yaw: number; road: string } | null = null;
+    if (k.fixed) { const s = STREETS.find((q) => q.name === k.fixed)!, i = Math.floor(s.line.length * 0.52), a = s.line[i]!, b = s.line[i + 1]!; spot = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) / RAD, road: nearest(a[0], a[1]) }; }
+    else if (k.water) spot = { x: canal(k.z) + 2.35, z: k.z, yaw: Math.atan2(canal(k.z + 1) - canal(k.z - 1), 2) / RAD, road: '' };
+    else {
+      let best = 1e9;
+      for (const q of open) for (let n = 0; n < 12; n++) {
+        const a = (n / 12) * 6.283, off = q.w / 2 + k.d / 2 + 0.7, x = q.x + Math.cos(a) * off, z = q.z + Math.sin(a) * off, far = Math.hypot(x - k.x, z - k.z), yaw = turned(x, z, q);
+        if (far < best && even(x, z, 2, 1.6) && free(box(x, z, yaw, k.w, k.d), 0.3)) { best = far; spot = { x, z, yaw, road: q.id }; }
+      }
+    }
+    if (!spot) throw new Error(`放不下地標 ${k.name}`);
+    const { x, z, yaw } = spot, y = k.water ? 0 : ground(x, z), self = { x, z, yaw, s: 1 };
+    landmarks.push({ ...k, x, y, z, yaw });
+    for (const [a, c, hw, hd, h] of k.solids) { const [u, w] = into(self, a, c); map.solids.push([u, y + h / 2 - 1, w, hw, h / 2 + 1, hd, yaw]); if (k.fixed) { const b = box(u, w, yaw, hw * 2 + 0.6, hd * 2 + 0.6); boxes.push(b); } }
+    if (!k.fixed && !k.water) { boxes.push(box(x, z, yaw, k.w, k.d)); const f = into(self, 0, k.d / 2 + 0.3); nearDoor.push(f); link(node(`m${k.id}`, ...f), spot.road); }
+    if (k.id === 'furnace') { const [u, w] = into(self, 0, -0.8), [a, b] = into(self, 0, 2.6); map.spots.push({ kind: 'smoke', pos: [u, y + 9.8, w], yaw: 0 }, { kind: 'lamp', pos: [a, y + 0.9, b], yaw: 0 }); }
+    const t = into(self, k.look[0], k.look[1]);
+    map.spots.push({ kind: 'thing', id: `mark#${k.id}`, use: 'landmark', pos: [t[0], (k.water ? 0 : ground(...t)) + k.look[2], t[1]], yaw });
+  }
+
+  // ---- 街頭場景的空地：房子再往旁邊讓 ----
   {
-    const spots = path.filter((q) => !kept(q.x, q.z, 1) && q.w >= 2.8);
-    const order: number[] = []; for (let k = 0; k < SCENES.length * 3; k++) order.push(k % SCENES.length);
-    // 每一種先各放一處，需要空地最大的先挑
-    const big = SCENES.map((_, k) => k).sort((a, b) => SCENES[b]!.r - SCENES[a]!.r), wanted = order.map((k, i) => SCENES[i < SCENES.length ? big[k]! : k]!);
-    const used = new Map<string, number>();
-    for (const kind of wanted) {
+    // 每一種先各留一處，需要空地最大的先挑
+    const big = SCENES.map((_, k) => k).sort((a, b) => SCENES[b]!.r - SCENES[a]!.r);
+    for (let n = 0; n < SCENES.length + 30; n++) {
+      const kind = SCENES[n < SCENES.length ? big[n]! : (n * 7) % SCENES.length]!;
       for (let tries = 0; tries < 400; tries++) {
-        const q = r.pick(spots), a = r.range(0, 6.283), R = kind.r, x = q.x + Math.cos(a) * (q.w / 2 + R + 0.3), z = q.z + Math.sin(a) * (q.w / 2 + R + 0.3), zone = zoneAt(x, z);
-        if (kind.zone && !kind.zone.includes(zone.style)) continue;
-        if (scenes.some((s) => Math.hypot(s.x - x, s.z - z) < (s.kind === kind.kind ? 60 : 15)) || Math.abs(ground(x + R, z) - ground(x - R, z)) > 0.9 || Math.abs(ground(x, z + R) - ground(x, z - R)) > 0.9) continue;
-        const yaw = Math.atan2(q.x - x, q.z - z) / RAD, b = box(x, z, yaw, R * 2, R * 2);
+        const q = r.pick(open), a = r.range(0, 6.283), R = kind.r, x = q.x + Math.cos(a) * (q.w / 2 + R + 0.3), z = q.z + Math.sin(a) * (q.w / 2 + R + 0.3), { style } = zoneAt(x, z);
+        if ((kind.zone && !kind.zone.includes(style)) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < 14) || !even(x, z, R, 0.9)) continue;
+        const yaw = turned(x, z, q), b = box(x, z, yaw, R * 2, R * 2);
         if (!free(b, 0.1, 0.05)) continue;
-        const n = (used.get(kind.kind) ?? 0) + 1;
-        used.set(kind.kind, n);
         boxes.push(b);
-        const id = `s${scenes.length}`, door = into({ x, z, yaw, s: 1 }, 0, R + 0.1), stand = node(id, ...door);
-        nearDoor.push(door);
-        link(stand, q.id);
-        scenes.push({ id, kind: kind.kind, x, y: ground(x, z), z, yaw, node: stand, from: kind.from, to: kind.to, cast: [], line: kind.lines[n % kind.lines.length]! });
-        for (const [k, px, pz, py, ps] of kind.props) { const [u, w] = into({ x, z, yaw, s: 1 }, px, pz); put(k, u, w, yaw + py, 0, ps ?? 1); }
-        keepClear.push([x, z, R]);
+        const id = `s${sites.length}`, door = into({ x, z, yaw, s: 1 }, 0, R + 0.1);
+        nearDoor.push(door); link(node(id, ...door), q.id);
+        sites.push({ id, x, y: ground(x, z), z, yaw, r: R, node: id, style }); keepClear.push([x, z, R]);
         break;
       }
     }
   }
 
   // ---- 房屋 ----
-  const shops: string[] = [];
-  for (let i = 0; i < 5; i++) for (const k of ['bakery', 'smithy', 'herbs', 'tailor', 'books', 'home']) if (SHOP_NAMES[k]![i]) shops.push(k);
-  const used: Record<string, number> = {};
+  const shops = [...RECIPES];
   const level = (b: Box): number => { const h = corners(b).map(([x, z]) => ground(x, z)); return Math.max(...h) - Math.min(...h); };
-  const build = (x: number, z: number, yaw: number, spec: House, kind: string, road: string): void => {
-    const id = `b${serial++}`, self = { x, z, yaw, s: 1 }, district = zoneAt(x, z).name, t = parts[kind];
+  const build = (x: number, z: number, yaw: number, spec: House, q: Recipe | null, road: string): void => {
+    const id = `b${serial++}`, self = { x, z, yaw, s: 1 }, district = zoneAt(x, z).name, kind = q?.kind ?? 'house';
     const [dx, dz] = into(self, spec.door, spec.d / 2 + 0.55);
-    if (t) pads.push({ b: box(x, z, yaw, spec.w + 0.3, spec.d + 0.9), y: ground(dx, dz) });
+    if (q) pads.push({ b: box(x, z, yaw, spec.w + 0.3, spec.d + 0.9), y: ground(dx, dz) });
     const y = ground(dx, dz), low = Math.min(...corners(box(x, z, yaw, spec.w, spec.d)).map(([a, b]) => ground(a, b)));
     spec.base = Math.max(0.3, y - low + 0.4);
     const door = node(`d${id}`, dx, dz);
@@ -186,34 +190,36 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     const solid = (a: number, c: number, w: number, d: number, h: number) => { const [u, v] = into(self, a, c); map.solids.push([u, y + h / 2 - 2, v, w / 2, h / 2 + 2, d / 2, yaw]); };
     const H = spec.floors.reduce((a, b) => a + b, 0);
     if (spec.chimney) { const [u, v] = into(self, ...spec.chimney); map.spots.push({ kind: 'smoke', pos: [u, y + H + rise(spec) + 0.75, v], yaw: 0 }); }
-    if (!t && spec.lamp) { const [u, v] = into(self, spec.door + 0.85, spec.d / 2 + 0.3); map.spots.push({ kind: 'lamp', pos: [u, y + 1.55, v], yaw }); }
-    if (!t) {
+    if (!q && spec.lamp) { const [u, v] = into(self, spec.door + 0.85, spec.d / 2 + 0.3); map.spots.push({ kind: 'lamp', pos: [u, y + 1.55, v], yaw }); }
+    if (!q) {
       const g = spec.wing, mw = spec.w - (g?.w ?? 0);
       solid(g ? (-g.s * g.w) / 2 : 0, 0, mw, spec.d, H);
       if (g) solid((g.s * mw) / 2, -(spec.d - g.d) / 2, g.w, g.d, g.h);
       return;
     }
-    for (const q of [t, parts[`${kind}-in`]!]) for (const [a, b, c, hx, hy, hz, e] of q.solids) { const [u, w] = into(self, a!, c!); map.solids.push([u, y + b!, w, hx!, hy!, hz!, (e! + yaw) % 360]); }
-    placed.push({ kind: `${kind}-in`, x, y, z, yaw: ((yaw % 360) + 360) % 360, s: 1 });
-    const n = (used[kind] = (used[kind] ?? 0) + 1) - 1, name = SHOP_NAMES[kind]![n]!;
-    spec.name = name;
-    const [a0, a1, b0, b1, , top] = t.room!, hw = (a1 - a0) / 2, hd = (b1 - b0) / 2, c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD), ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
-    const room: Room = { id, kind, name, x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, y0: y + 0.1, top: y + top, turn: [x, z, c, s], hw, hd };
-    for (const q of [...t.spots.filter((v) => v.kind === 'lamp'), ...parts[`${kind}-in`]!.spots]) {
-      const [u, w] = into(self, q.pos[0], q.pos[2]), pos: V3 = [u, y + q.pos[1], w];
-      if (q.kind === 'keeper') { room.keeper = [u, y + q.pos[1], w, yaw * RAD]; continue; }
-      if (q.id === 'till') room.till = pos;
-      map.spots.push({ ...q, pos, yaw: (q.yaw + yaw) % 360, id: q.id ? `${q.id}@${id}` : q.kind === 'seat' ? `s${id}` : undefined } as Spot);
-    }
+    // 外牆留出門洞，樓上是實心的
+    const { door: dc } = spec.front!, W = spec.w, D = spec.d, wallAt = (a: number, c: number, w: number, d: number) => { const [u, v] = into(self, a, c); map.solids.push([u, y + 1.5, v, w / 2, 1.5, d / 2, yaw]); };
+    wallAt(0, -D / 2 + 0.1, W, 0.24); wallAt(-W / 2 + 0.1, 0, 0.24, D); wallAt(W / 2 - 0.1, 0, 0.24, D);
+    wallAt((-W / 2 + dc - 0.58) / 2, D / 2 - 0.1, dc - 0.58 + W / 2, 0.24); wallAt((W / 2 + dc + 0.58) / 2, D / 2 - 0.1, W / 2 - dc - 0.58, 0.24);
+    { const [u, v] = into(self, 0, 0); map.solids.push([u, y + 3.1 + (H - 3.1) / 2, v, W / 2, (H - 3.1) / 2, D / 2, yaw]); }
+    const hw = W / 2 - 0.1, hd = D / 2 - 0.1, c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD), ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
+    const inside = interior(spec), at2 = (p: [number, number]) => into(self, ...p), room: Room = { id, kind, name: q.name, x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, y0: y + 0.1, top: y + 3.1, turn: [x, z, c, s], hw, hd, way: inside.way.map(at2), recipe: q };
+    spec.name = q.name;
+    if (inside.keeper) { const [u, w] = at2([inside.keeper[0], inside.keeper[1]]); room.keeper = [u, y + 0.18, w, (yaw + inside.keeper[2]) * RAD]; }
+    if (inside.till) { const [u, w] = at2(inside.till); room.till = [u, y + 1.33, w]; }
+    inside.pieces.forEach((p, k) => {
+      const [u, w] = at2([p.x, p.z]); add({ kind: p.k, x: u, y: y + (/^hang|^chandelier|hang$/.test(p.k) ? 2.9 : 0.18), z: w, yaw: (((yaw + p.yaw) % 360) + 360) % 360, s: 1 }, id);
+      if (k === inside.curio) { const a = (p.yaw * Math.PI) / 180, [e, f] = at2([p.x + Math.sin(a) * 0.35, p.z + Math.cos(a) * 0.35]); map.spots.push({ kind: 'thing', id: `curio@${id}`, use: 'curio', pos: [e, y + 1.5, f], yaw }); }
+    });
+    { const m = dc < 0 ? 1 : -1, [u, w] = at2([dc + m * 1.02, D / 2 + 0.3]); map.spots.push({ kind: 'lamp', pos: [u, y + 1.45, w], yaw }); }
     rooms.push(room);
-    map.floors.push({ x0: room.x0, x1: room.x1, z0: room.z0, z1: room.z1, y: y + 0.18, s: kind === 'smithy' ? 'stone' : 'wood', turn: [x, z, c, s, hw + 0.1, hd + 0.1] });
-    const [hx, hz] = into(self, t.hinge![0], t.hinge![2]);
-    map.doors.push({ id, model: 'roomdoor', pos: [hx, y + t.hinge![1], hz], yaw, w: 1.12, open: -100 });
-    const inn = into(self, t.door!, 1.55), till = into(self, 1.0, 0.25);
-    link(door, node(`i${id}`, inn[0], inn[1])); link(`i${id}`, node(`t${id}`, till[0], till[1]));
-    names.set(id, name); home.room = id;
+    map.floors.push({ x0: room.x0, x1: room.x1, z0: room.z0, z1: room.z1, y: y + 0.18, s: ['stone', 'tile'].includes(q.floor) ? 'stone' : q.floor === 'rush' ? 'grass' : 'wood', turn: [x, z, c, s, hw + 0.1, hd + 0.1] });
+    const [hx, hz] = at2([dc - 0.56, D / 2 - 0.1]);
+    map.doors.push({ id, model: 'roomdoor', pos: [hx, y + 0.18, hz], yaw, w: 1.12, open: -100 });
+    link(door, node(`i${id}`, ...at2(inside.enter))); link(`i${id}`, node(`t${id}`, ...at2(inside.stand)));
+    names.set(id, q.name); home.room = id;
   };
-  let wait = 4;
+  let wait = 2;
   // 第二輪把縫隙與後院填上小房子
   for (const fill of [false, true]) for (const street of [...STREETS].sort((a, b) => b.w - a.w)) {
     // 沿街一公尺一公尺往前量，兩側各自找位置
@@ -226,12 +232,16 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
         let done = false;
         for (const shrink of fill ? [0.72, 0.58, 0.48] : [1, 0.78, 0.6]) {
           const m0 = pts[Math.min(pts.length - 1, i + 3)]!, style = zoneAt(m0.x + Math.cos(m0.a) * side * 6, m0.z - Math.sin(m0.a) * side * 6).style ?? style0;
-          const shop = wait <= 0 && shops.length > 0 && shrink === 1, kind = shop ? shops[0]! : 'house';
+          const shop = wait <= 0 && shops.length > 0 && shrink === 1 ? shops[0]! : null;
           let spec = design(r, style, 11 * shrink);
           // 跟附近的房子太像就重新設計
           const by = homes.filter((h) => Math.hypot(h.x - m0.x, h.z - m0.z) < 18).map((h) => h.spec);
           for (let k = 0; k < 12 && by.some((q) => unlike(spec, q) < 3); k++) spec = design(r, style, 11 * shrink);
-          if (shop) { const t = parts[kind]!; Object.assign(spec, { w: t.w!, d: t.d!, door: t.door!, wing: null, turret: 0, shop: kind, lean: 0 }); spec.floors[0] = 3.1; spec.jut[0] = 0; if (spec.floors.length < 2) { spec.floors.push(r.range(2.2, 2.9)); spec.jut.push(0); } }
+          if (shop) {
+            const mirror = r.pick([1, -1] as const), i = furnish(shop, new Rng(1), mirror);
+            Object.assign(spec, { w: shop.w, d: shop.d, door: i.door, wing: null, turret: 0, shop: shop.kind, lean: 0, front: { door: i.door, win: i.win, recipe: shop } }); spec.floors[0] = 3.1; spec.jut[0] = 0; if (spec.floors.length < 2) { spec.floors.push(r.range(2.2, 2.9)); spec.jut.push(0); }
+            if (spec.chimney) spec.chimney = [r.pick([-0.34, 0.34]) * shop.w, -0.2 * shop.d];
+          }
           const mid = pts[Math.min(pts.length - 1, i + Math.round(spec.w / 1.6))]!, nx = Math.cos(mid.a) * side, nz = -Math.sin(mid.a) * side;
           const back = shop ? 1.15 : fill ? r.range(0.5, 7.5) : style === 'river' || style === 'tower' ? r.range(0.35, 0.8) : style === 'wheat' ? r.range(1, 3.4) : r.range(0.45, 1.7), off = street.w / 2 + back + spec.d / 2, x = mid.x + nx * off, z = mid.z + nz * off;
           const yaw = Math.atan2(-nx, -nz) / RAD + (shop ? 0 : r.range(-3.5, 3.5)), b = box(x, z, yaw, spec.w, spec.d);
@@ -239,13 +249,13 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
           if (shop && level(box(x, z, yaw, spec.w, spec.d + 2)) > 1.3) continue;
           const [dx, dz] = into({ x, z, yaw, s: 1 }, spec.door, spec.d / 2 + 0.55);
           // 門口要走得到街上
-          const road = nearest(dx, dz, (q) => Math.hypot(q.x - dx, q.z - dz) < 9 && boxes.every((o) => { for (let k = 1; k < 8; k++) if (gap(o, dx + ((q.x - dx) * k) / 8, dz + ((q.z - dz) * k) / 8) < 0.32) return false; return true; }) && [1, 2, 3, 4, 5, 6, 7].every((k) => gap(b, dx + ((q.x - dx) * k) / 8, dz + ((q.z - dz) * k) / 8) > 0.3));
+          const road = nearest(dx, dz, (q) => Math.hypot(q.x - dx, q.z - dz) < 9 && boxes.every((o) => { for (let k = 1; k < 24; k++) if (gap(o, dx + ((q.x - dx) * k) / 24, dz + ((q.z - dz) * k) / 24) < 0.32) return false; return true; }) && [1, 2, 3, 4, 5, 6, 7].every((k) => gap(b, dx + ((q.x - dx) * k) / 8, dz + ((q.z - dz) * k) / 8) > 0.3));
           if (!road) continue;
           // 之後的房子不能擋住這條路
-          { const q = map.nodes[road]!; for (let k = 0; k <= 8; k++) keepClear.push([dx + ((q[0] - dx) * k) / 8, dz + ((q[1] - dz) * k) / 8, 0.42]); }
+          { const q = map.nodes[road]!; for (let k = 0; k <= 16; k++) keepClear.push([dx + ((q[0] - dx) * k) / 16, dz + ((q[1] - dz) * k) / 16, 0.42]); }
           boxes.push(b);
-          if (shop) { shops.shift(); wait = 9; } else wait--;
-          build(x, z, yaw, spec, kind, road);
+          if (shop) { shops.shift(); wait = 6; } else wait--;
+          build(x, z, yaw, spec, shop, road);
           i += Math.round((spec.w + (r.next() < 0.62 ? 0.1 : r.next() < 0.6 ? r.range(1, 2.4) : r.range(3, 6))) / 0.8);
           done = true;
           break;
@@ -329,7 +339,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
 
   // ---- 街邊的東西：依區域而不同 ----
   const clear = (x: number, z: number, g: number) => !kept(x, z, 0.4) && !(Math.abs(x - canal(z)) < 9 && BRIDGES.some((b) => Math.abs(b - z) < 3)) && nearDoor.every(([a, b]) => Math.abs(a - x) > 9 || Math.hypot(a - x, b - z) > g) && boxes.every((o) => Math.abs(o.x - x) > 12 || gap(o, x, z) > 0.34) && keepClear.every(([a, b, c]) => Math.hypot(a - x, b - z) > c + 0.45);
-  const taken: [number, number][] = [];
+  const taken: [number, number][] = [], stones: V3[] = [];
   const LITTER: Record<Style, string[]> = {
     gate: ['barrel', 'crate', 'pot', 'pot2', 'planter', 'bench', 'broom', 'hatch', 'cart'], craft: ['firewood', 'barrel', 'wheel', 'trough', 'crate', 'bucket', 'ladder', 'sack', 'firewood'], river: ['fishrack', 'barrel', 'crate', 'basket', 'bucket', 'sack', 'pot', 'fishrack'],
     lamp: ['planter', 'pot', 'pot2', 'bench', 'hedge', 'planter'], wheat: ['hay', 'sackopen', 'basket', 'greens', 'trough', 'pot', 'hay', 'bucket', 'crops'], root: ['firewood', 'bucket', 'basket', 'stool', 'pot', 'broom', 'sack'], tower: ['barrel', 'crate', 'sack', 'ladder', 'stool', 'bucket', 'table'],
@@ -342,6 +352,8 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     taken.push([x, z]);
     if (kind === 'wheel') placed.push({ kind, x, y: ground(x, z) + 0.45, z, yaw: h.yaw, s: 1 }); else put(kind, x, z, h.yaw + (long ? 0 : r.range(-40, 40)), 0, long ? 1 : r.range(0.85, 1.15));
   }
+  // 三十六盞石燈，沿著坡道排到山頂
+  { const way = STREETS.find((s) => s.name === '燈堂坡道')!; let n = 0, run = 0; way.line.forEach(([x, z], i) => { const q = way.line[i + 1]; if (!q) return; const L = Math.hypot(q[0] - x, q[1] - z); for (let k = 0; k < L && n < 36; k += 0.5) { run -= 0.5; if (run > 0) continue; const t = k / L, px = x + (q[0] - x) * t, pz = z + (q[1] - z) * t; for (const e of n % 2 ? [1, -1] : [-1, 1]) { const u = px + ((q[1] - z) / L) * e * (way.w / 2 + 0.25), v = pz - ((q[0] - x) / L) * e * (way.w / 2 + 0.25); if (curb(u, v) < 0.1 || nearDoor.some(([a, b]) => Math.hypot(a - u, b - v) < 1) || boxes.some((o) => gap(o, u, v) < 0.3)) continue; stones.push([u, ground(u, v), v]); map.solids.push([u, ground(u, v) + 0.6, v, 0.2, 0.6, 0.2, 0]); if (n % 3 === 0 && n !== 30) map.spots.push({ kind: 'lamp', pos: [u, ground(u, v) + 0.45, v], yaw: 0 }); taken.push([u, v]); n++; run = 2.7; break; } } }); }
   // 街燈只在夠寬的路上，窄巷靠窗光與燈堂的人
   for (const s of STREETS) { if (s.w < 3.5) continue; let run = r.range(4, 12); s.line.forEach(([x, z], i) => { const q = s.line[i + 1]; if (!q) return; const L = Math.hypot(q[0] - x, q[1] - z); run -= L; if (run > 0) return; for (const e of r.next() < 0.5 ? [1, -1] : [-1, 1]) { const u = x + ((q[1] - z) / L) * e * (s.w / 2 - 0.1), v = z - ((q[0] - x) / L) * e * (s.w / 2 - 0.1); if (clear(u, v, 1.5) && curb(u, v) > -0.35 && taken.every(([a, b]) => Math.hypot(a - u, b - v) > 1.2)) { put('lamp', u, v, Math.atan2(x - u, z - v) / RAD); taken.push([u, v]); run = r.range(13, 24); return; } } }); }
   // 跨街的晾衣繩與旗子：只掛在兩邊都有房子的地方
@@ -373,5 +385,5 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
     const s = zoneAt(x, z).style;
     return s === 'craft' || s === 'tower' || s === 'river' ? 'dirt' : 'grass';
   };
-  return { map, placed, rooms, homes, names, banks, scenes, hens, paved, curb };
+  return { map, placed, rooms, homes, names, banks, scenes: [], sites, landmarks, stones, fixed: map.spots.length, hens, paved, curb };
 }

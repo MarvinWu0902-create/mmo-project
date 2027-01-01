@@ -11,343 +11,11 @@ from forge.glb import Glb
 from forge.mesh import Model, bake_ao, mix, rot, simplify
 from models import kit as K
 from models import props as P
+from models.decor import DECOR
 from models.tavern import AMBER, DARK, IRON, LEAF, MOSS, PLASTER, ROOT, STONE, TEAL, WOOD, lantern
 
 PLANK = '#a07552'
 CREAM, RED, BRASS = P.CREAM, P.RED, P.BRASS
-WALLS = ['#ecd9ac', '#dfd3b8', '#e8cfa6', '#cdbda0', '#e9dcc0', '#d9c3a0', '#e3c9b0', '#d5d0b4']
-ROOFS = ['#8a4f42', '#4f6f8a', '#7d7350', '#5f5a68', '#2f7f7a', '#9a5f3a', '#6b6f78', '#7a4a52']
-W2, W3 = [['flower', None, 'shutter'], ['bay', None], [None, 'square', 'flower'], ['square', None]], [['shutter', 'square', 'flower'], ['diamond', 'round', 'diamond'], ['square', 'shutter', 'square'], ['flower', 'diamond', 'square']]
-
-# 民宅：寬、深、樓層
-HOUSES = [(5.2, 5.8, 2), (5.6, 6, 3), (6.0, 6, 2), (6.4, 6, 3), (6.8, 6, 2), (7.2, 6, 2), (5.4, 6, 2), (6.2, 6, 2), (7.0, 6, 3), (5.0, 5.6, 2), (6.6, 6, 2), (5.8, 6, 3)]
-
-
-def house(i):
-    def f(m):
-        w, d, n = HOUSES[i]
-        K.house(m, w, d, n, ROOFS[i % 8], WALLS[(i * 3) % 8], (['single', 'double'][i % 3 == 1], ['left', 'mid', 'right'][i % 3], ['#7a4a3a', '#4f6a5a', '#3f5f78', '#6b4636'][i % 4]),
-                [W2[i % 4], W3[i % 4], W3[(i + 1) % 4]], None)
-        if i % 3 == 0:
-            with m.at((w * .28, 0, d / 2 + .1)):
-                K.ivy(m, 1.5, 4.2, 70)
-        if i % 4 == 2:
-            with m.at((-w * .2, 0, -d * .2)):
-                K.chimney_stone(m, 2.8 + 2.5 * (n - 1) + 2.6, .7)
-    return f
-
-
-def far_house(i):
-    """遠看用：外形、屋頂和會亮的窗。"""
-    m = Model(i)
-    w, d, n = HOUSES[i]
-    h = 2.8 + 2.5 * (n - 1)
-    block(m, w, d, h, WALLS[(i * 3) % 8], ROOFS[i % 8])
-    return m
-
-
-def block(m, w, d, h, wall, roof):
-    m.box((0, h / 2, .2), (w, h, d + .3), wall, bevel=0, jitter=0)
-    r, q = d * .52 - .1, d / 2 + .7
-    m.add([(-w / 2 - .45, h - .2, -q), (w / 2 + .45, h - .2, -q), (w / 2 + .45, h + r, .2), (-w / 2 - .45, h + r, .2), (-w / 2 - .45, h - .2, q + .4), (w / 2 + .45, h - .2, q + .4)],
-          [(0, 1, 2, 3), (3, 2, 5, 4), (0, 3, 4), (1, 5, 2), (1, 0, 4, 5)], roof, jitter=0)
-    for f in range(int(h / 2.6)):
-        y = 1.5 + f * 2.6
-        for s in (-1, 1):
-            for z, k in ((d / 2 + .36, 1), (-d / 2 + .04, -1)):
-                m.box((s * w * .27, y, z), (.9, 1.0, .02), '#ffd79a', bevel=0, tag='glass', jitter=0)
-    for f in range(1, int(h / 2.6) + 1):
-        m.box((0, min(f * 2.7, h - .1), .2), (w + .06, .2, d + .38), DARK, bevel=0, jitter=0)
-
-
-def mid(w, d, n, wall, roof, seed, h1=2.8, door=None, awn=None):
-    """中距離：形狀、木骨架、窗框與門都保留，但零件很少。"""
-    m = Model(seed)
-    h = h1 + 2.5 * (n - 1)
-    out = .4 if n > 1 else 0
-    m.box((0, h1 / 2, 0), (w, h1, d), wall, bevel=0, jitter=0)
-    if n > 1:
-        m.box((0, h1 + (h - h1) / 2, out / 2), (w, h - h1, d + out), wall, bevel=0, jitter=0)
-    r, q = d * .52 - .1, d / 2 + .65
-    v = [(-w / 2 - .45, h - .22, -q + out / 2), (w / 2 + .45, h - .22, -q + out / 2), (w / 2 + .45, h + r, out / 2), (-w / 2 - .45, h + r, out / 2), (-w / 2 - .45, h - .22, q + out), (w / 2 + .45, h - .22, q + out)]
-    v += [(x, y - .14, z) for x, y, z in v]
-    m.add(v, [(0, 1, 2, 3), (3, 2, 5, 4), (7, 6, 9, 8), (8, 9, 10, 11), (0, 3, 9, 6), (3, 4, 10, 9), (1, 7, 8, 2), (2, 8, 11, 5), (1, 0, 6, 7), (4, 5, 11, 10)], roof, jitter=.02)
-    for k in range(1, 5):
-        for s in (-1, 1):
-            t = k / 5
-            z, y = (q + (out if s > 0 else -out / 2)) * s * (1 - t) + out / 2 * t, h - .2 + (r + .22) * t
-            m.box((0, y, z), (w + .8, .03, .05), mix(roof, '#1f2a30', .35), bevel=0, jitter=0)
-    for s in (-1, 1):
-        m.add([(s * w / 2, h, -d / 2), (s * w / 2, h, d / 2 + out), (s * w / 2, h + r - .1, out / 2)], [(0, 2, 1) if s > 0 else (0, 1, 2)], wall, jitter=0)
-    K_, xs = .13, np.linspace(-w / 2 + .1, w / 2 - .1, 4)
-    for f in range(n):
-        y0, y1 = (0, h1) if f == 0 else (h1 + (f - 1) * 2.5, h1 + f * 2.5)
-        z = d / 2 + (out if f else 0) + .02
-        for x in xs:
-            m.box((x, (y0 + y1) / 2, z), (K_, y1 - y0, .07), WOOD, bevel=0, jitter=0)
-        for y in (y0 + .08, y1 - .08):
-            m.box((0, y, z), (w + .04, .15, .09), DARK, bevel=0, jitter=0)
-        for s in (-1, 1):
-            for zz in (-d / 2 + .1, 0, d / 2 - .1):
-                m.box((s * (w / 2 + .01), (y0 + y1) / 2, zz), (.06, y1 - y0, K_), WOOD, bevel=0, jitter=0)
-            m.box((s * (w / 2 + .01), y1 - .08, out / 2), (.07, .15, d + out), DARK, bevel=0, jitter=0)
-            if f:
-                pane(m, (s * (w / 2 + .03), y0 + 1.4, -d * .25), .7, .85, 90)
-                pane(m, (s * (w / 2 + .03), y0 + 1.4, d * .25), .7, .85, 90)
-        for k in range(3):
-            x = (xs[k] + xs[k + 1]) / 2
-            if f == 0 and door is not None and abs(x - door) < (xs[1] - xs[0]) * .62:
-                m.box((door, 1.05, z), (1.15, 2.1, .08), '#6b4636', bevel=0)
-                continue
-            pane(m, (x, y0 + 1.5, z), min(.95, (xs[1] - xs[0]) * .6), 1.05, 0)
-        pane(m, (w * .2, y0 + 1.5, -d / 2 - .02), .9, 1.0, 0)
-    m.box((0, .14, 0), (w + .2, .3, d + .2), STONE, bevel=0, jitter=0)
-    if awn:
-        m.add([(0, 2.72, d / 2 + .05), (2.9, 2.72, d / 2 + .05), (2.9, 2.2, d / 2 + 1.05), (0, 2.2, d / 2 + 1.05)], [(0, 3, 2, 1), (0, 1, 2, 3)], awn)
-    return m
-
-
-def pane(m, c, w, h, yaw):
-    with m.at(c, yaw):
-        m.box((0, 0, 0), (w, h, .05), '#ffd79a', bevel=0, tag='glass', jitter=0)
-        for s in (-1, 1):
-            m.box((s * w / 2, 0, 0), (.1, h + .1, .12), DARK, bevel=0, jitter=0)
-            m.box((0, s * h / 2, 0), (w + .24, .1, .14), DARK, bevel=0, jitter=0)
-        m.box((0, 0, 0), (.05, h, .08), DARK, bevel=0, jitter=0)
-        m.box((0, .12, 0), (w, .05, .08), DARK, bevel=0, jitter=0)
-
-
-# ---- 可進入的商店 ----
-SW, SD, FY, TOP = 7.4, 6.6, .18, 3.1
-SHOPS = {'bakery': ('#9a5f3a', '#ecd9ac', '麥'), 'smithy': ('#5f5a68', '#cdbda0', '砧'), 'herbs': ('#5f7a4a', '#e3dcc0', '草'), 'tailor': ('#7a4a6a', '#ead2b8', '線'), 'books': ('#4f6f8a', '#dfd3b8', '書'), 'home': ('#8a4f42', '#e9dcc0', None)}
-SDOOR, SWIN = (-2.6, -1.44, 0, 2.2), (.2, 2.6, .95, 2.1)
-
-
-def shop_out(kind):
-    roof, wall, sign = SHOPS[kind]
-
-    def f(m):
-        h = TOP - FY
-        for yaw, dist, w, holes in ((0, SD / 2, SW, [SDOOR, SWIN]), (180, SD / 2, SW, []), (90, SW / 2, SD, []), (-90, SW / 2, SD, [])):
-            a = math.radians(yaw)
-            with m.at((math.sin(a) * dist, 0, math.cos(a) * dist), yaw):
-                with m.at((0, FY, -.1)):
-                    K.wall_panel(m, w, h, holes, wall)
-                    for q in holes:
-                        if q is SDOOR:
-                            continue
-                        with m.at(((q[0] + q[1]) / 2, (q[2] + q[3]) / 2, 0)):
-                            K.window_square(m, q[1] - q[0] - .08, q[3] - q[2] - .08, .2)
-                xs = (-SW / 2 + .1, -2.72, -1.3, .05, 2.75, SW / 2 - .1) if yaw == 0 else (-w / 2 + .1, 0 if yaw % 180 else -1.4, w / 2 - .1)
-                with m.at((0, FY, -.02)):
-                    K.frame_grid(m, w, h, xs, (h - .1,))
-                if yaw:
-                    with m.at((0, 0, .05)):
-                        K.stone_foot(m, w + .1, h=FY + .12)
-                edges = [(-w / 2, SDOOR[0]), (SDOOR[1], w / 2)] if yaw == 0 else [(-w / 2, w / 2)]
-                for p, q in edges:
-                    m.solid(((p + q) / 2, 1.5, -.1), (q - p, 3.0, .24))
-        with m.at(((SDOOR[0] + SDOOR[1]) / 2, 0, SD / 2 + .04)):
-            K.steps(m, 1.5, 1, FY, .4)
-            m.box((0, FY + 2.27, .0), (1.45, .14, .3), DARK, bevel=.01)
-        # 二樓是實心的
-        y, h2, out = TOP, 2.5, .4
-        m.box((0, y + h2 / 2, out / 2), (SW - .1, h2, SD + out - .24), wall, bevel=0, jitter=.01)
-        m.box((0, y - .06, out / 2), (SW + .05, .16, SD + out), DARK, bevel=0)
-        with m.at((0, y, SD / 2)):
-            K.jetty(m, SW, out, 9)
-        with m.at((0, y, SD / 2 + out - .04)):
-            kinds = W3[len(kind) % 4]
-            xs = np.linspace(-SW / 2 + .1, SW / 2 - .1, 4)
-            K.frame_grid(m, SW, h2, xs, (.08, h2 - .12))
-            for j, k in enumerate(kinds):
-                with m.at(((xs[j] + xs[j + 1]) / 2, 1.35, .02)):
-                    if k == 'round':
-                        K.window_round(m)
-                    else:
-                        K.window_square(m, .9, 1.05, .14)
-                        if k == 'shutter':
-                            K.shutters(m, .9, 1.05, roof)
-                        if k == 'flower':
-                            with m.at((0, -.62, .06)):
-                                K.flower_box(m, 1.0)
-        for s in (-1, 1):
-            with m.at((s * (SW / 2 - .02), y, out / 2), s * 90):
-                K.frame_grid(m, SD, h2, (-SD / 2 + .1, 0, SD / 2 - .1), (.08, h2 - .12))
-            with m.at((s * (SW / 2 - .04), y + h2 - .05, out / 2), s * 90):
-                K.gable(m, SD + out, SD * .47, wall)
-        with m.at((0, y + h2 - .1, out / 2)):
-            K.roof_tiles(m, SW + .9, SD + out + 1.0, SD * .52, 11, 15, roof)
-        m.solid((0, y + h2 / 2, out / 2), (SW, h2, SD + out))
-        with m.at((1.4, 2.72, SD / 2 + .1)):
-            K.awning(m, 2.9, 1.0, {'bakery': ('#d98a45', CREAM), 'smithy': ('#6b6f78', '#a9a4a0'), 'herbs': ('#6f8a4e', CREAM), 'tailor': ('#a05a86', CREAM), 'books': ('#3f6f86', CREAM), 'home': ('#8a4f42', CREAM)}[kind])
-        if sign:
-            with m.at((-.55, 2.75, SD / 2 + .1)):
-                K.sign_hang(m, sign)
-        with m.at((-.95, 1.9, SD / 2 + .08)):
-            K.wall_lamp(m)
-        for x in (-3.3, 3.2):
-            with m.at((x, 0, SD / 2 + .45)):
-                P.pot_plant(m, .9, '#e0623a' if kind != 'books' else '#8fa3d8')
-    return f
-
-
-def rolls(m, n=7):
-    for k in range(n):
-        c = m.r.choice([RED, TEAL, '#e8c67a', '#6b5a86', CREAM, '#a05a86', '#8fa84a'])
-        m.tube([((k - n / 2 + .5) * .17, .08 + (k % 2) * .03, -.16), ((k - n / 2 + .5) * .17, .08 + (k % 2) * .03, .16)], .075, c, n=8)
-
-
-def mannequin(m, color):
-    m.lathe([(.16, 0), (.14, .03), (.03, .06), (.025, .8)], DARK, n=9)
-    m.lathe([(.12, .8), (.28, .82), (.17, 1.1), (.15, 1.25), (.19, 1.42), (.12, 1.55), (.04, 1.6), (.04, 1.66)], color, n=14)
-    m.lathe([(.29, .8), (.3, .83), (.28, .86)], '#e8c67a', n=14, close=(False, False))
-    m.solid((0, .8, 0), (.45, 1.6, .45))
-
-
-def herbs_hung(m, w=2.4):
-    m.tube([(-w / 2, 0, 0), (w / 2, 0, 0)], .018, WOOD, n=5)
-    for k in range(int(w / .28)):
-        x = -w / 2 + .15 + k * .28
-        c = m.r.choice([LEAF, '#8f9a5a', '#a06a7a', '#c8a84a', '#6f7f5a'])
-        for _ in range(6):
-            m.ball((x + m.r.gauss(0, .035), -.16 - m.r.random() * .18, m.r.gauss(0, .035)), (.04, .07, .04), c, n=6, m=4)
-
-
-def shop_in(kind):
-    def f(m):
-        n = 16
-        for i in range(n):
-            m.box((-SW / 2 + .2 + (i + .5) * (SW - .4) / n, FY - .03, 0), ((SW - .4) / n - .008, .06, SD - .36), PLANK if kind != 'smithy' else '#8a7c74', bevel=0, jitter=.1)
-        m.box((-2.02, FY - .03, SD / 2 - .05), (1.16, .07, .34), DARK, bevel=.01)
-        m.box((0, TOP - .17, 0), (SW - .3, .04, SD - .3), PLASTER, bevel=0, jitter=0)
-        for x in (-2.4, 0, 2.4):
-            m.beam((x, TOP - .26, -SD / 2 + .15), (x, TOP - .26, SD / 2 - .15), .15, .18, DARK)
-        m.spot('lamp', (-1.6, 2.1, .6), indoor=True)
-        m.spot('lamp', (1.9, 2.1, -.3), indoor=True)
-        m.spot('keeper', (1.1, FY, -1.75), 0)
-        with m.at((0, FY, 0)):
-            with m.at((0, 1.95, .4)):
-                P.chandelier(m, .38)
-            with m.at((1.1, 0, -1.05)):
-                P.counter(m, 3.2)
-                m.spot('thing', (-.2, 1.15, .1), id='till', use='shop')
-            if kind == 'bakery':
-                with m.at((-2.7, 0, -2.6)):
-                    P.stove(m)
-                    with m.at((0, .93, 0)):
-                        P.cauldron(m)
-                    m.spot('steam', (0, 1.6, 0))
-                for x in (.3, 1.9):
-                    with m.at((x, .9, -2.95)):
-                        P.shelf(m, 1.4, 2)
-                for x, k in ((0, 'bread'), (.6, 'bread'), (2.2, 'veg')):
-                    with m.at((x + .2, 1.1, -1.0)):
-                        P.basket(m, k)
-                with m.at((-2.9, 0, .4), 90):
-                    P.table_long(m, 1.5)
-                    for x in (-.5, 0, .5):
-                        with m.at((x, .765, 0), 20):
-                            P.plate(m, 'bread')
-                    m.spot('thing', (0, .8, 0), id='bread', use='eat')
-                for p in ((3.0, 0, 1.6), (2.95, 0, 2.2)):
-                    with m.at(p, 30):
-                        P.sack(m)
-            elif kind == 'smithy':
-                with m.at((-2.3, 0, -2.75)):
-                    P.hearth(m)
-                    m.spot('thing', (0, .5, .75), id='forge', use='stoke')
-                with m.at((-2.6, 0, -.2), 20):
-                    P.anvil(m)
-                    m.spot('thing', (0, .82, 0), id='anvil', use='hammer')
-                with m.at((1.4, .2, -3.05)):
-                    P.tool_rack(m)
-                with m.at((3.0, 0, 1.3)):
-                    P.barrel(m)
-                    for k in range(5):
-                        a = k * 1.26
-                        m.beam((math.cos(a) * .12, .5, math.sin(a) * .12), (math.cos(a) * .22, 1.55, math.sin(a) * .22), .05, .02, '#aeb8bc', bevel=.004)
-                with m.at((2.9, 0, 2.3)):
-                    P.crate(m)
-                with m.at((-3.0, 0, 1.4)):
-                    P.trough(m, 1.0)
-                    m.spot('thing', (0, .5, .1), id='quench', use='wash')
-            elif kind == 'herbs':
-                with m.at((1.2, .5, -3.0)):
-                    P.shelf(m, 2.4, 4)
-                with m.at((-2.6, 0, -2.7)):
-                    P.stove(m)
-                    with m.at((0, .93, 0)):
-                        P.cauldron(m)
-                    m.spot('steam', (0, 1.6, 0))
-                    m.spot('thing', (0, 1.5, .1), id='brew', use='brew')
-                for z in (-.4, 1.2):
-                    with m.at((.4, 2.55, z)):
-                        herbs_hung(m, 4.4)
-                with m.at((-3.05, 0, .6), 90):
-                    P.planter(m, 1.6)
-                    m.spot('thing', (0, .5, .05), id='herbbed', use='smell')
-                with m.at((2.95, 0, 1.9)):
-                    P.pot_plant(m, 1.5, '#8fa3d8')
-            elif kind == 'tailor':
-                for x in (.2, 1.9):
-                    for y in (.9, 1.45, 2.0):
-                        with m.at((x, y, -2.98)):
-                            m.box((0, -.03, 0), (1.5, .04, .34), WOOD, bevel=.006)
-                            rolls(m, 8)
-                for p, c in (((-2.9, 0, -2.3), '#a05a86'), ((-2.95, 0, -1.2), TEAL), ((2.9, 0, 1.6), RED)):
-                    with m.at(p):
-                        mannequin(m, c)
-                with m.at((-.4, .005, 1.1)):
-                    P.rug(m, 2.6, 1.7, ('#a05a86', '#e8c67a', TEAL))
-                with m.at((-2.95, 0, .9), 90):
-                    P.table_long(m, 1.4)
-                    with m.at((0, .77, 0)):
-                        rolls(m, 4)
-                    m.spot('thing', (0, .95, 0), id='cloth', use='cloth')
-                with m.at((2.3, 0, 2.3), -130):
-                    P.chair(m)
-            elif kind == 'books':
-                for x in (-.1, 1.5):
-                    with m.at((x, 0, -3.0)):
-                        P.shelf(m, 1.5, 5, 'books')
-                        m.solid((0, 1.2, 0), (1.5, 2.4, .3))
-                for z in (-2.0, -.2):
-                    with m.at((-3.35, 0, z), 90):
-                        P.shelf(m, 1.6, 5, 'books')
-                        m.solid((0, 1.2, 0), (1.6, 2.4, .3))
-                with m.at((2.4, 0, 1.6), -90):
-                    P.desk(m)
-                    with m.at((.35, .765, 0)):
-                        P.books(m)
-                    with m.at((-.4, .765, .05)):
-                        P.candle(m)
-                    m.spot('thing', (0, .8, .1), id='tome', use='tome')
-                    with m.at((0, 0, .62), 180):
-                        P.chair(m)
-                with m.at((-.5, .005, 1.1)):
-                    P.rug(m, 2.4, 1.6, ('#3f6f86', '#f0dfb8', '#b9482f'))
-            else:
-                with m.at((-2.9, 0, -2.1)):
-                    P.bed(m)
-                    m.spot('seat', (.48, .58, .3), 90, h=.58)
-                with m.at((2.5, 0, 1.75)):
-                    P.table_round(m, .5)
-                    with m.at((.05, .765, 0)):
-                        P.candle(m)
-                    with m.at((-.2, .765, .15)):
-                        P.plate(m)
-                    with m.at((-.85, 0, 0), 90):
-                        P.chair(m)
-                with m.at((1.6, .9, -3.0)):
-                    P.shelf(m, 1.8, 3)
-                with m.at((-3.25, 0, .2)):
-                    P.barrel(m)
-            with m.at((3.1, 1.6, 0), -90):
-                P.painting(m, .8, .55)
-    return f
-
-
 # ---- 地標 ----
 PLAIN = [False]
 
@@ -776,11 +444,15 @@ def low_mark(name):
     return None
 
 
+# 骨架細長，減太多面會塌掉
+FINE = {'stall', 'cart', 'candystand', 'puppets', 'tent', 'scaffold', 'washline', 'loom', 'fishrack'}
+
+
 def export(out):
     meta, tris = {}, {}
-    # 房屋外觀由遊戲依每棟的設計即時蓋出；店鋪外殼只取牆與門窗的位置
-    files = {'shops': {k: shop_out(k) for k in SHOPS}, 'rooms': {f'{k}-in': shop_in(k) for k in SHOPS}, 'marks': MARKS, 'goods': STREET}
-    budget = {'houses': (6600, 1400), 'shops': (9000, 1700), 'rooms': (99999, 7000), 'marks': (11000, 1800), 'goods': (2600, 260)}
+    # 房屋由遊戲依每棟的設計即時蓋出，這裡只做地標、街道道具與家具
+    files = {'decor': DECOR, 'marks': MARKS, 'goods': STREET}
+    budget = {'decor': (3600, 420), 'marks': (11000, 1800), 'goods': (2600, 260)}
     for group, parts in files.items():
         gs = [Glb(), Glb(), Glb()]
         for i, (name, f) in enumerate(parts.items()):
@@ -791,15 +463,11 @@ def export(out):
             full = len(a['T'])
             if full > 30000:
                 a = simplify(a, 26000, .03)
-            a = bake_ao(a, strength=.5, reach=.9 if group != 'goods' else .3, rays=10, floor=group not in ('rooms',))
+            a = bake_ao(a, strength=.5, reach=.9 if group == 'marks' else .3, rays=10, floor=True)
             hi, lo = budget[group]
+            lo = 700 if name in FINE else lo
             b = simplify(a, hi, .05) if len(a['T']) > hi else a
-            c = simplify(a, lo, .16 if group != 'goods' else .08) if len(a['T']) > lo else a
-            if group == 'houses':
-                w, d, n = HOUSES[i]
-                c = bake_ao(mid(w, d, n, WALLS[(i * 3) % 8], ROOFS[i % 8], i, door=[-w * .27, 0, w * .27][i % 3]).arrays(), strength=.45, reach=.9, rays=10)
-            if group == 'shops':
-                c = bake_ao(mid(SW, SD, 2, SHOPS[name][1], SHOPS[name][0], i, TOP, (SDOOR[0] + SDOOR[1]) / 2, CREAM).arrays(), strength=.45, reach=.9, rays=10)
+            c = simplify(a, lo, .16 if group == 'marks' else .05 if group == 'decor' else .035 if name in FINE else .08) if len(a['T']) > lo else a
             if name in ('hall', 'chapel'):
                 PLAIN[0] = True
                 q = Model(40 + i)
@@ -809,22 +477,14 @@ def export(out):
                 c = bake_ao(simplify(q, 2600, .3) if len(q['T']) > 3200 else q, strength=.45, reach=.9, rays=8)
             gs[0].mesh(name, b)
             gs[1].mesh(name, c)
-            far = far_house(i) if group == 'houses' else low_mark(name) if group == 'marks' else None
-            if group == 'shops':
-                far = Model(i)
-                roof, wall, _ = SHOPS[name]
-                block(far, SW, SD, 5.6, wall, roof)
+            far = low_mark(name) if group == 'marks' else None
             d = far.arrays() if far else simplify(a, 420, .5) if group == 'marks' and len(a['T']) > 420 else None
             if name in ('hall', 'chapel'):
                 d = c
             if d is not None:
                 gs[2].mesh(name, d)
             tris[name] = [full, len(b['T']), len(c['T']), len(d['T']) if d is not None else 0]
-        if group == 'shops':
-            continue
         for i, g in enumerate(gs[:3 if group == 'marks' else 2]):
             g.save(out / f'city-{group}{"" if i == 0 else f"-lod{i}"}.glb')
-    for k in SHOPS:
-        meta[k].update(w=SW, d=SD, door=(SDOOR[0] + SDOOR[1]) / 2, room=[-SW / 2 + .1, SW / 2 - .1, -SD / 2 + .1, SD / 2 - .1, FY, TOP], hinge=[SDOOR[0] + .02, FY, SD / 2 - .1])
     (out / 'city.json').write_text(json.dumps(meta, ensure_ascii=False, separators=(',', ':')) + '\n')
     return tris

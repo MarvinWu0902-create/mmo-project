@@ -17,6 +17,21 @@ export class CityView {
   readonly root = new THREE.Group();
   private readonly pools: Pool[] = [];
   private sails: THREE.Object3D[] = [];
+  private readonly sets: Record<string, GLTF[]>;
+  private stage: { o: THREE.Group; full: THREE.Object3D; lite: THREE.Object3D }[] = [];
+  /** 當天的街頭道具，依編號取用。 */
+  readonly prop = new Map<string, THREE.Group>();
+  /** 收起昨天的街頭道具，擺上今天的。 */
+  today(list: readonly Placed[]): void {
+    for (const s of this.stage) this.root.remove(s.o);
+    this.stage = []; this.prop.clear();
+    const make = (p: Placed, i: number): THREE.Object3D => {
+      const g = new THREE.Group();
+      for (const gltfs of Object.values(this.sets)) { const node = (gltfs[Math.min(i, gltfs.length - 1)]!).scene.getObjectByName(p.kind); if (!node) continue; node.traverse((q) => { const me = q as THREE.Mesh; if (!me.isMesh) return; const tag = (me.material as THREE.Material).name, mat = tag === 'glow' ? many.glow : tag === 'glass' ? many.glass : many.toon, o = new THREE.Mesh(me.geometry, mat); o.castShadow = mat === many.toon && i === 0 && !this.low; o.receiveShadow = mat === many.toon; g.add(o); if (mat === many.toon && i === 0) g.add(new THREE.Mesh(me.geometry, many.line)); }); return g; }
+      throw new Error(`沒有模型 ${p.kind}`);
+    };
+    for (const p of list) { const o = new THREE.Group(), full = make(p, 0), lite = make(p, 1); o.add(full, lite); o.position.set(p.x, p.y, p.z); o.rotation.y = (p.yaw * Math.PI) / 180; o.scale.setScalar(p.s); this.root.add(o); this.stage.push({ o, full, lite }); this.prop.set(p.id!, o); }
+  }
   private frame = 0; private yaw = 9; private last = new THREE.Vector3(1e9, 0, 0);
   shown = 0;
   /** 精細度倍率：跑不動時自動縮短各級的顯示距離。 */
@@ -26,8 +41,9 @@ export class CityView {
     const by = new Map<string, Placed[]>();
     for (const p of city.placed) (by.get(p.kind) ?? by.set(p.kind, []).get(p.kind)!).push(p);
     const rule: Record<string, { cut: number[]; r: number }> = low
-      ? { rooms: { cut: [0, 13], r: 5 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
-      : { rooms: { cut: [11, 20], r: 5 }, marks: { cut: [46, 110, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
+      ? { decor: { cut: [3.5, 15], r: 1 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
+      : { decor: { cut: [10, 24], r: 1 }, marks: { cut: [46, 110, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
+    this.sets = sets;
     for (const [group, gltfs] of Object.entries(sets)) {
       for (const node of [...gltfs[0]!.scene.children]) {
         const name = node.name, list = by.get(name);
@@ -44,7 +60,7 @@ export class CityView {
           continue;
         }
         const levels = gltfs.map((g, i) => this.level(g, name, items.length, i, group)).filter((l): l is Level => l !== null);
-        this.pools.push({ items, levels, cut: rule[group]!.cut.slice(0, levels.length), lit: group !== 'goods', range: rule[group]!.cut[levels.length - 1]! });
+        this.pools.push({ items, levels, cut: rule[group]!.cut.slice(0, levels.length), lit: group === 'marks', range: rule[group]!.cut[levels.length - 1]! });
       }
     }
     this.ground(city); this.street(city);
@@ -65,7 +81,7 @@ export class CityView {
       inst.castShadow = mat === many.toon && i === 0 && (!this.low || name === 'tree') && !SMALL.has(name); inst.receiveShadow = mat === many.toon;
       if (name === 'tree' && mat === many.toon) inst.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
       meshes.push(inst); this.root.add(inst);
-      if (mat === many.toon && ((i === 0 && !(this.low && group === 'marks')) || (i === 1 && !this.low && group === 'marks'))) {
+      if (mat === many.toon && ((i === 0 && !(this.low && group !== 'goods')) || (i === 1 && !this.low && group === 'marks'))) {
         const ink = new THREE.InstancedMesh(me.geometry, many.line, max);
         ink.instanceMatrix = inst.instanceMatrix; ink.frustumCulled = false; ink.count = 0;
         outlines.push(ink); this.root.add(ink);
@@ -153,6 +169,7 @@ export class CityView {
   update(dt: number, eye: THREE.Vector3, yaw: number, wind: number): void {
     for (const s of this.sails) { s.rotateZ(-dt * (0.15 + wind * 0.9)); s.visible = Math.hypot(s.position.x - eye.x, s.position.z - eye.z) < 200; }
     if (this.frame % 4 === 0) this.blocks(eye);
+    if (this.frame % 6 === 0) for (const s of this.stage) { const d = Math.hypot(s.o.position.x - eye.x, s.o.position.z - eye.z), near = d < (this.low ? 10 : 18) * this.detail; s.o.visible = d < (this.low ? 34 : 60); s.full.visible = near; s.lite.visible = !near; }
     const turned = Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)));
     if (++this.frame % 10 && turned < 0.12 && this.last.distanceToSquared(eye) < 9) return;
     this.yaw = yaw; this.last.copy(eye);

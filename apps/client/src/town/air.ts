@@ -161,7 +161,7 @@ export class Air {
     tube([[-150, 90, 210], [-40, 138, 120], [30, 146, 20], [90, 128, -90], [170, 84, -180]], 4.6, '#6e5046', 0.55);
     tube([[210, -10, 30], [190, 66, 90], [110, 104, 180], [-30, 96, 220], [-140, 30, 210], [-170, -10, 200]], 5.5, '#6b4c40', 0.62);
     const land = new THREE.RingGeometry(1, 300, 64, 1).rotateX(-Math.PI / 2);
-    add(land, '#9a8a4c', 0.42, 102, -0.4, 7);
+    add(land, '#9a8a4c', 0.42, 102, -2.7, 7); // 低於河床，不然會蓋住運河的水面
     const tower = new THREE.CylinderGeometry(17, 24, 210, 20, 18), p = tower.getAttribute('position');
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.09 * Math.sin(a * 5 + y * 0.06) + 0.05 * Math.sin(y * 0.3); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
     add(tower, '#55475a', 0.6, 150, 90, -230);

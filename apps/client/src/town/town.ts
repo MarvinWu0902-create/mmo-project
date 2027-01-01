@@ -1,5 +1,5 @@
-import { converse, DEEDS, EXCUSE, GOODS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, FixedClock, LIVES, populate, Town, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { converse, CURIOS, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -13,6 +13,9 @@ import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Fauna } from './fauna.ts';
+import { Festival } from './feast.ts';
+import { Monuments } from './monuments.ts';
+import { shape } from './gear.ts';
 import { Person } from './person.ts';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -33,7 +36,11 @@ export class TownView {
   private map!: TownMap;
   private readonly clock = new FixedClock(60, 6);
   private readonly people = new Map<string, Person>();
-  private cat!: Cat; private birds!: Birds; private fauna!: Fauna;
+  private cat!: Cat; private birds!: Birds; private fauna!: Fauna; private festival!: Festival; private monuments!: Monuments;
+  private parts!: Record<string, Template>; private folk: Citizen[] = [];
+  /** 今天看過與幫過忙的場景。 */
+  private readonly seen = new Set<string>(); private readonly helped = new Set<string>();
+  private greet = '';
   private readonly props: Record<string, THREE.Object3D> = {};
   private readonly doors: { o: THREE.Object3D; id: string }[] = [];
   private readonly prev = v(); private readonly now = v(); private readonly at = v(); readonly eye = v();
@@ -67,21 +74,24 @@ export class TownView {
     const loader = new GLTFLoader(), q = low ? '-lod1' : '';
     const cast = (await (await fetch(`${base}people.json`)).json()) as { people: { id: string; hair: string; color: string; eyes: number }[]; hair: string[] };
     const street = (await (await fetch(`${base}street.json`)).json()) as TownMap;
-    this.city = buildCity(street, (await (await fetch(`${base}city.json`)).json()) as Record<string, Template>);
+    this.parts = (await (await fetch(`${base}city.json`)).json()) as Record<string, Template>;
+    this.city = buildCity(street, this.parts);
     this.map = this.city.map;
-    const people = populate(this.city, 495);
+    const people = populate(this.city, 495); this.folk = people;
     for (const c of people) this.who.set(c.id, c);
     const folk = Object.keys(LIVES).map((id) => cast.people.find((p) => p.id === id)!);
     const files = [`inn${q}`, `inn-in${q}`, `street${q}`, `yard${q}`, 'things', 'plants', ...folk.map((p) => `person-${p.id}`), ...folk.map((p) => `hair-${cast.hair.indexOf(p.hair)}`), ...cast.people.map((p) => `person-${p.id}-lod1`), ...cast.hair.map((_, i) => `hair-${i}-lod1`), 'figures',
-      'city-rooms', 'city-rooms-lod1', 'city-marks', 'city-marks-lod1', 'city-marks-lod2', 'city-goods', 'city-goods-lod1', ...(low ? [] : ['inn-lod1', 'street-lod1', 'yard-lod1'])]
-      .filter((n) => !low || !['city-rooms', 'city-marks'].includes(n));
+      'city-decor', 'city-decor-lod1', 'city-marks', 'city-marks-lod1', 'city-marks-lod2', 'city-goods', 'city-goods-lod1', ...(low ? [] : ['inn-lod1', 'street-lod1', 'yard-lod1'])]
+      .filter((n) => !low || !['city-decor', 'city-marks'].includes(n));
     let n = 0;
     const got = await Promise.all(files.map((f) => loader.loadAsync(`${base}${f}.glb`).then((g) => { progress(++n, files.length); return g; })));
     const file = (n: string) => got[files.indexOf(n)]!;
     const tex = async (name: string) => { const t = await new THREE.TextureLoader().loadAsync(`${base}${name}.png`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
     const skins = await Promise.all(folk.map((p) => Promise.all([tex(`eyes-${p.eyes}`), tex('mouth')])));
     this.town = new Town(this.map, 7, this.city.rooms, people);
-this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return 'dirt'; const k = this.city.paved(x, z); return k === 'grass' || k === 'dirt' ? k : null; };
+    try { const d = Number(localStorage.getItem(`${KEY}-day`)); if (Number.isInteger(d) && d > 0 && d < 1e6) this.town.day = d; } catch { /* 從第一天開始 */ }
+    const props = openDay(this.city, this.parts, people, this.town, this.town.day);
+    this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return 'dirt'; const k = this.city.paved(x, z); return k === 'grass' || k === 'dirt' ? k : null; };
     for (let i = 0; i < 4; i++) {
       const g = got[i]!.scene;
       dress(g, { see: i < 2, outline: !(low && i === 3) });
@@ -114,15 +124,17 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
     const extra = (): { mug: THREE.Object3D; broom: THREE.Object3D; box: THREE.Object3D; cloth: THREE.Object3D; spear: THREE.Object3D } => ({ mug: copy('mug'), broom: copy('broom'), box: copy('box'), cloth: copy('cloth'), spear: copy('spear') });
     this.crowd = new Crowd(this.root, people, new Map(cast.people.map((p) => [p.id, file(`person-${p.id}-lod1`)])), cast.hair.map((_, k) => file(`hair-${k}-lod1`)), eyes, await tex('mouth'), file('figures'), extra, low);
     const set = (n: string, k: number[]) => k.map((q) => file(`city-${n}${q ? `-lod${q}` : ''}`));
-    this.cityView = new CityView(this.city, low ? { rooms: set('rooms', [1]), marks: set('marks', [1, 1, 2]), goods: set('goods', [0, 1]) } : { rooms: set('rooms', [0, 1]), marks: set('marks', [0, 1, 2]), goods: set('goods', [0, 1]) }, low);
-    this.root.add(this.cityView.root);
+    this.cityView = new CityView(this.city, low ? { decor: set('decor', [1, 1]), marks: set('marks', [1, 1, 2]), goods: set('goods', [0, 1]) } : { decor: set('decor', [0, 1]), marks: set('marks', [0, 1, 2]), goods: set('goods', [0, 1]) }, low);
+    this.root.add(this.cityView.root); this.cityView.today(props);
     const bed = this.map.spots.find((s) => s.kind === 'cat')!;
     this.cat = new Cat(this.root, copy, v(...bed.pos));
     this.birds = new Birds(this.root, copy);
     this.fauna = new Fauna(this.root, this.city);
+    this.monuments = new Monuments(this.root, this.city, low); this.festival = new Festival(this.root, this.city, low); this.dressUp();
     this.air = new Air(this.stage, this.root, this.map, this.town, low);
     // 提燈隊伍的燈會跟著人走
-    for (const c of people.filter((q) => q.life.plans.some((p) => p.tasks.some((k) => k.act === 'lantern'))).slice(0, 4)) { const at = v(0, -99, 0); this.torches.push({ id: c.id, at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
+    for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
+    this.carriers();
     this.town.settle(320);
     this.stage.scene.add(this.root);
     this.root.visible = false;
@@ -197,10 +209,11 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
       who.root.visible = !far;
       if (!far) who.update(g, r, this.eye, w > 0 ? 1 : 0);
     }
-    for (const q of this.torches) { const r = this.resident(q.id), on = r.act === 'lantern' || r.task?.act === 'lantern'; q.at.set(r.pos[0], on && !r.away ? r.pos[1] + 1.6 : -99, r.pos[2]); }
+    for (const q of this.torches) { if (!q.id) continue; const r = this.resident(q.id), on = r.act === 'lantern' || r.task?.act === 'lantern'; q.at.set(r.pos[0], on && !r.away ? r.pos[1] + 1.6 : -99, r.pos[2]); }
     this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
-    this.bustle(g);
+    this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
+    this.bustle(g); this.mend(g);
     this.cityView.update(g, this.eye, this.input.yaw, t.wind);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
@@ -241,6 +254,61 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
       }
     }
   }
+  /** 換到新的一天。 */
+  private turn(): void {
+    const t = this.town;
+    this.cityView.today(openDay(this.city, this.parts, this.folk, t, t.day));
+    this.seen.clear(); this.helped.clear(); this.ticks.clear(); this.fixes.length = 0;
+    this.carriers(); this.dressUp(); this.crowd.renew(feastOf(t.day) === '花祭');
+    try { localStorage.setItem(`${KEY}-day`, String(t.day)); } catch { /* 無法儲存時只保留到離開 */ }
+  }
+  nextDay(): void { this.town.day++; this.turn(); this.town.hour = 4.1; this.setHour(7.4); this.cityView.warm(this.now); }
+  /** 提燈的人每天不同。 */
+  private carriers(): void { const on = this.folk.filter((q) => q.life.plans.some((p) => p.tasks.some((k) => k.act === 'lantern'))); this.torches.forEach((q, i) => { q.id = on[i * 2]?.id ?? ''; }); }
+  private dressUp(): void {
+    const day = this.town.day, f = feastOf(day);
+    this.festival.begin(day); this.greet = f ? `第 ${day} 天　${FEASTS[f]}` : day > 1 ? `第 ${day} 天。街上又換了一批事。` : '';
+    // 翻倒的推車要真的翻倒，路牌歪著
+    for (const s of this.city.scenes) { const o = this.cityView.prop.get(`${s.id}:0`); if (!o) continue; if (s.kind === '翻倒的推車') { o.rotation.z = 1.25; o.position.y += 0.42; } if (s.kind === '招牌爭議') o.rotation.z = 0.16; }
+  }
+  /** 正在變好的東西：推車立起來、路牌轉正。 */
+  private readonly fixes: { o: THREE.Object3D; t: number; run(k: number): void }[] = [];
+  private mend(dt: number): void { for (const f of this.fixes) { f.t = Math.min(1, f.t + dt * 1.1); f.run(1 - (1 - f.t) ** 3); } for (let i = this.fixes.length - 1; i >= 0; i--) if (this.fixes[i]!.t >= 1) this.fixes.splice(i, 1); }
+  /** 在街頭場景裡幫一把。 */
+  private lend(s: Scenery): void {
+    const h = HELP[s.kind]!, c = v(s.x, s.y + 0.9, s.z), near = s.cast.map((id) => this.resident(id)).filter((r) => Math.hypot(r.pos[0] - s.x, r.pos[2] - s.z) < 4.2), n = this.cue.sips++;
+    if (h.cost && this.purse.coins < h.cost) { this.ui.note('口袋裡的銅葉不夠。'); return; }
+    const done = (): void => {
+      if (h.cost) this.purse.coins -= h.cost; if (h.pay) { this.purse.coins += h.pay; this.hear('coin', 0.8, this.eye); }
+      this.helped.add(s.id); this.mark('help');
+      for (const r of near) { this.purse.bond[r.id] = (this.purse.bond[r.id] ?? 0) + 1; this.purse.met[r.id] = (this.purse.met[r.id] ?? 0) + 1; }
+      this.keep();
+      near.slice(0, 5).forEach((r, i) => { if (!h.cheer && i) return; r.talking = 1.4; setTimeout(() => { this.crowd.wave(r.id); this.voice(r.id, r.pos, 0.6); }, 180 + i * 220); });
+      this.ui.note(h.lines[n % h.lines.length]! + (h.pay ? ` 你收到 ${h.pay} 枚銅葉。` : ''));
+      this.change(s, near);
+    };
+    const p = this.near(c), fwd = this.stage.camera.getWorldDirection(v()).setY(0).normalize(), bob = (t: number, f: number, a: number) => Math.sin(t * f) * a;
+    const time = h.hand === 'give' || h.hand === 'tap' ? 1.1 : 1.9, cue = { at: time * 0.55, run: () => { this.hear(h.sound, 0.9, c); done(); } };
+    this.start({ time, cues: [cue], move: (t) => {
+      switch (h.hand) {
+        case 'push': return { r: p.clone().addScaledVector(fwd, bob(t, 3.3, 0.16)).add(this.side(0.12)), l: p.clone().addScaledVector(fwd, bob(t, 3.3, 0.16)).add(this.side(-0.12)), curl: 0.3 };
+        case 'lift': return { r: p.clone().add(v(0, -0.25 + THREE.MathUtils.smoothstep(t, 0.4, 1.2) * 0.4, 0)).add(this.side(0.2)), l: p.clone().add(v(0, -0.25 + THREE.MathUtils.smoothstep(t, 0.4, 1.2) * 0.4, 0)).add(this.side(-0.2)), curl: 0.7 };
+        case 'clap': { const a = Math.abs(Math.sin(t * 7)) * 0.13 + 0.03, q = this.front(0, -0.22, 0.45); return { r: q.clone().add(this.side(a)), l: q.clone().add(this.side(-a)), curl: 0.05 }; }
+        case 'stir': return { r: p.clone().add(this.side(Math.cos(t * 5) * 0.12)).add(v(0, Math.sin(t * 5) * 0.1, 0)), curl: 0.6 };
+        case 'give': return { r: p.clone().add(v(0, bob(t, 2.8, 0.05), 0)), curl: 0.5 };
+        default: return { r: p, curl: 0.15 };
+      }
+    } });
+  }
+  /** 幫忙之後留下的痕跡。 */
+  private change(s: Scenery, near: { task: { act: string }; act: string }[]): void {
+    const o = this.cityView.prop.get(`${s.id}:0`), calm = (act: 'chat' | 'load' | 'clap') => { for (const r of near) if (r.act === 'argue') { r.task = { ...r.task, act } as never; (r as { act: string }).act = act; } };
+    if (s.kind === '翻倒的推車' && o) { const y = o.position.y; this.fixes.push({ o, t: 0, run: (k) => { o.rotation.z = 1.25 * (1 - k); o.position.y = y - 0.42 * k; } }); calm('load'); }
+    else if (s.kind === '招牌爭議' && o) { const a = o.rotation.y; this.fixes.push({ o, t: 0, run: (k) => { o.rotation.z = 0.16 * (1 - k); o.rotation.y = a + k * 1.57; } }); calm('chat'); }
+    else if (s.kind === '搬家') calm('load');
+    else if (s.kind === '畫牆的人' && o) { const g = shape((m) => { const c = '#3a2a30'; m.at(0.15, 0.75, 0.175, () => { m.face(Array.from({ length: 9 }, (_, i): [number, number, number] => [Math.cos((i / 9) * 6.283) * 0.055, 0.26 + Math.sin((i / 9) * 6.283) * 0.055, 0]), c); m.strip(0, 0.05, 0, 0.21, 0.035, 0.004, c); m.strip(0, 0.05, -0.06, -0.08, 0.03, 0.004, c); m.strip(0, 0.05, 0.06, -0.08, 0.03, 0.004, c); m.strip(-0.09, 0.1, 0.1, 0.2, 0.028, 0.004, c); }); }, 1, false); o.add(g); }
+    else if (s.kind === '修牆' && o) { const g = shape((m) => { m.at(0.75, 1.25, -0.72, () => { const c = '#8a7a66'; m.face(Array.from({ length: 10 }, (_, i): [number, number, number] => [Math.cos((i / 10) * 6.283) * 0.05, Math.sin((i / 10) * 6.283) * 0.055, 0]), c); for (let i = 0; i < 5; i++) { const a = 0.5 + i * 0.53; m.strip(Math.cos(a) * 0.045, Math.sin(a) * 0.05, Math.cos(a) * (i ? 0.115 : 0.095), Math.sin(a) * (i ? 0.12 : 0.085), 0.021, 0.003, c); } }); }, 1, false); o.add(g); }
+  }
   hero!: Hero;
   private readonly torches: { id: string; at: THREE.Vector3 }[] = [];
   private readonly ticks = new Map<string, number>();
@@ -255,10 +323,11 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
         const cast = s.cast.filter((id) => { const r = this.resident(id); return Math.hypot(r.pos[0] - s.x, r.pos[2] - s.z) < 4; });
         if (!cast.length) k = 3;
         else if (s.kind === '街頭演奏') play(`lute-${[1, 3, 4, 2, 1, 2, 4, 3][Math.floor(t.time / 1.428) % 8]}`, 1.0, [1, 1.5, 1.125, 1.335][n % 4]!, 0.714);
+        else if (s.kind === '磨刀攤') play('hit-metal', 0.35, 1.7, 1.1 + (n % 3) * 0.3);
         else if (s.kind === '劈柴') play('knock', 1, 0.62, 1.613);
         else if (s.kind === '修牆') play('knock', 0.7, 1.5, 0.75 + (n % 3) * 0.5);
         else if (s.kind === '守衛操練') { this.voice(s.cast[0]!, at.toArray(), 1); k = 3.6; }
-        else if (s.kind === '翻倒的推車' || s.kind === '招牌爭議' || s.kind === '說書' || s.kind === '捉迷藏' || s.kind === '露天長桌') { const id = cast[n % cast.length]!; this.voice(id, this.resident(id).pos, 0.7); this.resident(id).talking = 1; k = 1.3 + (n % 4) * 0.6; }
+        else if (s.kind === '翻倒的推車' || s.kind === '招牌爭議' || s.kind === '說書' || ['捉迷藏', '露天長桌', '木偶戲', '賣糖', '搬家', '理髮', '蟲鳴比賽'].includes(s.kind)) { const id = cast[n % cast.length]!; this.voice(id, this.resident(id).pos, 0.7); this.resident(id).talking = 1; k = 1.3 + (n % 4) * 0.6; }
         else k = 5;
       }
       this.ticks.set(s.id, k);
@@ -294,6 +363,7 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
       case 'sweep': s('sweep', 0.5, 0.9 + Math.random() * 0.2); break;
       case 'say': if (!this.chat || this.chat.id !== e.id) this.voice(e.id!, e.at!, 0.4); break;
       case 'lamp': s('lamp-on', e.on ? 0.9 : 0.5); break;
+      case 'dawn': this.turn(); this.ui.note(this.greet); break;
       case 'greet': {
         if (this.chat || this.motion) break;
         const c = this.who.get(e.id!);
@@ -339,9 +409,14 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
       if (s.kind !== 'thing' || far(s.pos[0], s.pos[2]) || (s.use === 'chest' && this.cue.chest > 0)) continue;
       const pos = v(...s.pos);
       if (s.use === 'ring') pos.y -= 1.0; if (s.use === 'draw') pos.y -= 0.3;
-      add(s.id!, s.use!, pos, () => this.deed(s, pos), s.use === 'ring' ? 2.3 : 1.95, s.use === 'lamp' ? (this.air.bedlamp > 0.5 ? '吹熄燈' : '點燈') : undefined);
+      add(s.id!, s.use!, pos, () => this.deed(s, pos), s.use === 'ring' ? 2.3 : s.use === 'landmark' ? 3.4 : 1.95, s.use === 'lamp' ? (this.air.bedlamp > 0.5 ? '吹熄燈' : '點燈') : s.use === 'landmark' ? `細看${this.city.landmarks.find((k) => `mark#${k.id}` === s.id)!.name}` : undefined);
     }
-    for (const s of this.city.scenes) if (!far(s.x, s.z) && t.hour >= s.from && t.hour < s.to) add(s.id, 'scene', v(s.x, s.y + 0.8, s.z), () => { const all = SCENES.find((q) => q.kind === s.kind)!.lines; this.ui.note(all[this.cue.sips++ % all.length]!); this.mark('scene'); }, 3.6, `看看${s.kind}`);
+    for (const s of this.city.scenes) {
+      if (far(s.x, s.z) || t.hour < s.from || t.hour >= s.to || t.rain > 0.5) continue;
+      const h = HELP[s.kind]!, near = s.cast.some((id) => { const r = this.resident(id); return Math.hypot(r.pos[0] - s.x, r.pos[2] - s.z) < 4.2; }), at = v(s.x, s.y + 0.8, s.z);
+      if (this.seen.has(s.id) && !this.helped.has(s.id) && near) add(s.id, 'help', at, () => this.lend(s), 3.6, h.label);
+      else add(s.id, 'scene', at, () => { const all = SCENES.find((q) => q.kind === s.kind)!.lines; this.ui.note(this.helped.has(s.id) ? h.after : all[(t.day + this.cue.sips++) % all.length]!); this.seen.add(s.id); this.mark('scene'); }, 3.6, `看看${s.kind}`);
+    }
     if (this.props.badge!.visible) add('badge', 'badge', this.props.badge!.position.clone(), () => this.badge(), 2);
     return out;
   }
@@ -501,7 +576,10 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
   private signs(dt: number): void {
     const t = this.town, street = this.streetAt();
     if (street !== this.district) { if (this.district && !['餘燈', '餘燈街角'].includes(street) && this.lastCall < t.time - 6) { this.ui.call(street); this.lastCall = t.time; } this.district = street; }
-    let line = `${street}　${hourName(t.hour)}　${{ clear: '晴', fog: '霧', rain: '樹脂雨', wind: '強風' }[t.weather]}　銅葉 ${this.purse.coins}`;
+    if (this.greet && t.time > 1.5 && !this.chat) { this.ui.note(this.greet); this.greet = ''; }
+    const feast = feastOf(t.day);
+    if (feast && !this.done.has('feast') && t.residents.some((q) => q.task?.out && ['kite', 'lantern', 'dance'].includes(q.act) && Math.hypot(q.pos[0] - this.now.x, q.pos[2] - this.now.z) < 4)) this.mark('feast');
+    let line = `${street}　${feast ?? `第 ${t.day} 天`}　${hourName(t.hour)}　${{ clear: '晴', fog: '霧', rain: '樹脂雨', wind: '強風' }[t.weather]}　銅葉 ${this.purse.coins}`;
     const q = this.target3();
     if (q) {
       const a = Math.atan2(-(q[0] - this.now.x), -(q[1] - this.now.z)) - this.input.yaw, k = Math.round((((-a * 4) / Math.PI) % 8) + 8) % 8, p = this.parcel!;
@@ -548,11 +626,14 @@ this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return '
       label(r.name, a, fit, 17);
     }
 for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -30], ['根鬚園', 165, 73], ['城門', -4, 21, 24], ['鐵砧區', 50, -14], ['舊根里', 46, -76], ['麥香區', 30, 62], ['河岸區', 103, 52], ['東牆邊', 196, -20], ['染坊里', 140, 88], ['長街', 40, 13, 22], ['百階', 152, 9, 20], ['炭火路', 172, -76, 20]] as [string, number, number, number?][]) label(t, a, b, z);
+    // 地標，以及現在正在發生的事
+    for (const k of this.city.landmarks) { disc(k.x, k.z, 2.6, '#7a3a5a'); label(k.name, k.x, k.z - 3.4, 19); }
+    for (const k of this.city.scenes) if (this.town.hour >= k.from && this.town.hour < k.to) { disc(k.x, k.z, 1.9, '#fdf4df'); disc(k.x, k.z, 1.3, this.helped.has(k.id) ? '#8a9a5a' : '#e08a2e'); }
     const q = this.target3();
     if (q) { x.fillStyle = '#d6452f'; x.beginPath(); x.arc(X(q[0]), Z(q[1]), 13, 0, 7); x.fill(); x.lineWidth = 5; x.stroke(); }
     x.save(); x.translate(X(this.now.x), Z(this.now.z)); x.rotate(-this.input.yaw); x.fillStyle = '#1f7f79'; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -24); x.lineTo(15, 16); x.lineTo(0, 7); x.lineTo(-15, 16); x.closePath(); x.stroke(); x.fill(); x.restore();
     const bag = Object.entries(this.purse.bag).map(([k, n]) => `${GOODS.find((g) => g.id === k)!.name}${n > 1 ? ` ×${n}` : ''}`).join('、');
-    this.ui.sheet('根前城', [c, this.text('綠色箭頭是你，橘色房子是商店' + (q ? '，紅點是要送的地方' : '')), this.text(`背包：${bag || '空的'}`), this.text(`認識 ${Object.keys(this.purse.met).length} 人，跑腿 ${this.purse.runs} 次`)]);
+    this.ui.sheet('根前城', [c, this.text('綠色箭頭是你，橘紅房子是商店，橘色圓點是正在發生的事' + (q ? '，紅點是要送的地方' : '')), this.text(`背包：${bag || '空的'}`), this.text(`認識 ${Object.keys(this.purse.met).length} 人，跑腿 ${this.purse.runs} 次`)]);
   }
   get busy(): boolean { return this.chat !== null || this.motion !== null; }
 
@@ -621,6 +702,8 @@ for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -3
         this.start({ time: 1.9, item: log, move: (t) => { const k = THREE.MathUtils.smoothstep(t, 0.3, 0.9), q = this.front(0.16, -0.3, 0.42).lerp(this.near(p.clone().add(v(-0.35, -0.16, 0))), k); if (t < 1.05) { log.position.copy(q); log.rotation.set(0, this.input.yaw + 1.3, 0.1); } else log.position.lerp(p.clone().add(v(-0.62, -0.32, 0)), 0.2); return { r: q, curl: t < 1.05 ? 1 : 0.2 }; }, cues: [{ at: 1.05, run: () => { this.hear('spark', 1.2, p); this.air.blaze = 1; this.note(use); } }] });
         break;
       }
+      case 'curio': { const all = CURIOS[this.town.room?.name ?? '']; if (all) { this.tap(p, 1.2, () => { this.ui.note(all[c.sips++ % all.length]!); this.mark(use); }, 0.4); } break; }
+      case 'landmark': { const id = s.id!.split('#')[1]!, all = SIGHTS[id]!; this.ui.note(all[c.sips++ % all.length]!); this.mark(use); break; }
       case 'shop': this.shop(s.id!.split('@')[1]!); break;
       case 'tome': this.tap(p, 0.85, () => { this.hear('page', 0.8, p); const q = TOMES[c.pages++ % TOMES.length]!; this.ui.page(q.title, q.text); this.mark(use); }, 0.5, false, 0.3); break;
       case 'hammer': this.start({ time: 1.2, move: (t) => { const k = THREE.MathUtils.smoothstep(t, 0.3, 0.6) * (1 - THREE.MathUtils.smoothstep(t, 0.66, 0.74)); return { r: p.clone().add(v(0, 0.12 + k * 0.34, 0)), curl: 1 }; }, cues: [{ at: 0.75, run: () => { this.hear('hit-metal', 1.2, p); this.note(use); } }] }); break;

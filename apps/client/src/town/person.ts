@@ -9,7 +9,7 @@ import { GEAR } from './gear.ts';
 /** 坐在地上或蹲著的動作，以及臀部離地多高。 */
 const LOW: Partial<Record<Doing, number>> = { listen: 0.16, crouch: 0.34, doze: 0.5 };
 /** 大家一起做的動作共用同一個拍子。 */
-export const beat = { t: 0 };
+export const beat = { t: 0, rain: 0 };
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const TMP = new THREE.Quaternion(), EU = new THREE.Euler();
@@ -107,8 +107,12 @@ export class Person {
     const torch = r.task?.act === 'lantern', still = !walking, free = r.talking <= 0, me = r.pos[0] * 1.7 + r.pos[2];
     const put = (s: 'l' | 'r', x: number, y: number, z: number, k = 1) => { used[s] = true; this.place(s, x, y, z, dt, k); };
     const sip = act === 'drink' && seated ? Math.max(0, Math.sin(this.t * 0.52 + r.pos[0]) - 0.55) / 0.45 : 0;
-    if (r.hauling) { put('l', 0.3, 0.84, -0.02); put('r', -0.3, 0.84, -0.02); }
+    const wet = beat.rain > 0.2 && r.brolly && !this.indoor && !seated && !r.hauling && !r.carry && !torch && ['walk', 'chat', 'look', 'idle', 'guard', 'load', 'sweep', 'play', 'hammer', 'pray', 'fish'].includes(act);
+    if (wet) { put('r', -0.17, 1.2, 0.2); }
+    else if (r.hauling) { put('l', 0.3, 0.84, -0.02); put('r', -0.3, 0.84, -0.02); }
     else if (torch) { put('r', -0.26, 1.12, 0.3); }
+    else if (act === 'kite' && still) { const a = Math.sin(T * 1.1 + me); put('r', -0.1, 1.34 + a * 0.07, 0.36); put('l', 0.08, 1.16 - a * 0.05, 0.34); }
+    else if (act === 'shelter' && still) { const a = Math.sin(T * 0.3 + me); if (a > 0.5) { put('r', -0.14, 1.16, 0.46); put('l', 0.1, 1.06, 0.2); } else { put('r', 0.13, 1.1, 0.2); put('l', -0.13, 1.14, 0.22); } }
     else if (act === 'lute' && still) { const a = Math.sin(T * 8.8) * 0.06; put('l', 0.36, 1.2, 0.2); put('r', -0.06, 1.0 + a, 0.27); }
     else if (act === 'dance' && still) { const a = Math.sin(T * 2.2); put('l', 0.42, 1.35 + a * 0.22, 0.12); put('r', -0.42, 1.35 - a * 0.22, 0.12); }
     else if (act === 'clap' && still) { const a = Math.abs(Math.sin(T * 4.4)); put('l', 0.03 + a * 0.13, 1.16, 0.32); put('r', -0.03 - a * 0.13, 1.16, 0.32); }
@@ -157,6 +161,7 @@ export class Person {
       P.broom.quaternion.setFromUnitVectors(v(0, 1, 0), d); P.broom.position.copy(lo).addScaledVector(d, -lo.y / Math.max(d.y, 0.3));
     }
     const both = (k: Gear, rx: number, ry: number, rz: number, x = 0, y = 0, z = 0) => { const o = this.tool(k), g = palm('r'); o.position.set(g.x + x, g.y + y, g.z + z); o.rotation.set(rx, ry, rz); };
+    if (wet) both('umbrella', 0.06, 0, 0.05, 0.05, 0.02, -0.06);
     if (r.hauling) { const o = this.tool('cart'); o.position.set(0, 0, -1.42); }
     if (torch) both('lantern', 0, 0, 0);
     if (act === 'lute' && still) both('lute', -0.1, 0, -1.15, 0, -0.02, -0.02);

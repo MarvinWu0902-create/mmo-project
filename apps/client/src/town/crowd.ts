@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { many } from '../look.ts';
-import { hat } from './gear.ts';
+import { hat, shape } from './gear.ts';
 import { beat, Person, type Props } from './person.ts';
 
 const LOOKS = ['heling', 'climber', 'shiqiu', 'azhen', 'youan', 'shizhu', 'muchuan', 'dengsui', 'zhudan', 'yadou'];
@@ -37,7 +37,12 @@ export class Crowd {
     }
   }
   detail = 1;
+  /** 遠處的傘。 */
+  private brollies: THREE.InstancedMesh[] = [];
   wave(id: string): void { this.waves.set(id, 1.9); }
+  /** 新的一天：附近的人重新打扮。 */
+  flowers = false;
+  renew(flowers: boolean): void { this.flowers = flowers; for (const [id, p] of [...this.live, ...this.idle]) { this.scene.remove(p.root); void id; } this.live.clear(); this.idle.clear(); }
   get(id: string): Person | undefined { return this.live.get(id); }
 
   /** 依居民的色相與膚色重新上色。頭、手與露出來的手臂算皮膚，其餘是衣服。 */
@@ -73,14 +78,15 @@ export class Crowd {
     p.mood = MOOD[c.trait]!;
     p.armed = c.job === 'guard';
     p.root.scale.set(c.build, 1, c.build);
-    if (c.hat) { const box = new THREE.Box3().setFromObject(hair.scene); const h = hat(c.hat, 0.112, (c.hue + 0.37) % 1); h.position.set(0, box.max.y - 0.075, -0.012); h.rotation.x = -0.1; p.head.add(h); }
+    const top6 = this.flowers && c.hue > 0.35 && c.job !== 'guard' ? 6 : c.hat;
+    if (top6) { const box = new THREE.Box3().setFromObject(hair.scene); const h = hat(top6, 0.112, (c.hue + 0.37) % 1); h.position.set(0, box.max.y - 0.075, -0.012); h.rotation.x = -0.1; p.head.add(h); }
     // 太久沒出現的人先拆掉
     if (this.idle.size > 26) { const [id, old] = this.idle.entries().next().value!; this.scene.remove(old.root); this.idle.delete(id); }
     return p;
   }
 
   update(dt: number, town: Town, eye: THREE.Vector3, yaw: number): void {
-    this.t += dt; this.frame++; beat.t = town.time;
+    this.t += dt; this.frame++; beat.t = town.time; beat.rain = town.rain;
     const near = this.low ? 13 : 20, cap = Math.round((this.low ? 5 : 11) * (0.3 + 0.7 * this.detail)), far = this.low ? 70 : 120, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const list: { r: Resident; c: Citizen; d: number }[] = [];
     const distant: { r: Resident; c: Citizen; d: number }[] = [];
@@ -108,6 +114,8 @@ export class Crowd {
       if (p.root.visible) p.update(dt, r, eye, w > 0 ? 1 : 0);
     }
     // 遠處的人影
+    if (!this.brollies.length) for (let i = 0; i < 3; i++) { const g = (shape((q) => { const c = ['#b9482f', '#2f7f7a', '#d8a03a'][i]!; q.tube([[0, 1.1, 0], [0, 2.1, 0]], 0.014, '#8a6142', 4); q.lathe([[0.62, 1.84], [0.36, 2.02], [0.001, 2.11]], (_, j) => (j % 2 ? c : '#f0e0c0'), 10); q.lathe([[0.001, 2.05], [0.62, 1.83]], '#4a3a3a', 10); }, 1, false).children[0] as THREE.Mesh).geometry, m = new THREE.InstancedMesh(g, many.toon, 70); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.brollies.push(m); }
+    for (const m of this.brollies) m.count = 0;
     for (const row of this.figures) for (const m of row) m.count = 0;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     for (const { r, c, d } of [...list, ...distant]) {
@@ -117,7 +125,9 @@ export class Crowd {
       const sit = r.seated || r.act === 'listen' || r.act === 'crouch' ? 0.42 : 0;
       M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1));
       m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); m.count++;
+      if (town.rain > 0.2 && r.brolly && !sit && r.act !== 'shelter' && !r.hauling && !town.roomAt(r.pos[0], r.pos[2], r.pos[1])) { const u = this.brollies[c.hair % 3]!; if (u.count < 70) { M.compose(P.set(r.pos[0] - Math.cos(r.yaw) * 0.1, r.pos[1] + (c.life.tall - 1.66), r.pos[2] + Math.sin(r.yaw) * 0.1), Q, S); u.setMatrixAt(u.count++, M); } }
     }
+    for (const m of this.brollies) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     for (const row of this.figures) for (const m of row) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } }
   }
 }
