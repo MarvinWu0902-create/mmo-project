@@ -192,7 +192,6 @@ function menuSet(back: () => void): void {
     slide('視野', 'fov', 70, 110, 1, '°', () => lens()), slide('畫面晃動', 'shake', 0, 100, 5, '%', () => {}), slide('轉向靈敏度', 'look', 20, 300, 5, '%', () => {}), slide('音量', 'volume', 0, 100, 5, '%', () => { sound.volume = set.volume / 100; }),
     el('h2', '畫質'), choice([['自動', set.quality === 'auto', () => { set.quality = 'auto'; quality(); }], ['高', set.quality === 'high', () => { set.quality = 'high'; quality(); }], ['省電', set.quality === 'low', () => { set.quality = 'low'; quality(); }]]),
   ];
-  if (input.touch) parts.push(el('h2', '攻擊時協助對準敵人'), choice([['開', set.assist, () => { set.assist = true; }], ['關', !set.assist, () => { set.assist = false; }]]));
   if (input.touch) parts.push(el('h2', '慣用手'), choice([['右手', !set.left, () => { set.left = false; }], ['左手', set.left, () => { set.left = true; }]]));
   else parts.push(el('h2', '按鍵'), keys);
   panel('設定', '會自動儲存在這台裝置', ...parts, el('p'), stack(btn('完成', back, 'go'), btn('全部還原', () => { reset(set); save(set); sound.volume = set.volume / 100; quality(); menuSet(back); })));
@@ -309,7 +308,6 @@ function frame(ms: number): void {
   const live = phase === 'play';
   const p = arena.player;
   if (live) {
-    input.ease(real);
     clock.advance(t, (dt) => {
       const i = input.read();
       // 觸控玩家不易在揮劍途中補推，直接給一半加成
@@ -485,14 +483,6 @@ function turnTo(q: readonly number[]): number {
   const p = arena.player.pos, a = Math.atan2(-(q[0]! - p[0]), -(q[2]! - p[2])) - input.yaw;
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
-input.assist = () => {
-  let best = 0, score = 0.9;
-  for (const q of [...arena.wolves.filter((w) => w.alive), ...arena.posts]) {
-    const d = turnTo(q.pos), far = Math.hypot(q.pos[0] - arena.player.pos[0], q.pos[2] - arena.player.pos[2]);
-    if (far < 3.4 && Math.abs(d) < score) { score = Math.abs(d); best = d; }
-  }
-  return best * 0.7;
-};
 
 // ---- 載入 ----
 async function start(): Promise<void> {
