@@ -1,0 +1,10 @@
+{
+  "根前城":   { "sky": "#f2cf8e", "far": "#c99a72", "main": "#9a6a48", "support": "#e6d3ae", "shadow": "#463a4a", "accent": "#2f9c95" },
+  "琥珀草原": { "sky": "#ffe0a0", "far": "#d8c177", "main": "#b7ad4f", "support": "#e9c466", "shadow": "#4c5a4a", "accent": "#e0623a" },
+  "千葉密林": { "sky": "#b9cfa0", "far": "#5f8f78", "main": "#3c6b52", "support": "#8fa55c", "shadow": "#1f3540", "accent": "#f0b84a" },
+  "鏡水沼澤": { "sky": "#c7d6c4", "far": "#83a79d", "main": "#4f7d78", "support": "#a8a878", "shadow": "#2b3d4a", "accent": "#d98aa0" },
+  "舊環遺跡": { "sky": "#d9cdb4", "far": "#a7a08c", "main": "#85806f", "support": "#5d7a68", "shadow": "#39384a", "accent": "#58c0c8" },
+  "風蝕高地": { "sky": "#f0d9c0", "far": "#cf9f86", "main": "#b26f56", "support": "#d9b48a", "shadow": "#54405a", "accent": "#5f7fb8" },
+  "霜鈴鎮":   { "sky": "#dfe6e2", "far": "#a5b8ba", "main": "#6f8791", "support": "#d8c8b0", "shadow": "#36405a", "accent": "#e59a3c" },
+  "髓道迷宮塔": { "sky": "#8a6a58", "far": "#6d5364", "main": "#5a4658", "support": "#b98a5a", "shadow": "#241f33", "accent": "#ffc65c" }
+}
