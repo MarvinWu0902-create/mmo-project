@@ -84,6 +84,9 @@ try {
   await pc.evaluate(() => { const t = game.town; t.outing.train('listen', 14); t.outing.train('glide', 1300); const g = t.outing.all.find((q) => q.kind === 'stone' && !t.outing.grains.has(q.id) && q.at[0] < 1200), x = g.at[0] + 12, z = g.at[2]; t.place([x, t.town.ground.height(x, z, 400), z], 0); });
   await pc.keyboard.down('KeyC'); await pc.waitForFunction('game.town.outing.beams.length > 0', undefined, { timeout: 120000 }); await pc.keyboard.up('KeyC');
   await pc.evaluate("{ const t = game.town; t.place([262, t.city.map.land(262, 40) + 40, 40], 0); t.town.player.ground = false; t.town.player.mode = 'glide'; }"); await pc.waitForTimeout(300); await pc.keyboard.press('KeyR'); await pc.waitForFunction('game.town.town.player.puffs === 1', undefined, { timeout: 60000 }); assert.ok(await pc.evaluate('!game.town.prowl.armed'), '滑翔時那個鍵是聚風，不是拔劍');
+  // 樹脂雲：走到底下會下雨，走過的地方撿得到凝露
+  await pc.evaluate("{ const t = game.town; t.town.day = 1; t.setHour(18.6); t.place([300, t.city.map.land(300, 158), 158], 0); }"); await pc.waitForFunction('game.town.stormview.list.length > 3'); await load(pc, '樹脂雲', 650, 2000000);
+  await pc.evaluate("{ const t = game.town, q = t.stormview.list.find((d) => !t.dewGone.has(d.id)); t.place([q.x + 0.3, q.y, q.z], 0); }"); await pc.waitForFunction('game.town.purse.bag.dew > 0');
   // 狼群：先瞪你，再跟著你，然後撲上來；拔劍就在原地打
   await pc.evaluate(() => { const t = game.town, d = t.prowl.packs.find((q) => q.den.id === 'moss').den; t.setHour(11); t.place([d.x + 60, t.city.map.land(d.x + 60, d.z), d.z], 0); }); await pc.waitForFunction("game.town.prowl.packs.find((q) => q.den.id === 'moss').wolves.length > 0");
   await pc.evaluate(() => { const t = game.town, k = t.prowl.packs.find((q) => q.den.id === 'moss'), x = k.x + 10, z = k.z; t.place([x, t.city.map.land(x, z), z], Math.PI / 2); }); await pc.waitForFunction("['watch', 'stalk', 'hunt'].includes(game.town.prowl.packs.find((q) => q.den.id === 'moss').mood)");
