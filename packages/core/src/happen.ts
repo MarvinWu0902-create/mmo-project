@@ -3,6 +3,7 @@ import { Rng } from './rng.ts';
 import type { Pack, Prowl } from './prowl.ts';
 import type { Doing, Resident, Town } from './town.ts';
 import { clamp, turn, type V3 } from './vec.ts';
+import { isDeep } from './deep.ts';
 import { beyond, field, GATES, outward, trail, WATER, wild } from './wild.ts';
 
 /** 路上會遇到的事。沒有標記、沒有任務清單；走過去就能插手，不管它也會有後續。 */
@@ -41,7 +42,7 @@ export class Happen {
   step(dt: number): void {
     const t = this.town, p = t.player, h = this.now;
     if (!h) {
-      if (!t.outside) return;
+      if (!t.outside || isDeep(p.pos[0])) return;
       // 站著看風景不算數；有在走，路上才會有事
       const d = Math.hypot(p.pos[0] - this.last[0], p.pos[2] - this.last[1]); if (d > 1) { this.miles += Math.min(d, 20); this.last = [p.pos[0], p.pos[2]]; }
       if (beyond(p.pos[0], p.pos[2]) < 14 || p.mode === 'glide' || this.prowl.calm < 8) return;

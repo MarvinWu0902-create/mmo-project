@@ -15,6 +15,7 @@ export * from './vec.ts';
 export * from './wolf.ts';
 export * from './town.ts';
 export * from './wild.ts';
+export * from './deep.ts';
 export * from './roam.ts';
 export * from './prowl.ts';
 export * from './happen.ts';

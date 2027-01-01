@@ -10,6 +10,8 @@ export const PLACES: Place[] = [
   { id: 'watch', name: '望城台', x: 322, z: -246, r: 36, y: 28 }, { id: 'caps', name: '巨蕈林', x: -258, z: 62, r: 40 }, { id: 'mother', name: '母根之巔', x: -182, z: 62, r: 26, y: 46 }, { id: 'table', name: '林中石台', x: -190, z: 20, r: 22, y: 18 },
   { id: 'deep', name: '深林孤石', x: -205, z: -205, r: 32, y: 26 }, { id: 'mirror', name: '鏡水心', x: 105, z: 365, r: 26 }, { id: 'span', name: '水上根', x: 88, z: 340, r: 20, y: 20 }, { id: 'south', name: '南台', x: -40, z: 300, r: 28, y: 20 },
   { id: 'top', name: '高地之頂', x: 508, z: 10, r: 40 }, { id: 'broken', name: '斷柱', x: 171, z: -247, r: 20 }, { id: 'snap', name: '斷根口', x: 251, z: 218, r: 9, y: 32 },
+  { id: 'wellA', name: '林井', x: -140, z: -160, r: 13 }, { id: 'wellB', name: '高井', x: 470, z: 40, r: 13 }, { id: 'wellC', name: '草井', x: -130, z: 280, r: 13 },
+  { id: 'under', name: '根底', x: 1500, z: 0, r: 185 }, { id: 'bones', name: '巨獸之骨', x: 1440, z: 4, r: 17 }, { id: 'lake', name: '底湖', x: 1552, z: 48, r: 14 }, { id: 'gate', name: '髓門', x: 1500, z: -138, r: 15 },
 ];
 /** 根粒藏身的方式。 */
 export type GrainKind = 'stone' | 'petal' | 'chime' | 'ring' | 'bowl' | 'glow';

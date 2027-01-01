@@ -1,10 +1,11 @@
 import { clamp, type V3 } from './vec.ts';
 import { away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
+import { inShaft, isDeep, wellAt } from './deep.ts';
 
 /** 城外的移動：走、爬、滑翔、彈跳與游水。 */
 export type Gait = 'walk' | 'climb' | 'glide';
-export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean }
-export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true });
+export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean; /** 葉翼長出風紋：1 時下沉得慢。 */ soar: number }
+export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true, soar: 0 });
 export interface Steps { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean }
 export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number; /** 會動的東西可以站的高度。 */ top?(x: number, z: number, y: number): number }
 
@@ -12,7 +13,7 @@ const CHEST = 0.95, HOLD = 0.4, STEP = 0.45, DEEP = 1.15, STEEP = 1.2;
 
 /** 腳下的高度：地面、形狀頂面、水面。 */
 export function stand(x: number, z: number, y: number): number {
-  let h = Math.max(wild(x, z), WATER - DEEP);
+  let h = wild(x, z); if (h < WATER - DEEP && !(wellAt(x, z, 1) && !isDeep(x))) h = WATER - DEEP;
   for (const s of shapesAt(x, z)) { const t = topOf(s, x, z); if (t !== null && t > h && t <= y + STEP) h = t; }
   return h;
 }
@@ -59,12 +60,14 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
 
   if (p.mode === 'glide') {
     const look = clamp(-i.pitch - 0.28, 0, 1), fast = (i.z < -0.2 ? 5.2 : 8.4) + look * 11, turn = 1 - Math.exp(-2.1 * dt);
-    const lift = draft(...p.pos), gust = w.wind > 0.7 ? 2.2 : 0;
-    p.vel[0] += (-sin * fast + i.x * cos * 2.4 + gust * 0.8 - p.vel[0]) * turn; p.vel[2] += (-cos * fast - i.x * sin * 2.4 + gust * 0.5 - p.vel[2]) * turn;
-    const sink = lift > 0 ? 7.2 * lift : -(i.z < -0.2 ? 1.15 : 1.5) - look * 8;
+    const lift = draft(...p.pos), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
+    p.vel[0] += (-sin * fast * rest + i.x * cos * 2.4 + gust * 0.8 - p.vel[0]) * turn; p.vel[2] += (-cos * fast * rest - i.x * sin * 2.4 + gust * 0.5 - p.vel[2]) * turn;
+    // 氣流會把人輕輕往中間帶，不用一直轉圈；往前推搖桿就能離開
+    if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
+    const sink = lift > 0 ? 7.2 * lift : -(i.z < -0.2 ? 1.15 : 1.5) * (1 - 0.35 * p.soar) - look * 8;
     p.vel[1] += (sink - p.vel[1]) * (1 - Math.exp(-(lift > 0 ? 2.6 : 3.4) * dt));
     if (lift > 0.2 && p.leap <= 0) { p.leap = 1.4; w.say('gust', p.pos); }
-    spend(lift > 0 ? 0 : 0.026);
+    spend(lift > 0 ? 0 : 0.026 - 0.009 * p.soar);
     const q: V3 = [p.pos[0] + p.vel[0] * dt, p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt], d = near(q[0], q[1] + CHEST, q[2]), h = Math.max(stand(...flat(q), q[1]), deck(q[0], q[2], q[1]));
     if (i.jump || p.stamina <= 0 || i.crouch) { w.say('fold', p.pos); p.air = 0; p.mode = 'walk'; p.ground = false; return; }
     if (q[1] <= h) { p.mode = 'walk'; p.pos = [q[0], h, q[2]]; p.ground = true; p.air = 0; p.vel[1] = 0; w.say('fold', p.pos); w.say(p.pos[1] < WATER - 0.5 ? 'splash' : 'land', p.pos); return; }
@@ -79,7 +82,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
 
   // ---- 走路與空中 ----
   p.crouched += clamp((i.crouch ? 1 : 0) - p.crouched, -dt * 6, dt * 6);
-  const depth = WATER - p.pos[1]; p.wade = depth > 0 && wild(p.pos[0], p.pos[2]) < WATER ? depth : 0;
+  const depth = WATER - p.pos[1]; p.wade = depth > 0 && wild(p.pos[0], p.pos[2]) < WATER && !wellAt(p.pos[0], p.pos[2], 1) ? depth : 0;
   const pace = (i.sprint && i.z > 0.3 ? 6.4 : 3.1) * (1 - p.crouched * 0.5) * (i.z < -0.2 ? 0.75 : 1) * (p.wade > 0.9 ? 0.5 : p.wade > 0.3 ? 0.72 : 1);
   const grip = 1 - Math.exp(-(p.ground ? 11 : 1.6) * dt);
   p.vel[0] += (wx * pace - p.vel[0]) * grip; p.vel[2] += (wz * pace - p.vel[2]) * grip;
@@ -93,6 +96,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   const go = Math.hypot(wx, wz);
   const cling = (): boolean => {
     if (go < 0.35 || p.tired || p.stamina < 0.06 || p.crouched > 0.4) return false;
+    if (p.vel[1] < -3 && inShaft(p.pos[0], p.pos[1], p.pos[2])) return false;   // 往風井裡跳的時候不去抓井壁
     const c: V3 = [p.pos[0] + (wx / go) * 0.35, y + CHEST, p.pos[2] + (wz / go) * 0.35], n = outward(...c, near);
     if (near(...c) > 0.75 || n[1] > 0.68 || n[1] < -0.6 || -(n[0] * wx + n[2] * wz) / go < 0.3) return false;
     p.mode = 'climb'; p.wall = n; p.vel = [0, 0, 0]; p.pos = [p.pos[0], y + 0.12, p.pos[2]]; w.say('climb', p.pos); return true;

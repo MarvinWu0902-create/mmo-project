@@ -1,5 +1,5 @@
-import { GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, type Rumor } from '@hengmu/content';
-import { beyond, biome, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
+import { DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, type Rumor } from '@hengmu/content';
+import { floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, biome, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { Grasp } from '../game/hero.ts';
 import { shape } from './gear.ts';
@@ -14,7 +14,7 @@ export interface Host {
   hear(n: string, g: number, p: THREE.Vector3, rate?: number): void; tap(p: THREE.Vector3, time: number, run: () => void): void;
   bag(): Record<string, number>; keep(): void; night(): number; low: boolean;
 }
-interface Save { grains: string[]; places: string[]; notes: string[]; seen: string; told: string[] }
+interface Save { lit: string[]; gate: boolean; grains: string[]; places: string[]; notes: string[]; seen: string; told: string[] }
 interface Spot { id: string; pos: THREE.Vector3; label: string; range: number; go(): void }
 const KEY = 'hengmu-wild';
 
@@ -33,8 +33,8 @@ export class Outing {
   speech: { text: string; at: THREE.Vector3 } | null = null;
 
   constructor(private readonly h: Host) {
-    try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>; for (const g of s.grains ?? []) if (GRAINS.some((q) => q.id === g)) this.grains.add(g); for (const g of s.places ?? []) if (PLACES.some((q) => q.id === g)) this.places.add(g); for (const g of s.notes ?? []) if (RUMORS.some((q) => q.place === g) && !this.notes.includes(g)) this.notes.push(g); for (const g of s.told ?? []) this.told.add(String(g)); if (typeof s.seen === 'string') for (let i = 0; i < Math.min(s.seen.length * 4, this.seen.length); i++) this.seen[i] = (parseInt(s.seen[i >> 2]!, 16) >> (i & 3)) & 1; } catch { /* 無法讀取時從頭開始 */ }
-    this.h.town.player.breath = breathOf(this.grains.size);
+    try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>; for (const g of s.lit ?? []) if (OLD_LAMPS.some((q) => q.id === g)) this.lit.add(g); this.gate = s.gate === true; for (const g of s.grains ?? []) if (GRAINS.some((q) => q.id === g)) this.grains.add(g); for (const g of s.places ?? []) if (PLACES.some((q) => q.id === g)) this.places.add(g); for (const g of s.notes ?? []) if (RUMORS.some((q) => q.place === g) && !this.notes.includes(g)) this.notes.push(g); for (const g of s.told ?? []) this.told.add(String(g)); if (typeof s.seen === 'string') for (let i = 0; i < Math.min(s.seen.length * 4, this.seen.length); i++) this.seen[i] = (parseInt(s.seen[i >> 2]!, 16) >> (i & 3)) & 1; } catch { /* 無法讀取時從頭開始 */ }
+    this.h.town.player.breath = breathOf(this.grains.size); this.h.town.player.soar = this.gate ? 1 : 0;
     this.ring = document.createElement('i'); this.ring.id = 'breath'; this.ring.hidden = true; document.getElementById('hud')!.append(this.ring);
     this.wing = shape((m) => {
       for (const s of [-1, 1]) {
@@ -51,7 +51,9 @@ export class Outing {
   get count(): number { return this.grains.size; }
   /** 測試與除錯用。 */
   get state(): { grains: number; places: number; notes: number } { return { grains: this.grains.size, places: this.places.size, notes: this.notes.length }; }
-  private save(): void { let s = ''; for (let i = 0; i < this.seen.length; i += 4) s += (this.seen[i]! | (this.seen[i + 1]! << 1) | (this.seen[i + 2]! << 2) | (this.seen[i + 3]! << 3)).toString(16); try { localStorage.setItem(KEY, JSON.stringify({ grains: [...this.grains], places: [...this.places], notes: this.notes, told: [...this.told], seen: s } satisfies Save)); } catch { /* 無法儲存時只保留到離開 */ } }
+  /** 點亮過的舊燈，以及是否碰過門後的光。 */
+  readonly lit = new Set<string>(); gate = false;
+  private save(): void { let s = ''; for (let i = 0; i < this.seen.length; i += 4) s += (this.seen[i]! | (this.seen[i + 1]! << 1) | (this.seen[i + 2]! << 2) | (this.seen[i + 3]! << 3)).toString(16); try { localStorage.setItem(KEY, JSON.stringify({ lit: [...this.lit], gate: this.gate, grains: [...this.grains], places: [...this.places], notes: this.notes, told: [...this.told], seen: s } satisfies Save)); } catch { /* 無法儲存時只保留到離開 */ } }
   private how(k: string): void { if (this.told.has(k)) return; this.told.add(k); this.h.note(HOW[k]![this.h.input.touch ? 1 : 0]); this.save(); }
 
   // ---- 移動的手感 ----
@@ -153,6 +155,10 @@ export class Outing {
   /** 眼前能做的事。 */
   spots(at: THREE.Vector3): Spot[] {
     const out: Spot[] = [], hint = GRAIN_HINT;
+    if (isDeep(at.x)) {
+      for (const [i, l] of OLD_LAMPS.entries()) { const y = i === 4 ? SKULL.at[1] - 3.4 : floorAt(l.x, l.z), pos = v(l.x, y + 1.7, l.z); if (pos.distanceTo(at) > 5 || this.lit.has(l.id)) continue; out.push({ id: l.id, pos, label: '點亮舊燈', range: 3.6, go: () => this.h.tap(pos, 1.6, () => { this.lit.add(l.id); this.save(); this.h.hear('lamp-on', 1, pos); this.h.hear('bell-big', 2.2, pos, 0.5 + this.lit.size * 0.1); this.h.mark('lamp5'); const n = this.lit.size; this.h.note(DEEP_SAY.lamps[n - 1]!); if (n === 5) setTimeout(() => { this.h.call('髓門開了'); this.h.hear('winch', 2.4, v(PITH_GATE.x, 14, PITH_GATE.z), 0.45); }, 3600); }) }); }
+      const g = v(PITH_GATE.x, 10.4, PITH_GATE.z + 3); if (g.distanceTo(at) < 9) { if (this.lit.size < 5) out.push({ id: 'gate', pos: v(PITH_GATE.x, Math.min(12, at.y + 1.4), PITH_GATE.z + 0.9), label: '摸摸這扇門', range: 6, go: () => this.h.note(this.lit.size ? `門上有五個凹槽，${this.lit.size} 個亮著。` : DEEP_SAY.gate) }); else if (!this.gate) out.push({ id: 'gate', pos: g, label: '伸手碰那道光', range: 7, go: () => this.h.tap(g, 1.8, () => { this.gate = true; this.h.town.player.soar = 1; this.save(); this.h.hear('bell', 1, g, 0.6); this.h.mark('pith'); this.h.page('門的另一邊', DEEP_SAY.beyond); setTimeout(() => this.h.note('葉翼長出了風的紋路。你會飛得更久、更遠。'), 1200); }) }); }
+    }
     for (const [id] of this.props) {
       const g = GRAINS.find((q) => q.id === id)!; if (this.grains.has(id)) continue;
       const add = (p: V3, y: number, label: string, go: () => void, range = 2.3) => { if (Math.abs(p[0] - at.x) < 4 && Math.abs(p[2] - at.z) < 4) { const pos = v(p[0], p[1] + y, p[2]); out.push({ id: `${id}-${label}`, pos, label, range, go: () => this.h.tap(pos, 0.9, go) }); } };

@@ -4,6 +4,7 @@ import { roam, rover, stand } from './roam.ts';
 import { Rng } from './rng.ts';
 import { toTitan, newTitan, fromTitan, stepTitan, titanField, titanTop, type Titan } from './titan.ts';
 import { beyond, field, outward } from './wild.ts';
+import { isDeep, passage } from './deep.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 
 /** 街角的規則：走動、碰撞、門、座位、居民作息、時間與天氣。畫面只讀取結果。 */
@@ -107,6 +108,7 @@ export class Ground {
 
   /** 把圓形的身體推出所有障礙物。 */
   push(x: number, z: number, y: number, tall: number, r: number, extra: readonly Solid[] = []): [number, number] {
+    if (isDeep(x)) return [x, z];   // 根底沒有人蓋過東西
     const b = this.map.bounds;
     for (let k = 0; k < 3; k++) {
       let moved = false;
@@ -562,7 +564,7 @@ export class Town {
         if (d.hold <= 0) { if (near) d.hold = 0.5; else { d.open = false; this.say('door', d.id, d.mid, false); } }
       }
     }
-    this.carry(dt);
+    this.carry(dt); this.shifted = null;
     this.walk(dt, i);
     // 遠處的人用較長的間隔計算，走到附近前位置依然正確
     this.beat++;
@@ -610,6 +612,8 @@ export class Town {
 
   /** 拔劍之後，玩家的移動交給戰鬥規則。 */
   held = false;
+  /** 這一步穿過風井時的移動量，畫面要跟著平移。 */
+  shifted: V3 | null = null;
   /** 城外的營地與最近的路口，由城市提供。 */
   havens: { x: number; z: number; name: string }[] = []; nearNode: (x: number, z: number) => string = (x, z) => { let best = 9e9, id = ''; for (const [k, n] of Object.entries(this.ground.map.nodes)) { const d = Math.hypot(n[0] - x, n[1] - z); if (d < best && /^[rog]\d/.test(k)) { best = d; id = k; } } return id; };
   private walk(dt: number, i: Stroll): void {
@@ -618,6 +622,7 @@ export class Town {
     if (this.outside || p.mode !== 'walk') {
       // 城牆外：爬得上去、飛得起來
       roam(p, i, dt, { rain: this.rain, wind: this.wind, time: this.time, push: (x, z, y) => this.ground.push(x, z, y, 1.62, R), deck: (x, z, y) => this.ground.height(x, z, y), say: (t, at) => this.say(t, undefined, at), extra: (x, y, z) => titanField(this.titan, x, y, z), top: (x, z, y) => titanTop(this.titan, x, z, y) });
+      const m = passage(p.pos, p.vel[1]); if (m) { p.pos = [p.pos[0] + m[0], p.pos[1] + m[1], p.pos[2] + m[2]]; this.shifted = m; }
       const [a, b, c] = p.pos; this.riding = p.mode === 'climb' ? titanField(this.titan, a, b + 0.95, c) < field(a, b + 0.95, c) - 0.01 : p.mode === 'walk' && p.ground && Math.abs(titanTop(this.titan, a, c, b) - b) < 0.12;
       for (const r of this.residents) { const dx = p.pos[0] - r.pos[0], dz = p.pos[2] - r.pos[2], d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-5 && p.mode === 'walk' && Math.abs(r.pos[1] - p.pos[1]) < 1.2 && !r.away) { p.pos[0] = r.pos[0] + (dx / d) * 0.5; p.pos[2] = r.pos[2] + (dz / d) * 0.5; } }
       return;

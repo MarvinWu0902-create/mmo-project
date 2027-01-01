@@ -1,5 +1,5 @@
 import { LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { Happen, Prowl, type GameEvent, type Input, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -14,6 +14,7 @@ import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Outing } from './outing.ts';
 import { Lawn } from './lawn.ts';
+import { DeepView } from './deepview.ts';
 import { RoadView } from './roadview.ts';
 import { Roamers } from './roamers.ts';
 import { WildView } from './wildview.ts';
@@ -142,7 +143,7 @@ export class TownView {
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
-    this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root);
+    this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low);
     this.outing = new Outing({ town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
@@ -204,6 +205,8 @@ export class TownView {
       if (i.draw) this.blade();
       if (armed || (this.motion && !this.motion.free)) { i.x = i.z = 0; i.jump = false; }
       const events = t.step(d, i);
+      // 穿過風井：畫面跟著平移，看不出換了地方
+      const q5 = t.shifted; if (q5) { for (const o of [this.now, this.prev, this.eye]) o.add(v(...q5)); this.eyeY += q5[1]; }
       // 站在馱山獸身上，視線跟著牠一起轉
       this.input.yaw += t.turned;
       this.prev.copy(this.now); this.now.set(...p.pos);
@@ -232,7 +235,7 @@ export class TownView {
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
-    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open, this.happen); this.roadview.update(g, t, this.happen.now, this.eye); this.tide(g);
+    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.under(g); if (!isDeep(this.eye.x)) this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open, this.happen); this.roadview.update(g, t, this.happen.now, this.eye); this.tide(g);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
     if ((off < 42) !== this.cornerNear) { this.cornerNear = off < 42; if (this.cornerNear) { for (const o of this.stowed) o.visible = true; this.stowed.length = 0; } else for (const [k, o] of Object.entries(this.props)) if (o.visible && !k.startsWith('held-')) { this.stowed.push(o); o.visible = false; } }
@@ -248,11 +251,19 @@ export class TownView {
     this.signs(g);
   }
 
+  private drip = 0;
+  /** 風井與根底。 */
+  private under(dt: number): void {
+    const d = isDeep(this.eye.x); this.wild.root.visible = !d; this.deep.update(dt, this.eye, this.outing.lit); this.air.glow = this.deep.glow; this.deep.sun.value = 0.03 + 0.12 * (1 - this.air.night);
+    if (!d) return;
+    OLD_LAMPS.forEach((l, i) => air.old.value[i]!.set(l.x, 0, l.z, this.deep.lit[i]!));
+    this.drip -= dt; if (this.drip < 0) { this.drip = 1.2 + Math.random() * 5; const a = Math.random() * 6.28, r = 6 + Math.random() * 22; this.hear(Math.random() < 0.8 ? 'splash' : 'step-stone-1', 0.28, this.eye.clone().add(v(Math.cos(a) * r, -1, Math.sin(a) * r)), 1.7 + Math.random() * 0.8); if (Math.random() < 0.06) this.hear('growl', 1.2, this.eye.clone().add(v(Math.cos(a) * 60, 10, Math.sin(a) * 60)), 0.24); }
+  }
   /** 根潮：入夜後每過一個時辰，琥珀光從髓道傳遍整片地。 */
   private tide(dt: number): void {
-    const t = this.town, n = this.air.night; air.vein.value += ((n > 0.35 ? (n - 0.35) / 0.65 : 0) - air.vein.value) * Math.min(1, dt * 1.5);
+    const t = this.town, n = this.air.night; air.vein.value += ((this.air.deep > 0.5 ? 1 : n > 0.35 ? (n - 0.35) / 0.65 : 0) - air.vein.value) * Math.min(1, dt * 1.5);
     const h = Math.floor(t.hour); if (n > 0.7 && h !== this.surgeHour) { this.surgeHour = h; this.surge = 0; this.hear('bell-big', 3, this.eye.clone().add(v(0, 30, -60)), 0.3); }
-    if (this.surge < 0) { air.wave.value.y = 0; return; }
+    if (this.surge < 0 || isDeep(this.eye.x)) { air.wave.value.y = 0; if (this.surge >= 0) this.surge += dt * 62; return; }
     const was = this.surge; this.surge += dt * 62; air.wave.value.set(this.surge, Math.min(1, n) * THREE.MathUtils.smoothstep(1050 - this.surge, 0, 300));
     const d = Math.hypot(this.eye.x - 130, this.eye.z + 462); if (was < d && this.surge >= d && t.outside) { this.hear('sweep', 0.8, this.eye, 0.4); this.outing.tide(this.now); this.mark('tide'); }
     if (this.surge > 1050) this.surge = -1;
@@ -378,10 +389,10 @@ export class TownView {
     const t = this.town, l = this.loops, out = t.indoors ? 0 : 1, gap = t.room ? (t.doors.find((d) => d.id === (t.room!.id === 'inn' ? 'front' : t.room!.id))?.k ?? 0) : Math.max(0, ...t.doorsNear(this.eye.x, this.eye.z).map((d) => d.k)), day = 1 - this.air.night;
     this.inside += ((1 - out) - this.inside) * 0.12;
     this.sound.listen(this.eye.x, this.eye.y, this.eye.z, this.input.yaw, this.inside, gap);
-    const pl = t.player, rush = pl.mode === 'glide' ? 0.35 + Math.min(0.6, Math.hypot(...pl.vel) * 0.035) : 0, high = Math.min(0.5, Math.max(0, this.eye.y - 16) * 0.012); l.wind?.(0.1 + t.wind * 0.5 + rush + high + (t.outside ? 0.1 : 0)); l.birds?.(0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)); const quiet = t.room && t.room.id !== 'inn' ? 0.12 : 1;
+    const pl = t.player, rush = pl.mode === 'glide' ? 0.35 + Math.min(0.6, Math.hypot(...pl.vel) * 0.035) : 0, high = Math.min(0.5, Math.max(0, this.eye.y - 16) * 0.012); l.wind?.(0.1 + t.wind * 0.5 + rush + high + (t.outside ? 0.1 : 0)); l.birds?.((0.3 * day * (1 - t.rain) * (1 - t.fog * 0.6)) * (1 - this.air.deep)); const quiet = t.room && t.room.id !== 'inn' ? 0.12 : 1;
     l.market?.((t.hour > 6.5 && t.hour < 20 ? 0.9 : 0.12) * (1 - t.rain * 0.5)); l.brook?.(0.55 * Math.exp(-Math.max(0, Math.abs(this.eye.x - canal(this.eye.z)) - 3) / 9) * (t.indoors ? 0.3 : 1));
-    l.crickets?.(0.85 * this.air.night * (1 - t.rain * 0.8));
-    l.rain?.(t.rain * 0.55); l['rain-roof']?.(t.rain * 0.4 * this.inside); l.fire?.(1.1 + this.air.blaze); 
+    l.crickets?.(0.85 * this.air.night * (1 - t.rain * 0.8) * (1 - this.air.deep));
+    l.rain?.(t.rain * 0.55 * (1 - this.air.deep)); l['rain-roof']?.(t.rain * 0.4 * this.inside); l.fire?.(1.1 + this.air.blaze); 
     const late = t.hour > 23 || t.hour < 7;
     l.crowd?.(quiet * (late ? 0.05 : 0.3 + 0.25 * this.air.night)); l.tune?.(late ? 0 : t.hour > 16.5 ? 0.62 : 0.28);
   }
@@ -496,6 +507,7 @@ export class TownView {
     if (this.motion || this.chat) return;
     this.prowl.draw();
   }
+  private deep!: DeepView;
   happen!: Happen; private roadview!: RoadView; private readonly aided = new Set<string>(); private letters = 0;
   /** 路上的事有了動靜：變成聲音、一句話，或是一筆人情。 */
   private road(): void {
@@ -772,6 +784,7 @@ export class TownView {
   private lastCall = -99;
   /** 手繪風的城鎮地圖。 */
   openMap(): void {
+    if (isDeep(this.now.x)) { this.ui.note('這裡沒有人畫過地圖。抬頭看那三道光，就知道自己在哪裡。'); return; }
     const t0 = this.town, c = document.createElement('canvas'), s = 4, W = 234, off = [15, 110] as const;
     c.width = W * s; c.height = W * s; c.className = 'map';
     const x = c.getContext('2d')!, X = (a: number) => (a + off[0]) * s, Z = (b: number) => (b + off[1]) * s, rect = (a: number, b: number, d: number, e: number, col: string) => { x.fillStyle = col; x.fillRect(X(a), Z(d), (b - a) * s, (e - d) * s); };

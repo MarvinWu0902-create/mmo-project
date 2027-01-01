@@ -1,4 +1,5 @@
 import { canal, land, SIZE } from './land.ts';
+import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
 import { clamp, type V3 } from './vec.ts';
 
 /** 城外的初環：地勢、巨根、蕈傘、氣流。畫面與規則用同一份公式。北是 -z，與地圖一致。 */
@@ -18,14 +19,15 @@ export const HILLS: [number, number, number, number, 'cone' | 'mesa'][] = [
   [130, -462, 165, 66, 'cone'], [252, 262, 27, 42, 'mesa'], [-158, 196, 62, 21, 'cone'], [18, -198, 62, 15, 'cone'], [322, -246, 50, 36, 'mesa'],
   [352, 214, 52, 14, 'cone'], [44, 268, 46, 12, 'cone'], [-78, -165, 48, 13, 'cone'], [250, -165, 55, 12, 'cone'], [-40, 300, 40, 24, 'mesa'], [-205, -205, 44, 31, 'mesa'], [-330, 130, 52, 30, 'cone'], [-190, 20, 30, 16, 'mesa'],
 ];
-export type Land = 'meadow' | 'forest' | 'marsh' | 'high' | 'ruin' | 'pith';
-export const LANDS: Record<Land, string> = { meadow: '琥珀草原', forest: '千葉密林', marsh: '鏡水沼澤', high: '風蝕高地', ruin: '舊環遺跡', pith: '髓道山' };
+export type Land = 'meadow' | 'forest' | 'marsh' | 'high' | 'ruin' | 'pith' | 'deep';
+export const LANDS: Record<Land, string> = { meadow: '琥珀草原', forest: '千葉密林', marsh: '鏡水沼澤', high: '風蝕高地', ruin: '舊環遺跡', pith: '髓道山', deep: '根底' };
 /** 各地貌在這裡有多強，0 到 1。 */
 export function biome(x: number, z: number): { forest: number; marsh: number; high: number } {
   const w = 26 * noise(x / 60 + 7, z / 60);
   return { forest: mix(-130, -205, x + w) * mix(-330, -250, z + w), marsh: 1 - mix(95, 165, Math.hypot((x - 105) * 0.85, z - 365) + w), high: mix(372, 392, x + w * 0.7) };
 }
 export function landAt(x: number, z: number): Land {
+  if (isDeep(x)) return 'deep';
   if (Math.hypot(x - 130, z + 462) < 130) return 'pith';
   if (Math.hypot(x + 70, z + 290) < 78) return 'ruin';
   const b = biome(x, z); return b.high > 0.5 ? 'high' : b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : 'meadow';
@@ -39,6 +41,7 @@ export const MARCH: [number, number][] = [[178, 146], [120, 143], [50, 143], [-2
 export const march = (x: number, z: number): number => { if (x < -150 || x > 232 || z < 44 || z > 256) return 99; let d = 1e9; MARCH.forEach((a, i) => { const b = MARCH[(i + 1) % MARCH.length]!, dx = b[0] - a[0], dz = b[1] - a[1], k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z)); }); return d; };
 /** 野外的地面高度。 */
 export function wild(x: number, z: number): number {
+  if (isDeep(x)) return floorAt(x, z);
   const d = beyond(x, z), rim = Math.hypot(x - RING.x, z - RING.z), b = biome(x, z);
   let h = 3.4 + 6.4 * noise(x / 95, z / 95) + 2.1 * noise(x / 31 + 9, z / 31) + 0.35 * noise(x / 8, z / 8 + 3);
   h += b.forest * (3 + 5 * noise(x / 42, z / 42 + 5));
@@ -60,11 +63,11 @@ export function wild(x: number, z: number): number {
   if (rim > RING.r - 40) h += 150 * mix(RING.r - 14, RING.r + 30, rim + 9 * noise(x / 22, z / 22)) + 9 * mix(RING.r - 40, RING.r - 14, rim);
   const c = land(clamp(x, SIZE.x0, SIZE.x1), clamp(z, SIZE.z0, SIZE.z1)), flat = mix(3, 46, d);
   const gorge = river < 9 && (z < SIZE.z0 || z > SIZE.z1) ? 1 : flat;
-  return c + (h - c) * gorge;
+  return dig(x, z, c + (h - c) * gorge);
 }
 
 /** 立體的東西：巨根（一節一節的圓柱）與蕈傘、巨石（橢球）。都可以踩、可以爬。 */
-export interface Shape { a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk'; bounce?: number }
+export interface Shape { a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk'; bounce?: number }
 export interface Root { name: string; r0: number; r1: number; pts: V3[] }
 const ROOT: [string, number, number, [number, number, number][]][] = [
   ['母根', 5.2, 3.6, [[-38, -4, -66], [-62, 9, -48], [-96, 27, -18], [-136, 45, 22], [-182, 53, 62], [-226, 44, 92], [-262, 24, 112], [-292, -3, 126]]],
@@ -107,6 +110,8 @@ export const CAPS: [number, number, number, number, number][] = [
 export const SHROOMS: [number, number, number, number][] = [[-210, 78, 5.5, 13], [-246, -12, 6.5, 17], [-176, 108, 4.6, 9], [-282, 84, 7, 21], [-238, -118, 5.8, 14], [-312, -30, 6, 18], [-160, -72, 4.4, 8], [70, 372, 5, 7], [150, 342, 4.2, 6], [28, 396, 4.8, 8]];
 /** 上升氣流：上環的根在呼吸。x、z、半徑、頂端高度。 */
 export const DRAFTS: [number, number, number, number][] = [
+  // 風井：地面的井口與根底的穹頂
+  ...WELLS.flatMap((q): [number, number, number, number][] => [[q.x, q.z, SHAFT.r - 0.6, q.y + 30], [q.u, q.w, SHAFT.r - 0.9, SHAFT.top + 60]]),
   [262, 96, 7, 46], [330, 62, 7, 62], [404, -58, 8, 92], [456, 64, 8, 104], [-58, -232, 8, 84], [88, -396, 9, 128], [214, 296, 7, 62], [-150, 118, 7, 58], [40, 250, 7, 44], [-236, -168, 7, 66], [300, -292, 8, 78], [172, -250, 7, 52],
 ];
 /** 立石與散落的巨石，位置固定。 */
@@ -134,6 +139,7 @@ export const GROVE: Tree[] = (() => {
     const b = biome(x, z), clump = 0.5 + 0.5 * noise(x / 46 + 30, z / 46), k = b.forest * 0.93 + b.marsh * 0.15 + b.high * 0.06 + (1 - Math.max(b.forest, b.marsh, b.high)) * 0.3 * clump ** 3;
     if (hash(i + 77, j + 31) > k) continue;
     const y = wild(x, z), slope = Math.hypot(wild(x + 1.5, z) - wild(x - 1.5, z), wild(x, z + 1.5) - wild(x, z - 1.5)) / 3;
+    if (wellAt(x, z, 11)) continue;
     if (slope > 0.62 || y < WATER + 0.25 || trail(x, z) < 3.4 || march(x, z) < 15) continue;
     const q = hash(i + 9, j + 3), pick = <T,>(l: T[]): T => l[Math.floor(hash(i + 3, j + 9) * l.length)]!;
     const land = b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : b.high > 0.5 ? 'high' : 'meadow';
@@ -155,6 +161,7 @@ export const SHAPES: Shape[] = [
   ...CAPS.flatMap(([x, z, r, t, v]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 0.5, z], b: [x, y + t, z], ra: r * 0.3, rb: r * 0.22, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.42, kind: 'cap', bounce: v }]; }),
   ...SHROOMS.flatMap(([x, z, r, t]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 1, z], b: [x, y + t, z], ra: r * 0.24, rb: r * 0.17, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.34, kind: 'cap' }]; }),
   ...BOULDERS.map(([x, z, s, f]): Shape => ({ a: [x, wild(x, z) + s * f * 0.35, z], b: [x, wild(x, z) + s * f * 0.35, z], ra: s, rb: s, flat: f, kind: 'rock' })),
+  ...deepShapes(),
 ];
 const CELL = 14, grid = new Map<number, Shape[]>();
 for (const s of SHAPES) {
@@ -173,9 +180,10 @@ export function away(s: Shape, x: number, y: number, z: number): number {
 /** 到最近表面的距離，含地面。 */
 export function field(x: number, y: number, z: number): number {
   const e = 0.35, h = wild(x, z), gx = (wild(x + e, z) - wild(x - e, z)) / (2 * e), gz = (wild(x, z + e) - wild(x, z - e)) / (2 * e);
-  let d = (y - h) / Math.sqrt(1 + gx * gx + gz * gz);
+  const pit = isDeep(x) ? null : wellAt(x, z, 1.6);
+  let d = pit ? Math.max(y - pit.y, SHAFT.r + 0.3 - Math.hypot(x - pit.x, z - pit.z)) : (y - h) / Math.sqrt(1 + gx * gx + gz * gz);
   for (const s of shapesAt(x, z)) d = Math.min(d, away(s, x, y, z));
-  return d;
+  return isDeep(x) ? Math.min(d, roofGap(x, y, z)) : d;
 }
 /** 表面朝外的方向。 */
 export function outward(x: number, y: number, z: number, f: (x: number, y: number, z: number) => number = field): V3 {

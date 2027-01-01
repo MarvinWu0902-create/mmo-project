@@ -1,11 +1,13 @@
 import type { Room, Spot, Town, TownMap } from '@hengmu/core';
-import { beyond, RING, Rng } from '@hengmu/core';
+import { beyond, depth, RING, Rng } from '@hengmu/core';
 import * as THREE from 'three';
 import { air, pane } from '../look.ts';
 import { hours, type Hour, type Stage } from '../stage.ts';
 
 const NIGHT: Hour = { ...hours[3]!, key: '#9cc4d8', power: 1.55, sky: '#8fb0c4', ground: '#564a68', fill: 1.55, rim: '#a8d4dc' };
 const KEYS: [number, Hour][] = [[-3, NIGHT], [4.6, NIGHT], [7, hours[0]!], [11, hours[1]!], [15, hours[1]!], [17.8, hours[2]!], [21, NIGHT], [28.6, NIGHT]];
+/** 根底的光：冷、暗，從下面亮上來。lit 為舊燈點亮的比例。 */
+const under = (lit: number): Hour => ({ ...hours[3]!, key: hex('#8fc0d8', '#ffe2ae', lit), power: 0.75 + lit * 1.35, sky: hex('#4f86a0', '#b4d4d8', lit), ground: hex('#54407a', '#8a6aa0', lit), fill: 1.15 + lit * 1.0, top: hex('#0e1c2c', '#2c4058', lit), low: hex('#143844', '#3f7078', lit), rim: '#9ff0e0', dir: [0.2, 1, 0.3] });
 const A = new THREE.Color(), B = new THREE.Color(), GREY = new THREE.Color();
 const hex = (a: string, b: string, t: number) => `#${A.set(a).lerp(B.set(b), t).getHexString()}`;
 
@@ -144,6 +146,8 @@ export class Air {
     for (let i = 0; i < (low ? 3 : 5); i++) { const light = new THREE.PointLight('#ffb35c', 0, 9, 1.6); root.add(light); this.pool.push({ light, spot: -1, k: 0 }); }
   }
 
+  /** 身處地底的程度與舊燈點亮的比例。 */
+  deep = 0; glow = 0; private readonly sky: THREE.Object3D[] = [];
   private readonly haze: { u: { value: THREE.Color }; k: { value: number }; base: number }[] = [];
   /** 遠景：橫越天空的巨根、城外的草原、迷宮塔。離得遠，直接畫成帶霧氣的剪影。 */
   open = 0;
@@ -154,7 +158,7 @@ export class Air {
       m.onBeforeCompile = (s) => { s.uniforms.uHaze = u; s.uniforms.uK = kk; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHaze; uniform float uK;').replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight * 0.62, uHaze, uK);\n#include <opaque_fragment>'); };
       const o = new THREE.Mesh(g, m);
       o.position.set(x, y, z); o.renderOrder = -5; o.frustumCulled = false;
-      this.haze.push({ u, k: kk, base: k }); this.root.add(o);
+      this.haze.push({ u, k: kk, base: k }); this.sky.push(o); this.root.add(o);
     };
     // 橫跨整個初環，兩端落在年輪壁上
     const tube = (pts: [number, number, number][], r: number, c: string, k: number) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0] * 2.5, p[1] * 2.35, p[2] * 2.5))), 44, r * 2.4, 9), c, k, RING.x, 0, RING.z);
@@ -189,7 +193,9 @@ export class Air {
     if (close) { const g = close.id === 'inn' ? 0.08 : 0, { hw, hd } = close; air.turn.value.set(...close.turn); air.roomA.value.set(g - hw, close.y0, g - hd); air.roomB.value.set(hw - g, close.id === 'inn' ? 6.12 : close.top, hd - g); this.dryA.value.set(-hw - 0.5, close.y0 - 0.3, -hd - 0.5); this.dryB.value.set(hw + 0.5, close.top, hd + 0.6); } else { air.roomB.value.set(-999, -999, -999); this.dryB.value.set(-999, -999, -999); }
     this.time.value += dt; this.frame++;
     air.time.value = this.time.value; air.wind.value = t.wind; air.wet.value = t.wet;
-    const h = (this.hour = blend(t.hour, t.rain, t.fog));
+    const k = (this.deep = depth(eye.x, eye.y, eye.z)); let h = blend(t.hour, t.rain, t.fog);
+    if (k > 0) { const u = under(this.glow), m = (a: string, b: string) => hex(a, b, k), q = (a: number, b: number) => a + (b - a) * k; h = { ...h, key: m(h.key, u.key), sky: m(h.sky, u.sky), ground: m(h.ground, u.ground), top: m(h.top, u.top), low: m(h.low, u.low), rim: m(h.rim, u.rim), power: q(h.power, u.power), fill: q(h.fill, u.fill), dir: k > 0.9 ? u.dir : h.dir }; }
+    this.hour = h;
     this.night = THREE.MathUtils.smoothstep(Math.min(Math.abs(t.hour - 24), Math.abs(t.hour)) * -1, -6.6, -4.6) ;
     this.blaze = Math.max(0, this.blaze - dt / 14);
     st.setHour(h, 18);
@@ -198,11 +204,12 @@ export class Air {
     const up0 = Math.max(0, eye.y - (land?.(eye.x, eye.z) ?? 0)), open = THREE.MathUtils.clamp(Math.max(beyond(eye.x, eye.z) / 50, (up0 - 5) / 14, (eye.y - 14) / 10), 0, 1); this.open += (open - this.open) * Math.min(1, dt * 1.2 + (dt > 0.5 ? 1 : 0));
     const o = this.open, near = (34 + 14 * o) * (1 - t.rain * 0.58 - t.fog * 0.4) - t.fog * 17, far = (210 + 500 * o) * (1 - t.rain * (0.52 + 0.14 * o) - t.fog * (0.84 + 0.08 * o) * (1 - t.rain * 0.5));
     const fog = (st.scene.fog ??= new THREE.Fog('#fff')) as THREE.Fog;
-    fog.color.set(h.low); fog.near = near; fog.far = far;
+    fog.color.set(h.low); fog.near = near + (10 + 20 * this.glow - near) * k; fog.far = far + (165 + 130 * this.glow - far) * k;
     air.sky.value.set(h.low).lerp(A.set(h.top), 0.4);
     pane.night.value = this.night;
     const veil = Math.min(1, t.rain * 0.6 + t.fog);
     A.set(h.low).lerp(B.set(h.top), 0.62);
+    for (const o of this.sky) o.visible = k < 0.95;
     for (const q of this.haze) { q.u.value.copy(A); q.k.value = q.base + (1 - q.base) * veil * 0.92; }
 
     // 光柱的位置隨著光的方向移動
@@ -223,12 +230,12 @@ export class Air {
 
     const view = st.renderer.domElement.height / (2 * Math.tan((st.camera.fov * Math.PI) / 360));
     const set = (o: { material: THREE.ShaderMaterial; visible: boolean }, v: number) => { o.visible = v > 0.01; o.material.uniforms.uPower!.value = v; o.material.uniforms.uEye?.value.copy(eye); if (o.material.uniforms.uView) o.material.uniforms.uView.value = view; };
-    set(this.rain, t.rain); set(this.drops, t.rain); set(this.flies, this.night * (1 - t.rain) * 0.9); set(this.motes, (1 - this.night * 0.7) * 0.5 * (inside ? 1 : 0.4)); set(this.smoke, 0.8);
+    set(this.rain, t.rain * (1 - k)); set(this.drops, t.rain * (1 - Math.min(1, k * 4))); set(this.flies, Math.max(k, this.night * (1 - t.rain) * 0.9)); set(this.motes, (1 - this.night * 0.7) * 0.5 * (inside ? 1 : 0.4)); set(this.smoke, 0.8);
     this.rain.material.uniforms.uColor!.value.set(h.low).lerp(A.set('#ffdca0'), 0.5); this.drops.material.uniforms.uColor!.value.copy(this.rain.material.uniforms.uColor!.value);
     this.smoke.material.uniforms.uColor!.value.set(h.low).lerp(A.set('#ffffff'), 0.25);
     this.flame.material.uniforms.uPower!.value = 1 + this.blaze * 0.7;
 
-    this.leaves.visible = t.wind > 0.2;
+    this.leaves.visible = t.wind > 0.2 && k < 0.5;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
     this.leafAt.forEach((l, i) => {
       const gust = t.wind * (1 + 0.6 * Math.sin(this.time.value * 0.9 + l.r));
