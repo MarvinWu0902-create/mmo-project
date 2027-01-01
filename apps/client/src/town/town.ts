@@ -13,6 +13,7 @@ import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Lawn } from './lawn.ts';
+import { WildView } from './wildview.ts';
 import { Fauna } from './fauna.ts';
 import { Festival } from './feast.ts';
 import { Monuments } from './monuments.ts';
@@ -135,6 +136,7 @@ export class TownView {
     this.air = new Air(this.stage, this.root, this.map, this.town, low);
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
+    this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
     this.town.settle(320);
@@ -162,7 +164,7 @@ export class TownView {
     });
   }
 
-  private lawn!: Lawn;
+  private lawn!: Lawn; private wild!: WildView;
   private low = false;
   private readonly greens: THREE.InstancedMesh[] = [];
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
@@ -217,7 +219,7 @@ export class TownView {
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
-    this.cityView.update(g, this.eye, this.input.yaw, t.wind);
+    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.wild.update(g, this.eye, this.input.yaw, this.air.open);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
     for (const p of this.greens) p.visible = p.boundingSphere!.center.distanceTo(this.eye) < p.boundingSphere!.radius + (this.low ? 26 : 38);
@@ -771,5 +773,5 @@ for (const [t, a, b, z = 30] of [['根心廣場', 77, 31], ['燈堂坡', 165, -3
   ease(): boolean { if (this.cityView.detail < 0.45) return false; this.cityView.detail *= 0.82; this.crowd.detail = this.cityView.detail; return true; }
   setHour(h: number): void { const jump = Math.abs(h - this.town.hour) > 0.8; this.town.hour = h; if (jump) this.town.settle(320); this.bellHour = -1; this.town.light(h >= 18 || h < 6.2); }
   setWeather(w: Weather): void { this.town.setWeather(w); }
-  place(p: V3, yaw: number, pitch = 0): void { this.town.player.pos = [...p]; this.town.player.seat = null; this.town.player.vel = [0, 0, 0]; this.now.set(...p); this.prev.copy(this.now); this.eyeY = p[1] + EYE; this.input.yaw = yaw; this.input.pitch = pitch; this.cityView.warm(this.now); }
+  place(p: V3, yaw: number, pitch = 0): void { this.town.player.pos = [...p]; this.town.player.seat = null; this.town.player.vel = [0, 0, 0]; this.now.set(...p); this.prev.copy(this.now); this.eyeY = p[1] + EYE; this.input.yaw = yaw; this.input.pitch = pitch; this.cityView.warm(this.now); this.town.player.mode = 'walk'; this.town.player.ground = true; this.town.player.stamina = 1; this.wild.warm(this.now); }
 }

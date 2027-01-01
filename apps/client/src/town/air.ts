@@ -1,5 +1,5 @@
 import type { Room, Spot, Town, TownMap } from '@hengmu/core';
-import { Rng } from '@hengmu/core';
+import { beyond, RING, Rng } from '@hengmu/core';
 import * as THREE from 'three';
 import { air, pane } from '../look.ts';
 import { hours, type Hour, type Stage } from '../stage.ts';
@@ -146,6 +146,7 @@ export class Air {
 
   private readonly haze: { u: { value: THREE.Color }; k: { value: number }; base: number }[] = [];
   /** 遠景：橫越天空的巨根、城外的草原、迷宮塔。離得遠，直接畫成帶霧氣的剪影。 */
+  open = 0;
   private far(): void {
     const add = (g: THREE.BufferGeometry, c: string, k: number, x = 102, y = 0, z = 7) => {
       const u = { value: new THREE.Color() }, kk = { value: k }, m = new THREE.MeshLambertMaterial({ fog: false, color: c });
@@ -155,16 +156,12 @@ export class Air {
       o.position.set(x, y, z); o.renderOrder = -5; o.frustumCulled = false;
       this.haze.push({ u, k: kk, base: k }); this.root.add(o);
     };
-    const tube = (pts: [number, number, number][], r: number, c: string, k: number) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 44, r, 9), c, k);
+    // 橫跨整個初環，兩端落在年輪壁上
+    const tube = (pts: [number, number, number][], r: number, c: string, k: number) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0] * 2.5, p[1] * 2.35, p[2] * 2.5))), 44, r * 2.4, 9), c, k, RING.x, 0, RING.z);
     tube([[190, -10, -150], [150, 70, -170], [40, 118, -190], [-70, 128, -180], [-170, 84, -170], [-220, -10, -150]], 9, '#6b4c40', 0.55);
     tube([[-230, -10, 110], [-200, 76, 60], [-110, 126, 10], [10, 142, 20], [120, 116, 70], [200, 40, 130], [215, -12, 150]], 6.5, '#74543f', 0.48);
     tube([[-150, 90, 210], [-40, 138, 120], [30, 146, 20], [90, 128, -90], [170, 84, -180]], 4.6, '#6e5046', 0.55);
     tube([[210, -10, 30], [190, 66, 90], [110, 104, 180], [-30, 96, 220], [-140, 30, 210], [-170, -10, 200]], 5.5, '#6b4c40', 0.62);
-    const land = new THREE.RingGeometry(1, 300, 64, 1).rotateX(-Math.PI / 2);
-    add(land, '#9a8a4c', 0.42, 102, -2.7, 7); // 低於河床，不然會蓋住運河的水面
-    const tower = new THREE.CylinderGeometry(17, 24, 210, 20, 18), p = tower.getAttribute('position');
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.09 * Math.sin(a * 5 + y * 0.06) + 0.05 * Math.sin(y * 0.3); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
-    add(tower, '#55475a', 0.6, 150, 90, -230);
   }
 
   /** 會移動的燈，例如提燈隊伍。 */
@@ -197,7 +194,9 @@ export class Air {
     this.blaze = Math.max(0, this.blaze - dt / 14);
     st.setHour(h, 18);
     glowing(h.glow);
-    const near = 34 - t.rain * 20 - t.fog * 31, far = 210 - t.rain * 110 - t.fog * 176;
+    // 走出城牆或站到高處，視野就打開
+    const up0 = Math.max(0, eye.y - (land?.(eye.x, eye.z) ?? 0)), open = THREE.MathUtils.clamp(Math.max(beyond(eye.x, eye.z) / 50, (up0 - 5) / 14, (eye.y - 14) / 10), 0, 1); this.open += (open - this.open) * Math.min(1, dt * 1.2 + (dt > 0.5 ? 1 : 0));
+    const o = this.open, near = (34 + 30 * o) * (1 - t.rain * 0.58 - t.fog * 0.4) - t.fog * 17, far = (210 + 620 * o) * (1 - t.rain * (0.52 + 0.14 * o) - t.fog * (0.84 + 0.08 * o) * (1 - t.rain * 0.5));
     const fog = (st.scene.fog ??= new THREE.Fog('#fff')) as THREE.Fog;
     fog.color.set(h.low); fog.near = near; fog.far = far;
     air.sky.value.set(h.low).lerp(A.set(h.top), 0.4);

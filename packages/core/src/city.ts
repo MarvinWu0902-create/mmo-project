@@ -1,4 +1,5 @@
 import { BRIDGES, canal, head, CORNER, HILL, land, PARK, SIZE, SQUARE, STREETS, zoneAt, type Style } from './land.ts';
+import { beyond, GATES, RING, wild } from './wild.ts';
 import { box, gap, hits, into, type Box } from './boxes.ts';
 import { furnish, RECIPES, type Recipe } from './furnish.ts';
 import { LANDMARKS, type Landmark } from './landmarks.ts';
@@ -81,7 +82,7 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
   const pads: { b: Box; y: number }[] = [];
   const ground = (x: number, z: number): number => { let h = land(x, z); for (const p of pads) if (Math.abs(p.b.x - x) < 9 && Math.abs(p.b.z - z) < 9) { const t = Math.max(0, 1 - Math.max(0, gap(p.b, x, z)) / 1.5); h += (p.y - h) * t * t * (3 - 2 * t); } return h; };
   const r = new Rng(seed);
-  const map: TownMap = { ...base, land: ground, solids: [...base.solids], spots: [...base.spots], floors: [...base.floors], ramps: [...base.ramps], doors: [...base.doors], nodes: { ...base.nodes }, edges: [...base.edges], plants: [...base.plants], bounds: { x0: SIZE.x0 + 0.4, x1: SIZE.x1 - 0.4, z0: SIZE.z0 + 0.4, z1: SIZE.z1 - 0.4 } };
+  const map: TownMap = { ...base, land: (x, z) => (beyond(x, z) > 0 ? wild(x, z) : ground(x, z)), solids: [...base.solids], spots: [...base.spots], floors: [...base.floors], ramps: [...base.ramps], doors: [...base.doors], nodes: { ...base.nodes }, edges: [...base.edges], plants: [...base.plants], bounds: { x0: RING.x - 540, x1: RING.x + 540, z0: RING.z - 540, z1: RING.z + 540 } };
   const placed: Placed[] = [], rooms: Room[] = [], homes: Home[] = [], names = new Map<string, string>(), i0 = base.inside;
   let serial = 0;
   rooms.push({ id: 'inn', kind: 'inn', name: '餘燈', ...i0, y0: 0.2, top: 6.1, turn: [(i0.x0 + i0.x1) / 2, (i0.z0 + i0.z1) / 2, 1, 0], hw: (i0.x1 - i0.x0) / 2, hd: (i0.z1 - i0.z0) / 2, way: [], recipe: null });
@@ -329,8 +330,16 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
   for (let i = 0; i < 22; i++) { const z = r.range(SIZE.z0 + 8, SIZE.z1 - 8); if (BRIDGES.every((b) => Math.abs(b - z) > 5)) placed.push({ kind: 'boat', x: canal(z) + r.pick([-2.2, 2.2]), y: -1.12, z, yaw: Math.atan2(canal(z + 1) - canal(z - 1), 2) / RAD + r.pick([0, 180]) + r.range(-12, 12), s: r.range(0.8, 1.15) }); }
 
   // ---- 城牆與角樓 ----
-  for (let x = SIZE.x0 + 5; x < SIZE.x1; x += 10) { put('wallseg', x, SIZE.z0 - 0.5, 0, -0.8); put('wallseg', x, SIZE.z1 + 0.5, 180, -0.8); }
-  for (let z = SIZE.z0 + 5; z < SIZE.z1; z += 10) { put('wallseg', SIZE.x1 + 0.5, z, -90, -0.8); if (z < -8 || z > 24) put('wallseg', SIZE.x0 - 0.5, z, 90, -0.8); }
+  const gate = (x: number, z: number) => GATES.some((g) => Math.hypot(g.x - x, g.z - z) < 1);
+  for (let x = SIZE.x0 + 5; x < SIZE.x1; x += 10) { if (!gate(x, SIZE.z0 - 0.5)) put('wallseg', x, SIZE.z0 - 0.5, 0, -0.8); if (!gate(x, SIZE.z1 + 0.5)) put('wallseg', x, SIZE.z1 + 0.5, 180, -0.8); }
+  // 四座城門：石拱，兩側補上短牆
+  for (const g of GATES) {
+    const side = g.yaw === 90 ? [0, 1] as const : [1, 0] as const;
+    put('arch', g.x, g.z, g.yaw);
+    for (const s of [-1, 1]) for (const o of [4.3]) placed.push({ kind: 'gardenwall', x: g.x + side[0] * s * o, y: -0.1, z: g.z + side[1] * s * o, yaw: g.yaw, s: 1 });
+    for (const s of [-1, 1]) map.solids.push([g.x + side[0] * s * 4.4, 3, g.z + side[1] * s * 4.4, 1.3, 3.4, 0.7, g.yaw]);
+  }
+  for (let z = SIZE.z0 + 5; z < SIZE.z1; z += 10) { if (!gate(SIZE.x1 + 0.5, z)) put('wallseg', SIZE.x1 + 0.5, z, -90, -0.8); if ((z < -8 || z > 24) && !gate(SIZE.x0 - 0.5, z)) put('wallseg', SIZE.x0 - 0.5, z, 90, -0.8); }
   for (const [x, z] of [[SIZE.x0 - 2, SIZE.z0 - 2], [SIZE.x1 + 2, SIZE.z0 - 2], [SIZE.x0 - 2, SIZE.z1 + 2], [SIZE.x1 + 2, SIZE.z1 + 2], [canal(SIZE.z0), SIZE.z0 - 2.4], [canal(SIZE.z1), SIZE.z1 + 2.4], [SIZE.x1 + 2.6, 14], [SIZE.x1 + 2.6, -60], [SIZE.x1 + 2.6, 70], [40, SIZE.z0 - 2.4], [160, SIZE.z0 - 2.4], [50, SIZE.z1 + 2.4], [SIZE.x0 - 3, 25], [SIZE.x0 - 3, -50]] as const) put('tower', x, z, 0, -0.8);
 
   // ---- 從街角通往長街與後巷 ----

@@ -1,6 +1,8 @@
 import type { Citizen } from './citizens.ts';
 import type { Room } from './city.ts';
+import { roam, rover } from './roam.ts';
 import { Rng } from './rng.ts';
+import { beyond } from './wild.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 
 /** 街角的規則：走動、碰撞、門、座位、居民作息、時間與天氣。畫面只讀取結果。 */
@@ -23,7 +25,7 @@ export interface TownMap {
 export type Weather = 'clear' | 'fog' | 'rain' | 'wind';
 export const WEATHERS: Weather[] = ['clear', 'fog', 'rain', 'wind'];
 export interface Stroll { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean }
-export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn'; id?: string; at?: V3; on?: boolean }
+export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'tired'; id?: string; at?: V3; on?: boolean }
 
 const STEP = 0.42, R = 0.27, RAD = Math.PI / 180;
 
@@ -377,7 +379,11 @@ export class Town {
   rain = 0; fog = 0; wind = 0.25; wet = 0;
   private next = 7;
   lamp = false;
-  readonly player = { pos: [-0.4, 0, 8.6] as V3, vel: [0, 0, 0] as V3, ground: true, crouched: 0, seat: null as number | null, still: 0 };
+  readonly player = { ...rover([-0.4, 0, 8.6]), seat: null as number | null };
+  /** 玩家是否在城牆外。 */
+  get outside(): boolean { return beyond(this.player.pos[0], this.player.pos[2]) > 0; }
+  /** 會動的東西的表面，例如馱山獸。 */
+  moving: ((x: number, y: number, z: number) => number) | null = null;
   readonly seats: Seat[];
   readonly doors: Door[];
   readonly residents: Resident[];
@@ -574,6 +580,13 @@ export class Town {
 
   private walk(dt: number, i: Stroll): void {
     const p = this.player, s = Math.hypot(i.x, i.z);
+    if (this.outside || p.mode !== 'walk') {
+      // 城牆外：爬得上去、飛得起來
+      roam(p, i, dt, { rain: this.rain, wind: this.wind, time: this.time, push: (x, z, y) => this.ground.push(x, z, y, 1.62, R), deck: (x, z, y) => this.ground.height(x, z, y), say: (t, at) => this.say(t, undefined, at), ...(this.moving ? { extra: this.moving } : {}) });
+      for (const r of this.residents) { const dx = p.pos[0] - r.pos[0], dz = p.pos[2] - r.pos[2], d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-5 && p.mode === 'walk' && Math.abs(r.pos[1] - p.pos[1]) < 1.2 && !r.away) { p.pos[0] = r.pos[0] + (dx / d) * 0.5; p.pos[2] = r.pos[2] + (dz / d) * 0.5; } }
+      return;
+    }
+    p.stamina = Math.min(1, p.stamina + dt / 2.6); if (p.stamina >= 1) p.tired = false;
     if (p.seat !== null) { if (s > 0.35 || i.jump) this.sit(null); return; }
     p.crouched += clamp((i.crouch ? 1 : 0) - p.crouched, -dt * 6, dt * 6);
     const k = s > 1 ? 1 / s : 1, sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);

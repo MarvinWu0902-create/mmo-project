@@ -60,7 +60,7 @@ function lens(extra = 0): void {
   const a = innerWidth / innerHeight, h = THREE.MathUtils.degToRad(set.fov + extra);
   const v = 2 * Math.atan(Math.tan(h / 2) / Math.max(a, 1));
   stage.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(a < 1 ? Math.max(v, h * 0.92) : v), 40, 105);
-  stage.camera.near = 0.05; stage.camera.far = 460;
+  stage.camera.near = 0.05; stage.camera.far = 1300;
   stage.camera.updateProjectionMatrix();
 }
 function quality(): void {

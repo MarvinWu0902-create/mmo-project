@@ -272,6 +272,18 @@ export function earth(map: THREE.Texture, kind: THREE.Texture, size: THREE.Vecto
   m.customProgramCacheKey = () => 'earth';
   return m;
 }
+/** 野外的地面：顏色存在頂點上，這裡加上細節；陡的地方露出石化的木紋。 */
+export function ground(): THREE.MeshToonMaterial {
+  const m = toon(undefined, `{ vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float steep = 1.0 - smoothstep(0.58, 0.8, abs(fn.y)), d = distance(vAt, cameraPosition), close = 1.0 - smoothstep(20.0, 90.0, d);
+    float turf = (0.9 + 0.2 * soft(vAt.xz * 2.3)) * (0.94 + 0.12 * soft(vec2(vAt.x * 23.0 + 3.0 * soft(vAt.xz), vAt.z * 6.0)) * (1.0 - smoothstep(4.0, 22.0, d)));
+    float wob = 1.6 * soft(vAt.xz * 0.12) + 0.5 * soft(vAt.xz * 0.9), ring = fract(vAt.y * 0.62 + wob), fine = fract(vAt.y * 3.1 + wob * 5.0 + 0.4 * soft(vAt.xz * 2.0));
+    float grain = 0.82 + 0.22 * smoothstep(0.08, 0.3, ring) - 0.1 * close * (1.0 - smoothstep(0.06, 0.2, fine)) + 0.1 * soft(vec2(vAt.x + vAt.z, vAt.y * 4.0) * 1.3);
+    diffuseColor.rgb *= mix(turf, grain, steep); }`);
+  const inner = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${HASH}\n${SOFT}`); };
+  m.customProgramCacheKey = () => 'wild';
+  return m;
+}
 /** 運河水面：映出天色，帶著緩慢的波紋。 */
 export function water(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#4f8f90' });
