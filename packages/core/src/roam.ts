@@ -4,10 +4,10 @@ import { inShaft, isDeep, wellAt } from './deep.ts';
 
 /** 城外的移動：走、爬、滑翔、彈跳與游水。 */
 export type Gait = 'walk' | 'climb' | 'glide';
-export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean; /** 葉翼長出風紋：1 時下沉得慢。 */ soar: number }
-export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true, soar: 0 });
-export interface Steps { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean }
-export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number; /** 會動的東西可以站的高度。 */ top?(x: number, z: number, y: number): number }
+export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean; /** 葉翼長出風紋：1 時下沉得慢。 */ soar: number; /** 攀爬與滑翔的熟練階數。 */ grip: number; feather: number; /** 這次滑翔已經聚過幾次風。 */ puffs: number }
+export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true, soar: 0, grip: 0, feather: 0, puffs: 0 });
+export interface Steps { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; /** 滑翔時聚一陣風。 */ gust?: boolean }
+export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number; /** 會動的東西可以站的高度。 */ top?(x: number, z: number, y: number): number }
 
 const CHEST = 0.95, HOLD = 0.4, STEP = 0.45, DEEP = 1.15, STEEP = 1.2;
 
@@ -39,16 +39,16 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     p.wall = n;
     if (d > 1.1 || i.crouch || p.stamina <= 0) { drop(); p.vel = [n[0] * 1.2, 0, n[2] * 1.2]; return; }
     if (i.jump) {
-      if (i.z > 0.2 && p.stamina > 0.12) { p.leap = 0.32; p.stamina = Math.max(0, p.stamina - 0.11 / p.breath); w.say('leap', p.pos); }
+      if (i.z > 0.2 && p.stamina > 0.12) { p.leap = 0.32; p.stamina = Math.max(0, p.stamina - (p.grip >= 2 ? 0.07 : 0.11) / p.breath); w.say('leap', p.pos); }
       else { drop(); p.vel = [n[0] * 4.2, 3.6, n[2] * 4.2]; w.say('leap', p.pos); return; }
     }
     const up: V3 = [-n[0] * n[1], 1 - n[1] * n[1], -n[2] * n[1]], ul = Math.hypot(...up) || 1, U: V3 = [up[0] / ul, up[1] / ul, up[2] / ul];
     // 面向牆時的右手邊
     const R: V3 = [n[2] * U[1] - n[1] * U[2], n[0] * U[2] - n[2] * U[0], n[1] * U[0] - n[0] * U[1]], rf = Math.hypot(R[0], R[2]) > 0.01 ? 1 : 0, face = -(n[0] * -sin + n[2] * -cos);
-    const side = (face >= 0 ? -1 : 1) * i.x * rf, slip = w.rain > 0.3 ? 0.55 : 1, v = p.leap > 0 ? 6.4 : (i.sprint ? 2.9 : 1.75) * slip;
+    const side = (face >= 0 ? -1 : 1) * i.x * rf, slip = w.rain > 0.3 && p.grip < 3 ? 0.55 : 1, v = p.leap > 0 ? 6.4 : (i.sprint ? 2.9 : 1.75) * slip;
     const a = (p.leap > 0 ? 1 : clamp(i.z, -1, 1)) * v, b = side * v * 0.8;
     const move: V3 = [(U[0] * a + R[0] * b) * dt, (U[1] * a + R[1] * b) * dt, (U[2] * a + R[2] * b) * dt];
-    spend(s > 0.1 ? (i.sprint ? 0.12 : 0.052) * (w.rain > 0.3 ? 1.5 : 1) : 0.008);
+    spend(s > 0.1 ? (i.sprint ? 0.12 : 0.052) * (w.rain > 0.3 && p.grip < 3 ? 1.5 : 1) * (p.grip >= 1 ? 0.78 : 1) : 0.008);
     const q: V3 = [c[0] + move[0], c[1] + move[1], c[2] + move[2]], e = near(...q), m = outward(...q, near), fix = clamp(e - HOLD, -0.3, 0.3);
     p.pos = [q[0] - m[0] * fix, q[1] - m[1] * fix - CHEST, q[2] - m[2] * fix];
     p.vel = [move[0] / dt, move[1] / dt, move[2] / dt];
@@ -66,8 +66,10 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
     const sink = lift > 0 ? 7.2 * lift : -(i.z < -0.2 ? 1.15 : 1.5) * (1 - 0.35 * p.soar) - look * 8;
     p.vel[1] += (sink - p.vel[1]) * (1 - Math.exp(-(lift > 0 ? 2.6 : 3.4) * dt));
+    // 聚風：翔的第二階起，一次滑翔可以自己往上躍一段
+    if (i.gust && p.feather >= 2 && p.puffs < p.feather - 1 && p.stamina > 0.12) { p.puffs++; p.vel[1] = 11; p.stamina = Math.max(0.01, p.stamina - 0.12 / p.breath); p.leap = 0.8; w.say('puff', p.pos); }
     if (lift > 0.2 && p.leap <= 0) { p.leap = 1.4; w.say('gust', p.pos); }
-    spend(lift > 0 ? 0 : 0.026 - 0.009 * p.soar);
+    spend(lift > 0 ? 0 : (0.026 - 0.009 * p.soar) * (p.feather >= 1 ? 0.78 : 1));
     const q: V3 = [p.pos[0] + p.vel[0] * dt, p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt], d = near(q[0], q[1] + CHEST, q[2]), h = Math.max(stand(...flat(q), q[1]), deck(q[0], q[2], q[1]));
     if (i.jump || p.stamina <= 0 || i.crouch) { w.say('fold', p.pos); p.air = 0; p.mode = 'walk'; p.ground = false; return; }
     if (q[1] <= h) { p.mode = 'walk'; p.pos = [q[0], h, q[2]]; p.ground = true; p.air = 0; p.vel[1] = 0; w.say('fold', p.pos); w.say(p.pos[1] < WATER - 0.5 ? 'splash' : 'land', p.pos); return; }
@@ -86,7 +88,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   const pace = (i.sprint && i.z > 0.3 ? 6.4 : 3.1) * (1 - p.crouched * 0.5) * (i.z < -0.2 ? 0.75 : 1) * (p.wade > 0.9 ? 0.5 : p.wade > 0.3 ? 0.72 : 1);
   const grip = 1 - Math.exp(-(p.ground ? 11 : 1.6) * dt);
   p.vel[0] += (wx * pace - p.vel[0]) * grip; p.vel[2] += (wz * pace - p.vel[2]) * grip;
-  if (p.ground) { p.stamina = Math.min(1, p.stamina + dt / 2.6); if (p.stamina >= 1) p.tired = false; p.air = 0; } else p.air += dt;
+  if (p.ground) { p.stamina = Math.min(1, p.stamina + dt / 2.6); if (p.stamina >= 1) p.tired = false; p.air = 0; p.puffs = 0; } else p.air += dt;
   if (i.jump) {
     if (p.ground && p.wade < 0.9) { p.vel[1] = 4.6; p.ground = false; p.air = 0; }
     else if (!p.ground && p.wing && !p.tired && p.air > 0.12 && p.pos[1] - stand(...flat(p.pos), p.pos[1]) > 1.1) { p.mode = 'glide'; p.vel[1] = Math.max(p.vel[1], -3); p.leap = 0; w.say('glide', p.pos); return; }

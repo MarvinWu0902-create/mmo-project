@@ -1,4 +1,4 @@
-import { Arena, CHARGE, EYE, FixedClock, height, mixPose, PARRY, DOWN, soilAt, type GameEvent, type Mode, type Pose, type Wolf } from '@hengmu/core';
+import { CRAFTS, rank, Arena, CHARGE, EYE, FixedClock, height, mixPose, PARRY, DOWN, soilAt, type GameEvent, type Mode, type Pose, type Wolf } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { boost } from '../look.ts';
@@ -9,7 +9,7 @@ import { Controls } from './controls.ts';
 import { Fx } from './fx.ts';
 import { Hero } from './hero.ts';
 import { buildField, buildPost } from './scene.ts';
-import { DEEDS } from '@hengmu/content';
+import { CRAFT_SAY, DEEDS } from '@hengmu/content';
 import { TownView, type Duel } from '../town/town.ts';
 import { ACTIONS, keyName, load, reset, save, type Action } from './settings.ts';
 
@@ -183,6 +183,7 @@ function menuTown(): void {
     el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
     el('h2', '直接出城'), row(['草原門', '根門', '水門', '林門'].map((n, i): [string, () => void] => [n, () => t.toGate(i)])),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
+    el('h2', '熟練'), list(CRAFTS.map((c): [string, string] => { const n = t.outing.crafts.sum[c], r = rank(c, n); return [`${CRAFT_SAY[c]!.name}　${'●'.repeat(r)}${'○'.repeat(3 - r)}`, r ? CRAFT_SAY[c]!.gain[r - 1]!.replace('{聚風}', input.touch ? '點「聚風」' : `按 ${keyName(set.keys.draw)}`) : CRAFT_SAY[c]!.how]; }), 'craft'),
     el('h2', `親手做過 ${t.done.size} / ${all.length}`), el('p', t.done.size ? all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、') : '還沒有碰過任何東西', 'list'), el('p', left ? `還有 ${left} 件沒試過` : '全部試過了', 'list'),
     help());
 }
@@ -396,7 +397,7 @@ const duel: Duel = {
     document.body.classList.toggle('armed', on); $('draw').textContent = on ? '收劍' : '拔劍';
     const p = town!.town.player;
     if (on) {
-      arena = town!.prowl.arena; mode = 'wild'; if (input.touch) arena.parryWindow = PARRY + 0.05;
+      arena = town!.prowl.arena; mode = 'wild'; 
       now.set(...p.pos); prev.copy(now); at.copy(now); eyeY = stage.camera.position.y; poseA = poseB = seen = arena.player.pose = DOWN;
       for (const o of [kick, push]) o.x = o.y = o.z = 0;
       bite = lag = 0; hero.phase = 0; lastStep = 0; hear('ready', 0.5, undefined, 0);

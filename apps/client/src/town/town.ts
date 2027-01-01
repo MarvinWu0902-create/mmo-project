@@ -1,5 +1,5 @@
 import { LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { PARRY, Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -144,7 +144,7 @@ export class TownView {
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
     this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low);
-    this.outing = new Outing({ arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
+    this.outing = new Outing({ blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
@@ -202,9 +202,9 @@ export class TownView {
       const i = this.input.stroll(), w = this.prowl, armed = w.armed, raw = armed ? this.duel.read() : null;
       this.input.used();
       if (armed ? i.key : i.use) this.use(!i.key);
-      if (i.draw) this.blade();
+      const fly = t.player.mode === 'glide'; if (i.draw && !fly) this.blade();
       if (armed || (this.motion && !this.motion.free)) { i.x = i.z = 0; i.jump = false; }
-      const events = t.step(d, i);
+      const events = t.step(d, { ...i, gust: i.draw && fly });
       // 穿過風井：畫面跟著平移，看不出換了地方
       const q5 = t.shifted; if (q5) { for (const o of [this.now, this.prev, this.eye]) o.add(v(...q5)); this.eyeY += q5[1]; }
       // 站在馱山獸身上，視線跟著牠一起轉
@@ -218,6 +218,7 @@ export class TownView {
     this.at.lerpVectors(this.prev, this.now, a);
     if (this.prowl.armed) this.guard(live ? dt : 0, a); else this.look(live ? dt : 0);
     this.duel.update(live ? dt : 0, a); if (this.out !== t.outside) { this.out = t.outside; document.body.classList.toggle('out', this.out); }
+    const fly = t.player.mode === 'glide' && t.player.feather >= 2; if (fly !== this.flew) { this.flew = fly; document.body.classList.toggle('fly', fly); document.getElementById('draw')!.textContent = fly ? '聚風' : '拔劍'; }
     const g = live ? dt : 0;
     for (const r of t.residents) {
       const who = this.people.get(r.id);
@@ -436,7 +437,7 @@ export class TownView {
       case 'sweep': s('sweep', 0.5, 0.9 + Math.random() * 0.2); break;
       case 'say': if (!this.chat || this.chat.id !== e.id) this.voice(e.id!, e.at!, 0.4); break;
       case 'lamp': s('lamp-on', e.on ? 0.9 : 0.5); break;
-      case 'climb': case 'leap': case 'glide': case 'fold': case 'bounce': case 'gust': case 'thud': case 'splash': case 'tired': this.outing.react(e, v(...e.at!)); break;
+      case 'climb': case 'leap': case 'glide': case 'fold': case 'bounce': case 'puff': case 'gust': case 'thud': case 'splash': case 'tired': this.outing.react(e, v(...e.at!)); break;
       case 'dawn': this.turn(); this.ui.note(this.greet); break;
       case 'greet': {
         if (this.chat || this.motion) break;
@@ -566,7 +567,7 @@ export class TownView {
     else if (w && h.stage === 'choice') { const p = v(w.pos[0], w.pos[1] + w.life.tall * 0.72, w.pos[2]); add('road', 'road', p, () => this.tap(this.near(p), 1, () => this.happen.settle(false)), 2.8, '把包袱還給他'); }
   }
   private agree: (() => void) | null = null;
-  private out = false; private told = false; private down = 0; private drop: { at: V3; coins: number; o: THREE.Group } | null = null;
+  private flew = false; private out = false; private told = false; private down = 0; private drop: { at: V3; coins: number; o: THREE.Group } | null = null;
   /** 狼群走一步，並把牠們的動靜變成聲音與畫面。 */
   private hunt(d: number, raw: Input | null): void {
     const w = this.prowl, t = this.town; w.sight = this.input.yaw + Math.PI;
@@ -580,6 +581,7 @@ export class TownView {
       case 'leave': if (was) this.ui.note('牠們退回去了。'); break;
       case 'cleared': this.spoils(s.pack!); break;
     }
+    for (const q of e) { const n = q.type === 'hit' ? 1 : q.type === 'parry' ? 3 : q.type === 'evade' ? 2 : q.type === 'kill' ? 3 : 0; if (n) this.outing.train('sword', n); }
     if (this.prowl.armed) { if (!was) this.duel.step([]); else this.duel.step(e); }
     this.duel.sync(w.packs.flatMap((k) => (Math.hypot(k.x - this.now.x, k.z - this.now.z) < 150 ? k.wolves : [])));
     if (this.drop && this.drop.o.position.distanceTo(this.now) < 1.6 && !this.down) { this.purse.coins += this.drop.coins; this.hear('coin', 1, this.eye); this.ui.note(`撿回 ${this.drop.coins} 枚銅葉。`); this.root.remove(this.drop.o); this.drop = null; this.keep(); }
