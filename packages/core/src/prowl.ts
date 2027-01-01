@@ -50,6 +50,8 @@ export class Prowl {
   /** 多久沒有威脅。 */
   calm = 99;
   said: ProwlEvent[] = [];
+  /** 拔劍之後多久了。 */
+  out = 0;
   private id = 1000; private readonly rng = new Rng(907); private readonly land: Terrain; private readonly timid: Terrain; private idle = 0;
 
   constructor(private readonly town: Town) {
@@ -64,7 +66,7 @@ export class Prowl {
   draw(): boolean {
     const p = this.town.player, q = this.arena.player;
     if (this.armed || p.mode !== 'walk' || !this.town.outside || q.act === 'dead') return false;
-    this.armed = this.town.held = true; this.idle = 0; q.pos = [...p.pos]; q.vel = [p.vel[0], p.vel[1], p.vel[2]]; q.ground = p.ground; q.crouched = p.crouched; q.end();
+    this.armed = this.town.held = true; this.idle = 0; this.out = 0; q.pos = [...p.pos]; q.vel = [p.vel[0], p.vel[1], p.vel[2]]; q.ground = p.ground; q.crouched = p.crouched; q.end();
     this.say('draw', p.pos); return true;
   }
   sheath(): void {
@@ -79,6 +81,9 @@ export class Prowl {
     const t = this.town, a = this.arena, q = a.player; let out: GameEvent[] = [];
     for (const k of this.packs) this.live(k, dt);
     if (this.armed) {
+      this.out += dt;
+      // 面對崖壁按跳：收劍改成攀爬
+      if (input?.jump && q.act === 'none') { const a = q.pos[0] - Math.sin(input.yaw) * 0.6, b = q.pos[2] - Math.cos(input.yaw) * 0.6, y = q.pos[1] + 0.95; if (field(a, y, b) < 0.45 && outward(a, y, b)[1] < 0.66) { this.sheath(); this.calm = this.foes ? 0 : this.calm + dt; return out; } }
       // 騎在馱山獸上時跟著走
       if (t.riding) q.pos = [...t.player.pos];
       out = a.step(dt, input ?? IDLE);

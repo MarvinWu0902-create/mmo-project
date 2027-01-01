@@ -393,7 +393,7 @@ function react(events: GameEvent[]): void {
 const duel: Duel = {
   read: () => input.read(),
   armed(on) {
-    document.body.classList.toggle('armed', on);
+    document.body.classList.toggle('armed', on); $('draw').textContent = on ? '收劍' : '拔劍';
     const p = town!.town.player;
     if (on) {
       arena = town!.prowl.arena; mode = 'wild'; if (input.touch) arena.parryWindow = PARRY + 0.05;

@@ -493,7 +493,7 @@ export class TownView {
   }
   use(click = false): void {
     if (this.chat) { this.nextLine(); return; }
-    if (this.prowl.armed && !this.target) { this.prowl.sheath(); return; }
+    if (this.prowl.armed && !this.target) { if (!this.prowl.foes) this.prowl.sheath(); return; }
     if (this.motion) return;
     if (this.offer && (!this.target || this.target.id === this.offer.id)) { this.gift(this.offer.id); return; }
     if (this.target) this.target.go();
@@ -502,7 +502,8 @@ export class TownView {
   }
   /** 拔劍或收劍。城裡不行。 */
   blade(): void {
-    if (this.prowl.armed) { this.prowl.sheath(); return; }
+    // 剛被逼著拔劍時，手快按到的那一下不算收劍
+    if (this.prowl.armed) { if (this.prowl.foes && this.prowl.out < 2.5) return; this.prowl.sheath(); return; }
     if (!this.town.outside) { this.ui.note('城裡不拔劍。守衛的眼睛比劍快。'); return; }
     if (this.motion || this.chat) return;
     this.prowl.draw();
@@ -550,7 +551,7 @@ export class TownView {
     for (const s of w.said.splice(0)) switch (s.type) {
       case 'draw': if (this.chat) this.endTalk(); this.duel.armed(true); break;
       case 'sheath': this.duel.armed(false); this.now.set(...t.player.pos); this.prev.copy(this.now); this.eyeY = this.stage.camera.position.y; break;
-      case 'notice': this.hear('growl', 1.3, at(s.at), 0.9); if (!this.told) { this.told = true; this.ui.note(this.input.touch ? '狼看見你了。點「拔劍」迎戰，或按住「蹲」慢慢退開。' : `狼看見你了。${this.keys('draw')} 拔劍迎戰，或按住 ${this.keys('crouch')} 蹲低慢慢退開。`); } break;
+      case 'notice': this.hear('growl', 1.3, at(s.at), 0.9); if (!this.told) { this.told = true; this.ui.note(this.input.touch ? '狼看見你了。點「拔劍」迎戰，或點「蹲」慢慢退開。' : `狼看見你了。${this.keys('draw')} 拔劍迎戰，或按住 ${this.keys('crouch')} 蹲低慢慢退開。`); } break;
       case 'howl': this.hear('howl', 2.6, at(s.at), 0.92 + Math.random() * 0.14); break;
       case 'hunt': this.hear('growl', 1.6, at(s.at), 0.75); void this.sound.music('戰鬥').catch(() => {}); break;
       case 'leave': if (was) this.ui.note('牠們退回去了。'); void this.sound.music('街角').catch(() => {}); break;
