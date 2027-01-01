@@ -26,9 +26,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let arena = new Arena('practice', 1);
 let mode: Mode = 'practice';
 let phase: 'load' | 'menu' | 'play' | 'pause' | 'dead' = 'load';
-/** 滑鼠是遊戲自己放開的（打開清單、選單），不是玩家按了 Esc。慢的機器上通知會晚到，所以要記著。 */
-let freed = false;
-const free = (): void => { if (document.pointerLockElement) freed = true; document.exitPointerLock?.(); };
+/** 滑鼠確實鎖在畫面裡。遊戲自己放開時先清掉，之後才到的通知就不會被當成玩家按了 Esc。 */
+let held = false;
+const free = (): void => { held = false; document.exitPointerLock?.(); };
 const meadow = new THREE.Group();
 /** 目前在草原測試場，還是餘燈街角。 */
 let place: 'field' | 'town' = 'field';
@@ -200,16 +200,19 @@ function play(): void {
   (document.activeElement as HTMLElement | null)?.blur();
   void input.lock();
 }
-function pause(): void {
+/** 最近一次暫停的原因，供測試查看。 */
+let why = '';
+function pause(by: unknown = ''): void {
   if (phase !== 'play') return;
+  why = typeof by === 'string' ? by : 'button';
   phase = 'pause';
   input.enabled = false; input.clear();
   free();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { freed = false; if (phase !== 'play' || reading) free(); return; } if (!freed && !input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); freed = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.hush(true); } else sound.hush(false); });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { held = true; if (phase !== 'play' || reading) free(); return; } const lost = held; held = false; if (lost && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause('mouse'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause('hidden'); sound.hush(true); } else sound.hush(false); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause('key'); });
 $('stop').onclick = pause;
 $('mapBtn').onclick = () => { if (phase === 'play' && place === 'town' && !reading) town?.openMap(); };
 addEventListener('keydown', (e) => { if (e.code === 'KeyM' && phase === 'play' && place === 'town' && !reading) { e.preventDefault(); town?.openMap(); } });
@@ -626,4 +629,4 @@ stage.renderer.setAnimationLoop(frame);
 start().catch((e) => { console.error(e); $('wait').textContent = '載入失敗，請重新整理再試一次'; });
 
 // 自動測試用
-if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; } } });
+if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; }, get why() { return why; } } });
