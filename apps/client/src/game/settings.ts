@@ -5,7 +5,7 @@ export const ACTIONS = {
 export type Action = keyof typeof ACTIONS;
 
 const defaults = {
-  fov: 95, shake: 40, look: 100, volume: 80, quality: 'auto' as 'auto' | 'high' | 'low', left: false, assist: true,
+  fov: 95, shake: 40, look: 100, volume: 80, quality: 'auto' as 'auto' | 'high' | 'low', left: false,
   keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'KeyC', jump: 'KeyV', dodge: 'Space', dawn: 'KeyQ', gale: 'KeyE', block: 'Mouse2' } as Record<Action, string>,
 };
 export type Settings = typeof defaults;
@@ -19,7 +19,6 @@ export function load(): Settings {
     num('fov', 70, 110); num('shake', 0, 100); num('look', 20, 300); num('volume', 0, 100);
     if (raw.quality === 'high' || raw.quality === 'low') s.quality = raw.quality;
     s.left = raw.left === true;
-    s.assist = raw.assist !== false;
     for (const k of Object.keys(ACTIONS) as Action[]) if (typeof raw.keys?.[k] === 'string') s.keys[k] = raw.keys[k];
   } catch { /* 使用預設值 */ }
   return s;

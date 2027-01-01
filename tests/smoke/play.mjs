@@ -95,7 +95,7 @@ try {
   for (const [name, page] of [['電腦', pc], ['手機', phone]]) {
     const top = await steady(page);
     console.log(`${name}攻擊時的鏡頭`, top);
-    assert.ok(top.turn < 70, `${name}攻擊時鏡頭轉太快：每秒 ${top.turn.toFixed(0)} 度`);
+    assert.ok(top.turn < 5, `${name}攻擊時鏡頭自己轉動：每秒 ${top.turn.toFixed(0)} 度`);
     assert.ok(top.move < 3, `${name}攻擊時鏡頭跳動：每秒 ${top.move.toFixed(1)} 公尺`);
   }
   await open({ viewport: { width: 480, height: 300 } }, 'samples.html');
