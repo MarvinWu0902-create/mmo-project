@@ -15,6 +15,7 @@ export class Controls {
   private flip = false;
   private last: Dir | null = null;
   private swipe = 0;
+  private aim = 0;
   private readonly stick = { x: 0, z: 0 };
   private readonly held = new Set<Action>();
   private dragging = false;
@@ -48,7 +49,7 @@ export class Controls {
     if (this.touch || this.locked) return;
     try { await this.canvas.requestPointerLock(); } catch { /* 無法鎖定時改用按住拖曳轉向 */ }
   }
-  clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
+  clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; this.aim = 0; }
 
   private press(code: string): void { this.down.add(code); this.pulse.add(code); }
 
@@ -59,6 +60,17 @@ export class Controls {
     const now = performance.now();
     this.moved.push({ t: now, x, y });
     this.moved = this.moved.filter((m) => now - m.t < 130);
+  }
+
+  /** 輔助瞄準：平順轉過去。玩家自己轉動視角時立刻讓位。 */
+  ease(dt: number): void {
+    if (!this.aim) return;
+    const now = performance.now();
+    if (this.moved.some((m) => now - m.t < 90)) { this.aim = 0; return; }
+    const step = Math.sign(this.aim) * Math.min(Math.abs(this.aim), Math.min(0.85, Math.abs(this.aim) * 6 + 0.1) * dt);
+    this.yaw += step;
+    this.aim -= step;
+    if (Math.abs(this.aim) < 1e-4) this.aim = 0;
   }
 
   private sum(): { x: number; y: number } { return this.moved.reduce((a, m) => ({ x: a.x + m.x, y: a.y + m.y }), { x: 0, y: 0 }); }
@@ -74,7 +86,12 @@ export class Controls {
   hit(dir: Dir | null): void {
     if (!dir) { this.flip = !this.flip; dir = this.flip ? 'left' : 'right'; } else this.flip = dir === 'left';
     this.attack = this.last = dir;
-    if (this.touch) { this.yaw += this.assist(); this.swipe = 0.6; }
+    if (this.touch) {
+      this.swipe = 0.6;
+      // 只修正明顯偏離的部分，而且分散到整個揮砍過程
+      const off = this.set.assist ? this.assist() : 0;
+      this.aim = Math.abs(off) > 0.1 ? Math.max(-0.26, Math.min(0.26, off - Math.sign(off) * 0.06)) : 0;
+    }
   }
 
   bindTouch(root: HTMLElement): void {

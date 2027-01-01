@@ -19,6 +19,8 @@ export class Beast {
   readonly from = new THREE.Vector3();
   readonly to = new THREE.Vector3();
   flash = 0;
+  /** 受擊的短暫停頓，只停這隻狼的動作，不停整個畫面。 */
+  hold = 0;
   gone = false;
 
   constructor(private readonly scene: THREE.Scene, source: GLTF, readonly wolf: Wolf) {
@@ -56,7 +58,8 @@ export class Beast {
     const a = this.current!;
     if (w.state === 'circle' || w.state === 'retreat') a.timeScale = THREE.MathUtils.clamp(w.speed / 1.7, 0.5, 2.2) * (w.state === 'retreat' ? -1 : 1);
     if (w.state === 'enter' || w.state === 'close' || w.state === 'feint') a.timeScale = THREE.MathUtils.clamp(w.speed / 5, 0.7, 1.3);
-    this.mixer.update(dt);
+    this.hold = Math.max(0, this.hold - dt);
+    this.mixer.update(this.hold > 0 ? dt * 0.08 : dt);
     this.flash = Math.max(0, this.flash - dt * 9);
     (this.skin.userData.flash as { value: number }).value = this.flash * 0.75;
     const warn = w.state === 'crouch';
