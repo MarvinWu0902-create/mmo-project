@@ -64,7 +64,8 @@ function quality(): void {
 addEventListener('resize', fit);
 
 function setHour(i: number): void {
-  const h = hours[i]!;
+  // 戰鬥場的夜晚比展示時亮一些，狼的輪廓才看得清楚
+  const h = i === 3 ? { ...hours[3]!, key: '#c3dbe6', power: 2.3, sky: '#a9bccb', ground: '#6d6480', fill: 2.0, rim: '#ffd9a0' } : hours[i]!;
   stage.setHour(h, 11);
   stage.scene.fog = new THREE.Fog(h.low, 26, 120);
 }
@@ -131,8 +132,8 @@ function stack(...b: HTMLElement[]): HTMLElement { const d = el('div', '', 'stac
 function help(): HTMLElement {
   const k = (a: Action) => keyName(set.keys[a]);
   return list(input.touch
-    ? [['移動', '左側搖桿，推到底衝刺'], ['轉向', '在右側畫面滑動'], ['揮砍', '點一下，或朝四個方向滑'], ['格擋', '按住；命中瞬間按下就是彈反'], ['劍技', '按住到發亮再放開']]
-    : [['移動', `${k('forward')} ${k('left')} ${k('back')} ${k('right')}，${k('sprint')} 衝刺`], ['揮砍', '左鍵，方向跟著滑鼠移動'], ['格擋', `按住${k('block')}；命中瞬間按下就是彈反`], ['閃避', k('dodge')], ['劍技', `按住 ${k('dawn')} 或 ${k('gale')} 到發亮再放開`], ['其他', `${k('jump')} 跳，${k('crouch')} 蹲，Esc 暫停`]]);
+    ? [['移動', '左側搖桿，推到底衝刺'], ['轉向', '在右側畫面滑動'], ['揮砍', '點一下，或朝四個方向滑'], ['格擋', '按住；命中瞬間按下就是彈反'], ['連擊', '連中三下，第三下加重'], ['閃避', '閃過攻擊後，下一擊加重'], ['劍技', '按住到發亮再放開']]
+    : [['移動', `${k('forward')} ${k('left')} ${k('back')} ${k('right')}，${k('sprint')} 衝刺`], ['揮砍', '左鍵，方向跟著滑鼠移動'], ['格擋', `按住${k('block')}；命中瞬間按下就是彈反`], ['閃避', `${k('dodge')}；閃過攻擊後，下一擊加重`], ['連擊', '連中三下，第三下加重'], ['劍技', `按住 ${k('dawn')} 或 ${k('gale')} 到發亮再放開`], ['其他', `${k('jump')} 跳，${k('crouch')} 蹲，Esc 暫停`]]);
 }
 function menuHome(): void {
   phase = 'menu';
@@ -230,23 +231,25 @@ function react(events: GameEvent[]): void {
     case 'dodge': hear('dodge', 0.6); break;
     case 'land': hear('step-dirt', 0.5); shake(0.02, 0); break;
     case 'hit': {
-      const big = e.skill || e.broken;
+      const big = e.skill || e.broken || e.heavy || e.counter;
       hear(`hit-${e.stuff}`, big ? 1.1 : 0.85, e.at);
       fx.spark(e.at!, e.stuff!, facing, big ? 1.9 : 1);
-      if (big || e.head) fx.ring(e.at!, '#ffe0a0', big ? 0.36 : 0.22, 0.2);
-      const stick = e.skill ? 0.12 : e.broken || e.head ? 0.085 : 0.06;
+      if (big || e.head) fx.ring(e.at!, '#ffe0a0', big ? 0.24 : 0.17, 0.18);
+      const stick = e.skill || e.heavy || e.counter ? 0.12 : e.broken || e.head ? 0.085 : 0.06;
       bite = Math.max(bite, stick);
-      if (e.skill) slow = Math.max(slow, 0.12);
+      if (e.skill || e.counter) slow = Math.max(slow, 0.12);
+      if (e.heavy) hear('hit-shell', 0.55, e.at);
+      if (e.counter) call('反擊');
       shake(big ? 0.02 : 0.006, 0, big ? 0.014 : 0.004);
       buzz(big ? 30 : 14);
       const b = beasts.get(e.id!);
-      if (b) { b.flash = 1; b.hold = stick * 1.3; seenFoe = { id: e.id!, t: 3 }; if (e.skill || Math.random() < 0.35) hear('wolf-yelp', 0.45, e.at); }
+      if (b) { b.flash = 1; b.hold = stick * 1.3; b.knock(e.dir ?? (e.skill === 'gale' ? 'left' : 'down'), input.yaw, big ? 1.7 : 1); seenFoe = { id: e.id!, t: 3 }; if (big || Math.random() < 0.35) hear('wolf-yelp', 0.45, e.at); }
       break;
     }
     case 'parry':
       hear('parry', 1, e.at, 0.02);
       fx.spark(e.at!, 'parry', facing, 1.3);
-      fx.ring(e.at!, '#fff2c0', 1.1, 0.34);
+      fx.ring(e.at!, '#ffe2a0', 0.34, 0.2);
       bite = 0.1; slow = 0.42;
       shake(0.02, 0.01, 0.03); buzz(40);
       call('彈反');
@@ -296,9 +299,13 @@ function sync(): void {
 // ---- 每一格畫面 ----
 const timer = new THREE.Timer();
 const fps = { n: 0, t: 0, worst: 0 };
+let elapsed = 0;
 function frame(ms: number): void {
   timer.update(ms);
-  const real = Math.min(timer.getDelta(), 0.1);
+  advance(Math.min(timer.getDelta(), 0.1));
+}
+function advance(real: number): void {
+  elapsed += real;
   // 慢動作漸入漸出，速度不會突然改變
   slow = Math.max(0, slow - real);
   pace += ((slow > 0 ? 0.45 : 1) - pace) * (1 - Math.exp(-16 * real));
@@ -324,7 +331,7 @@ function frame(ms: number): void {
   at.lerpVectors(prev, now, a);
   const look = phase === 'menu' || phase === 'load';
   const vt = live || look ? t : 0;
-  if (look) idle(timer.getElapsed());
+  if (look) idle(elapsed);
   else view(vt, a);
   for (const b of beasts.values()) b.update(vt, a);
   for (let i = fading.length - 1; i >= 0; i--) {
@@ -341,10 +348,10 @@ function frame(ms: number): void {
   }
   for (const q of arena.posts) { const g = posts.get(q.id); if (g) g.rotation.z = Math.sin(q.wobble * 16) * q.wobble * 0.09; }
   fx.update(vt, stage.camera);
-  field?.update(timer.getElapsed(), at);
+  field?.update(elapsed, at);
   stage.follow(at.x, at.y, at.z - 2, 11);
   hud(real);
-  stage.draw(timer.getElapsed(), OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 2.6), 0.55);
+  stage.draw(elapsed, OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 2.6), 0.55);
 }
 const OUT = new THREE.Vector3(), DIR = new THREE.Vector3();
 
@@ -395,7 +402,7 @@ function view(dt: number, a: number): void {
   const active = p.stance === 'active' || (p.stance === 'recover' && p.t - p.move!.windup - p.move!.active < 0.03);
   const color = p.skill === 'dawn' ? '#ffb03a' : p.skill === 'gale' ? '#5fe0cc' : '#fff0d0';
   fx.sweep(clockNow += dt, active ? hero.blade() : null, color, p.skill ? 1.5 : 0.6);
-  const charged = p.charging ? Math.min(1, p.charged / CHARGE) : p.act === 'skill' && p.stance !== 'recover' ? 1 : 0;
+  const charged = p.charging ? Math.min(1, p.charged / CHARGE) : p.act === 'skill' && p.stance !== 'recover' ? 1 : p.counter > 0 ? 0.75 : 0;
   glowing += (charged - glowing) * (1 - Math.exp(-18 * dt));
   boost(glowing * 1.1);
   const wide = p.act === 'dodge' ? 5 : speed > 5.4 ? 4 : 0;
@@ -509,4 +516,4 @@ stage.renderer.setAnimationLoop(frame);
 start().catch((e) => { console.error(e); $('wait').textContent = '載入失敗，請重新整理再試一次'; });
 
 // 自動測試用
-if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, get arena() { return arena; }, input, menuDead, camera: stage.camera, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; } } });
+if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, get arena() { return arena; }, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; } } });

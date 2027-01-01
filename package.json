@@ -18,7 +18,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "assets": "python3 tools/blender/build.py",
     "audio": "python3 tools/audio/build.py",
-    "smoke": "node tests/smoke/play.mjs"
+    "smoke": "node tests/smoke/play.mjs",
+    "film": "node tests/smoke/film.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

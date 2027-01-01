@@ -38,6 +38,11 @@ export class Player {
   cooldown: Record<SkillId, number> = { dawn: 0, gale: 0 };
   hits = new Set<number>();
   bonus = 0;
+  dir: Dir | null = null;
+  /** 剛閃過攻擊，下一擊加重的剩餘時間。 */
+  counter = 0;
+  private chain = 0;
+  private chainAt = 9;
   rest = 0;
   private next: Dir | null = null;
   private dash: [number, number] = [0, 0];
@@ -50,6 +55,15 @@ export class Player {
   get stance(): 'windup' | 'active' | 'recover' | null {
     if (!this.move) return null;
     return this.t < this.move.windup ? 'windup' : this.t < this.move.windup + this.move.active ? 'active' : 'recover';
+  }
+
+  /** 命中一次；連續命中的第三下回傳 true。 */
+  landed(): boolean {
+    this.chain = this.chainAt < 1.1 ? this.chain + 1 : 1;
+    this.chainAt = 0;
+    if (this.chain < 3) return false;
+    this.chain = 0;
+    return true;
   }
 
   spend(n: number): void { this.stamina = Math.max(0, this.stamina - n); this.rest = 0; }
@@ -65,7 +79,8 @@ export class Player {
     this.act = 'none'; this.t = 0; this.move = null; this.skill = null; this.next = null; this.charging = null; this.charged = 0;
   }
 
-  private begin(m: Move, skill: SkillId | null): void {
+  private begin(m: Move, skill: SkillId | null, dir: Dir | null = null): void {
+    this.dir = dir;
     this.from = this.pose;
     this.act = skill ? 'skill' : 'swing';
     this.skill = skill;
@@ -81,7 +96,7 @@ export class Player {
 
   step(dt: number, i: Input, say: (e: string, data?: object) => void): void {
     this.yaw = i.yaw; this.pitch = i.pitch;
-    this.t += dt; this.blockAt += dt; this.lastPress += dt; this.rest += dt;
+    this.t += dt; this.blockAt += dt; this.lastPress += dt; this.rest += dt; this.chainAt += dt; this.counter = Math.max(0, this.counter - dt);
     for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt);
     if (this.act === 'dead') { this.pose = mixPose(this.pose, DOWN, Math.min(1, dt * 4)); this.fall(dt); return; }
 
@@ -129,10 +144,10 @@ export class Player {
 
     // 普通攻擊，收招後段可預先輸入
     if (i.attack && !this.charging) {
-      if ((this.act === 'none' || late) && this.stamina > 4) { this.begin(SWINGS[i.attack], null); say('swing', { dir: i.attack }); }
+      if ((this.act === 'none' || late) && this.stamina > 4) { this.begin(SWINGS[i.attack], null, i.attack); say('swing', { dir: i.attack }); }
       else if (this.act === 'swing' && phase !== 'windup') this.next = i.attack;
     }
-    if (late && this.next && this.act === 'swing' && this.stamina > 4) { const d = this.next; this.begin(SWINGS[d], null); say('swing', { dir: d }); }
+    if (late && this.next && this.act === 'swing' && this.stamina > 4) { const d = this.next; this.begin(SWINGS[d], null, d); say('swing', { dir: d }); }
 
     if (this.move) {
       if (this.stance === 'active') this.bonus = Math.max(this.bonus, clamp(i.follow, 0, 1));

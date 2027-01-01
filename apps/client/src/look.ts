@@ -39,7 +39,7 @@ export function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
         outgoingLight += uRim * diffuseColor.rgb * smoothstep(0.58, 0.74, edge) * up * 0.55;
-        outgoingLight = mix(outgoingLight, vec3(1.0, 0.86, 0.6), uFlash);
+        outgoingLight += (vec3(0.5, 0.2, 0.05) + outgoingLight * 0.9) * uFlash;
         #include <opaque_fragment>`);
   };
   return m;

@@ -36,7 +36,7 @@ export class Wolf {
     this.pos = [x, height(x, z), z];
     this.hp = max;
     this.side = rng.next() < 0.5 ? -1 : 1;
-    this.wait = rng.range(0.9, 1.9);
+    this.wait = rng.range(0.5, 1.2);
   }
 
   get alive(): boolean { return this.state !== 'dead'; }
@@ -77,7 +77,7 @@ export class Wolf {
         break;
       case 'circle': {
         face(7);
-        const want = 3.5;
+        const want = 3.2;
         const r = clamp((dist - want) * 1.5, -2.4, 3.6);
         vx = (dx / dist) * r + (-dz / dist) * this.side * 1.75;
         vz = (dz / dist) * r + (dx / dist) * this.side * 1.75;
@@ -108,7 +108,8 @@ export class Wolf {
         if (this.t < this.tell - 0.14) face(5.5);
         go(this.t < 0.25 ? -0.9 : 0);
         if (this.t >= this.tell) {
-          const d = clamp(dist + 0.5, 2, LEAP.max);
+          // 落點在玩家身前，撲中時是撞上，不是穿過去
+          const d = clamp(dist - 0.35, 1.8, LEAP.max);
           const [fx, fz] = this.forward;
           this.v = [(fx * d) / LEAP.time, (fz * d) / LEAP.time];
           this.to('leap'); out = 'leap';
@@ -130,7 +131,7 @@ export class Wolf {
         if (this.t >= this.tell + BITE.active + BITE.recover) this.rest();
         break;
       case 'hurt':
-        if (this.t >= 0.4) {
+        if (this.t >= 0.54) {
           if (this.flinch >= 3) { this.flinch = 0; this.guard = 1.6; this.to('retreat'); } else { this.to('circle'); this.wait = Math.min(this.wait, 0.55); }
         }
         break;
@@ -143,7 +144,7 @@ export class Wolf {
         break;
       case 'dead': break;
     }
-    if (this.state !== 'hurt' && this.state !== 'broken') this.flinch = Math.max(0, this.flinch - dt * 0.55);
+    if (this.state !== 'hurt' && this.state !== 'broken') this.flinch = Math.max(0, this.flinch - dt * 0.2);
     vx += this.push[0]; vz += this.push[1];
     const f = Math.exp(-7 * dt);
     this.push = [this.push[0] * f, this.push[1] * f];
@@ -153,15 +154,16 @@ export class Wolf {
     return out;
   }
 
-  private rest(): void { this.to('circle'); this.wait = this.rng.range(0.8, 2.0); }
+  private rest(): void { this.to('circle'); this.wait = this.rng.range(0.45, 1.35); }
 
-  hurt(damage: number): 'dead' | 'hurt' | 'held' {
+  /** heavy：連擊的第三下，一定打退。 */
+  hurt(damage: number, heavy = false): 'dead' | 'hurt' | 'held' {
     this.hp -= damage;
     if (this.hp <= 0) { this.hp = 0; this.to('dead'); return 'dead'; }
     if (this.state === 'broken') return 'held';
     if (!this.scared && this.hp < this.max * 0.35) { this.scared = true; this.guard = 1; this.to('retreat'); return 'hurt'; }
     if (this.guard > 0 || this.state === 'leap') return 'held';
-    this.flinch++;
+    this.flinch = heavy ? 3 : this.flinch + 1;
     this.to('hurt');
     return 'hurt';
   }
