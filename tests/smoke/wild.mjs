@@ -74,6 +74,14 @@ try {
   await tick(pc, 12, {}); const rode = await pc.evaluate(() => { const t = game.town, q = t.town.titan, p = t.town.player.pos; return { riding: t.town.riding, moved: [q.x, q.z], off: Math.hypot(p[0] - q.x, p[2] - q.z) }; });
   assert.ok(rode.riding && rode.off < 9, '站在馱山獸背上要跟著走'); assert.ok(Math.hypot(rode.moved[0] - ride[0], rode.moved[1] - ride[1]) > 2, '馱山獸要在走');
   await pc.waitForTimeout(400); await pc.screenshot({ path: `${shots}wild-ride.png` }); await load(pc, '獸背上', 650, 2000000);
+  // 狼群：先瞪你，再跟著你，然後撲上來；拔劍就在原地打
+  await pc.evaluate(() => { const t = game.town, d = t.prowl.packs.find((q) => q.den.id === 'moss').den; t.setHour(11); t.place([d.x + 60, t.city.map.land(d.x + 60, d.z), d.z], 0); }); await pc.waitForTimeout(400);
+  await pc.evaluate(() => { const t = game.town, k = t.prowl.packs.find((q) => q.den.id === 'moss'), x = k.x + 10, z = k.z; t.place([x, t.city.map.land(x, z), z], Math.PI / 2); }); await pc.waitForFunction("['watch', 'stalk', 'hunt'].includes(game.town.prowl.packs.find((q) => q.den.id === 'moss').mood)");
+  await pc.keyboard.press('KeyR'); await pc.waitForFunction('game.town.prowl.armed'); await pc.evaluate("{ const k = game.town.prowl.packs.find((q) => q.den.id === 'moss'); k.mood = 'stalk'; k.t = 0.1; }"); await pc.waitForFunction("game.town.prowl.foes > 0", undefined, { timeout: 60000 });
+  await pc.waitForTimeout(1500); await pc.screenshot({ path: `${shots}wild-wolves.png` }); await load(pc, '野外戰鬥', 650, 2000000);
+  await pc.evaluate('game.arena.player.hp = 1; for (const w of game.arena.wolves) w.hp = 1;'); await pc.waitForFunction("game.town.prowl.packs.find((q) => q.den.id === 'moss').mood !== 'hunt' || (game.input.hit(null), game.arena.player.act === 'dead')", undefined, { timeout: 120000, polling: 250 });
+  await pc.evaluate('{ const t = game.town; if (game.arena.player.act !== "dead") { t.prowl.draw(); game.arena.player.act = "dead"; t.fall(); } }'); await pc.waitForFunction('game.arena.player.hp === 60 || game.arena.player.hp > 60', undefined, { timeout: 60000 });
+  assert.ok(await pc.evaluate('!game.town.prowl.armed && game.town.city.outland.camps.some((c) => Math.hypot(c.x - game.town.now.x, c.z - game.town.now.z) < 6)'), '倒下後要在營火邊醒來');
   // 入夜：營火邊有人，根潮會經過
   const camp = await pc.evaluate(() => { const t = game.town, c = t.city.outland.camps[0]; t.setHour(22.2); t.place([c.x, t.city.map.land(c.x, c.z + 12), c.z + 12], 0, -0.1); for (let i = 0; i < 40; i++) t.advance(0.05, true); return t.town.residents.filter((r) => t.city.outland.camps.some((q) => Math.hypot(q.x - r.pos[0], q.z - r.pos[2]) < 9)).length; });
   assert.ok(camp >= 4, `夜裡的營火邊應該有人，現在 ${camp} 位`);
