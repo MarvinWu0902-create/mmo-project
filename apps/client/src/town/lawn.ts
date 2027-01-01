@@ -1,4 +1,4 @@
-import { land, zoneAt, type City, type Ground, type Style } from '@hengmu/core';
+import { beyond, landAt, trail, WATER, wild, type Land, land, zoneAt, type City, type Ground, type Style } from '@hengmu/core';
 import * as THREE from 'three';
 import { many } from '../look.ts';
 import { Mason, mix, type V } from './masonry.ts';
@@ -8,6 +8,7 @@ const CELL = 0.34;
 /** 各區草的顏色。乾燥的區只在路邊長幾撮。 */
 const HUE: Record<Style, [string, string, number]> = { gate: ['#8f9c3c', '#6f8636', 0.9], craft: ['#a08f4c', '#8a7a44', 0.1], river: ['#8fa04a', '#6f8a42', 0.2], lamp: ['#96a846', '#7c9440', 0.92], wheat: ['#b3a448', '#94983e', 0.95], root: ['#6f8a3c', '#587434', 0.95], tower: ['#9a8f4a', '#7f803e', 0.14] };
 
+const OUT: Record<Land, [string, string, number]> = { meadow: ['#c8aa4c', '#9a9a48', 1], forest: ['#6f8a3c', '#56763a', 0.9], marsh: ['#7f9450', '#65804c', 0.8], high: ['#bb9a62', '#a08458', 0.5], ruin: ['#a89c54', '#88904c', 0.8], pith: ['#a8985c', '#8a8a50', 0.7], deep: ['#3f6a68', '#2f5058', 0.25] };
 /** 腳邊的草。只在鏡頭附近長出來，位置固定不變，走過去會被踩開。 */
 export class Lawn {
   private readonly mesh: THREE.InstancedMesh;
@@ -30,9 +31,10 @@ export class Lawn {
     const h = (k: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
     const x = (i + h(1)) * CELL, z = (j + h(2)) * CELL;
     if (this.city.paved(x, z) === 'cobble' || this.city.paved(x, z) === 'flag') return null;
-    const [a, b, k] = HUE[zoneAt(x, z).style], thick = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 2) * Math.sin(z * 1.1 + Math.sin(x * 0.5) * 2);
+    if (beyond(x, z) > 0) { const y0 = wild(x, z); if (y0 < WATER + 0.2 || Math.hypot(wild(x + 0.5, z) - y0, wild(x, z + 0.5) - y0) > 0.42 || trail(x, z) < 1.3) return null; }
+    const q = beyond(x, z) > 0 ? landAt(x, z) : null, [a, b, k] = q ? OUT[q] : HUE[zoneAt(x, z).style], thick = 0.5 + 0.5 * Math.sin(x * 0.9 + Math.sin(z * 0.7) * 2) * Math.sin(z * 1.1 + Math.sin(x * 0.5) * 2);
     if (h(3) > k * (0.55 + 0.45 * thick) || (x > -13 && x < 13 && z > 4.3 && z < 24)) return null;
-    const y = land(x, z), [u, w] = this.ground.push(x, z, y, 1, 0.1);
+    const y = q ? wild(x, z) : land(x, z), [u, w] = this.ground.push(x, z, y, 1, 0.1);
     if (Math.hypot(u - x, w - z) > 0.01 || Math.abs(this.ground.height(x, z, y + 0.3) - y) > 0.05) return null;
     const s = 0.65 + 0.75 * h(4) * (0.5 + 0.5 * thick);
     return { x, z, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h(5) * 6.28), new THREE.Vector3(s, s, s)), c: new THREE.Color(mix(a, b, h(6))) };

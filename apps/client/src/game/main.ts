@@ -1,4 +1,4 @@
-import { Arena, CHARGE, EYE, FixedClock, height, mixPose, PARRY, type GameEvent, type Mode, type Pose } from '@hengmu/core';
+import { Arena, CHARGE, EYE, FixedClock, height, mixPose, PARRY, DOWN, soilAt, type GameEvent, type Mode, type Pose, type Wolf } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { boost } from '../look.ts';
@@ -10,7 +10,7 @@ import { Fx } from './fx.ts';
 import { Hero } from './hero.ts';
 import { buildField, buildPost } from './scene.ts';
 import { DEEDS } from '@hengmu/content';
-import { TownView } from '../town/town.ts';
+import { TownView, type Duel } from '../town/town.ts';
 import { ACTIONS, keyName, load, reset, save, type Action } from './settings.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -30,7 +30,7 @@ const meadow = new THREE.Group();
 /** 目前在草原測試場，還是餘燈街角。 */
 let place: 'field' | 'town' = 'field';
 let town: TownView | null = null, arriving = false;
-let hero: Hero, field: ReturnType<typeof buildField>, wolfModel: Awaited<ReturnType<GLTFLoader['loadAsync']>>;
+let hero: Hero, field: ReturnType<typeof buildField>, wolfModel: Awaited<ReturnType<GLTFLoader['loadAsync']>>, wolfSmall: typeof wolfModel | null = null;
 const beasts = new Map<number, Beast>();
 const posts = new Map<number, THREE.Group>();
 const fading: { b: Beast; t: number }[] = [];
@@ -60,7 +60,7 @@ function lens(extra = 0): void {
   const a = innerWidth / innerHeight, h = THREE.MathUtils.degToRad(set.fov + extra);
   const v = 2 * Math.atan(Math.tan(h / 2) / Math.max(a, 1));
   stage.camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(a < 1 ? Math.max(v, h * 0.92) : v), 40, 105);
-  stage.camera.near = 0.05; stage.camera.far = 460;
+  stage.camera.near = 0.05; stage.camera.far = 1300;
   stage.camera.updateProjectionMatrix();
 }
 function quality(): void {
@@ -89,6 +89,8 @@ function clearFight(): void {
 function go(to: 'field' | 'town'): void {
   place = to;
   meadow.visible = to === 'field';
+  if (to !== 'town') town?.prowl?.sheath();
+  document.body.classList.remove('armed');
   town?.show(to === 'town');
   document.body.classList.toggle('town', to === 'town');
   talk('', ''); $('use').hidden = true; tip(''); $('call').classList.remove('show');
@@ -116,8 +118,6 @@ function begin(m: Mode): void {
 // ---- 餘燈街角 ----
 function talk(name: string, text: string): void { $('say').hidden = !text; $('who').textContent = name; $('words').textContent = text; }
 let noteAt = 0, reading = false;
-/** 開關清單時滑鼠鎖定會短暫中斷，這段時間不算離開遊戲。 */
-let sheetAt = -9999;
 function note(text: string): void { tip(text); noteAt = elapsed + 2.2 + text.length * 0.11; }
 function page(title: string, text: string[]): void {
   reading = true;
@@ -138,12 +138,11 @@ function page(title: string, text: string[]): void {
 function sheet(title: string, nodes: HTMLElement[]): () => void {
   reading = true;
   input.enabled = false; input.clear();
-  sheetAt = performance.now();
-  document.exitPointerLock?.();
+  input.unlock();
   $('pageTitle').textContent = title;
   $('pageText').replaceChildren(...nodes);
   $('page').hidden = false;
-  const shut = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; sheetAt = performance.now(); if (phase === 'play') { input.enabled = true; void input.lock(); } };
+  const shut = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; if (phase === 'play') { input.enabled = true; input.lock(); } };
   const key = (e: KeyboardEvent) => { if (['Escape', 'KeyM', set.keys.use].includes(e.code)) { e.preventDefault(); e.stopPropagation(); shut(); } };
   addEventListener('keydown', key, true);
   $('page').onclick = (e) => { const t = e.target as HTMLElement; if (t.id === 'page' || t.id === 'shut') shut(); };
@@ -159,13 +158,15 @@ async function visit(): Promise<void> {
       const t = new TownView(stage, sound, input, set, {
         prompt(s) { const q = s && !input.touch ? `${keyName(set.keys.use)}　${s}` : s; if (q !== promptText) { promptText = q; $('use').textContent = q; $('use').hidden = !q; } },
         note, talk, page, status(s) { if ($('tally').textContent !== s) $('tally').textContent = s; },
-        found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
+        lens, found(n, all, name) { const f = $('found'); f.textContent = `第一次：${name}　${n} / ${all}`; f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
       }, calm);
       t.hero = hero;
+      t.duel = duel;
       await t.load(`${import.meta.env.BASE_URL}assets/`, low(), (n, all) => { $('lead').textContent = `正在點燈 ${n} / ${all}`; });
       town = t;
     }
     clearFight();
+    if (low()) wolfSmall ??= await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/wolf-lod1.glb`);
     go('town');
     promptText = '';
     sound.music('街角').catch(() => {});
@@ -178,8 +179,9 @@ async function visit(): Promise<void> {
 function menuTown(): void {
   const t = town!, row = (names: [string, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, run] of names) d.append(btn(n, () => { run(); play(); })); return d; };
   const all = Object.entries(DEEDS), left = all.length - t.done.size;
-  panel('暫停', '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
+  panel('暫停', t.town.outside ? '初環' : '根前城', stack(btn('繼續', play, 'go'), btn('設定', () => menuSet(menuTown)), btn('回主選單', menuHome)),
     el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
+    el('h2', '直接出城'), row(['草原門', '根門', '水門', '林門'].map((n, i): [string, () => void] => [n, () => t.toGate(i)])),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
     el('h2', `親手做過 ${t.done.size} / ${all.length}`), el('p', t.done.size ? all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、') : '還沒有碰過任何東西', 'list'), el('p', left ? `還有 ${left} 件沒試過` : '全部試過了', 'list'),
     help());
@@ -194,18 +196,21 @@ function play(): void {
   document.body.classList.toggle('touch', input.touch);
   document.body.classList.toggle('flip', set.left);
   (document.activeElement as HTMLElement | null)?.blur();
-  void input.lock();
+  input.lock();
 }
-function pause(): void {
+/** 最近一次暫停的原因，供測試查看。 */
+let why = '';
+function pause(by: unknown = ''): void {
   if (phase !== 'play') return;
+  why = typeof by === 'string' ? by : 'button';
   phase = 'pause';
   input.enabled = false; input.clear();
-  document.exitPointerLock?.();
+  input.unlock();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && (phase !== 'play' || reading)) { document.exitPointerLock(); return; } if (!input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.hush(true); } else sound.hush(false); });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause(); });
+input.onLost = () => { if (phase === 'play' && !reading) pause('mouse'); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause('hidden'); sound.hush(true); } else sound.hush(false); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause('key'); });
 $('stop').onclick = pause;
 $('mapBtn').onclick = () => { if (phase === 'play' && place === 'town' && !reading) town?.openMap(); };
 addEventListener('keydown', (e) => { if (e.code === 'KeyM' && phase === 'play' && place === 'town' && !reading) { e.preventDefault(); town?.openMap(); } });
@@ -245,7 +250,7 @@ function menuPause(): void {
 function menuDead(): void {
   phase = 'dead';
   input.enabled = false; input.clear();
-  document.exitPointerLock?.();
+  input.unlock();
   const s = arena.score, most = Object.entries(hurtBy).sort((a, b) => b[1] - a[1])[0];
   const n = most?.[1] ?? 0;
   const advice = most?.[0] === 'leap' ? `撲擊命中你 ${n} 次。狼壓低身體時地面會出現路線，變紅代表方向已鎖定，這時往側邊閃。`
@@ -362,7 +367,7 @@ function react(events: GameEvent[]): void {
       hurtBy[key] = (hurtBy[key] ?? 0) + 1;
       break;
     }
-    case 'dead': hear('fall', 1); slow = 1.2; sound.music('關').catch(() => {}); setTimeout(() => { if (phase === 'play' && arena.over) menuDead(); }, 1700); break;
+    case 'dead': hear('fall', 1); slow = 1.2; sound.music('關').catch(() => {}); if (place === 'town') town?.fall(); else setTimeout(() => { if (phase === 'play' && arena.over) menuDead(); }, 1700); break;
     case 'kill': {
       const b = beasts.get(e.id!);
       if (b) { beasts.delete(e.id!); fading.push({ b, t: 0 }); b.flash = 1; }
@@ -384,10 +389,33 @@ function react(events: GameEvent[]): void {
   }
 }
 
-function sync(): void {
-  for (const w of arena.wolves) {
+/** 野外的戰鬥：規則與特效都和測試場共用，這裡只負責把兩邊接起來。 */
+const duel: Duel = {
+  read: () => input.read(),
+  armed(on) {
+    document.body.classList.toggle('armed', on);
+    const p = town!.town.player;
+    if (on) {
+      arena = town!.prowl.arena; mode = 'wild'; if (input.touch) arena.parryWindow = PARRY + 0.05;
+      now.set(...p.pos); prev.copy(now); at.copy(now); eyeY = stage.camera.position.y; poseA = poseB = seen = arena.player.pose = DOWN;
+      for (const o of [kick, push]) o.x = o.y = o.z = 0;
+      bite = lag = 0; hero.phase = 0; lastStep = 0; hear('ready', 0.5, undefined, 0);
+    } else { hero.sword.visible = false; glowing = 0; boost(0); zoom = 0; lens(0); hear('swing-2', 0.25, undefined, 0); for (const q of ['arrowL', 'arrowR', 'foe']) $(q).classList.remove('on'); }
+  },
+  step(e) { prev.copy(now); now.set(...arena.player.pos); poseA = poseB; poseB = arena.player.pose; react(e); },
+  sync,
+  view(dt, a) { at.lerpVectors(prev, now, a); view(dt, a); return at; },
+  update(dt, a) {
+    for (const [id, b] of beasts) { if (b.stale) { b.dispose(); beasts.delete(id); } else b.update(dt, a); }
+    fade(dt); fx.update(dt, stage.camera); if (town!.prowl.armed) hud(dt);
+  },
+  shift() { now.set(...arena.player.pos); prev.copy(now); at.copy(now); eyeY = now.y + EYE; },
+};
+function sync(wolves: readonly Wolf[] = arena.wolves): void {
+  if (place === 'town') { const live = new Set(wolves.map((w) => w.id)); for (const [id, b] of beasts) if (!live.has(id)) b.stale = true; }
+  for (const w of wolves) {
     if (!w.alive) continue;
-    const b = beasts.get(w.id) ?? new Beast(stage.scene, wolfModel, w);
+    const b = beasts.get(w.id) ?? new Beast(stage.scene, place === 'town' && low() ? wolfSmall ?? wolfModel : wolfModel, w);
     beasts.set(w.id, b);
     b.snap();
   }
@@ -411,8 +439,8 @@ function advance(real: number): void {
   const live = phase === 'play';
   if (noteAt && elapsed > noteAt) { noteAt = 0; if (place === 'town') tip(''); }
   if (place === 'town' && town) {
-    town.advance(real, live);
-    boost(0);
+    town.advance(town.prowl.armed ? t : real, live);
+    if (!town.prowl.armed) boost(0);
     stage.draw(elapsed, OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 3.2), 0.55);
     return;
   }
@@ -437,6 +465,16 @@ function advance(real: number): void {
   if (look) idle(elapsed);
   else view(vt, a);
   for (const b of beasts.values()) b.update(vt, a);
+  fade(vt);
+  for (const q of arena.posts) { const g = posts.get(q.id); if (g) g.rotation.z = Math.sin(q.wobble * 16) * q.wobble * 0.09; }
+  fx.update(vt, stage.camera);
+  field?.update(elapsed, at);
+  stage.follow(at.x, at.y, at.z - 2, 11);
+  hud(real);
+  stage.draw(elapsed, OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 2.6), 0.55);
+}
+/** 倒下的狼碎成琥珀。 */
+function fade(vt: number): void {
   for (let i = fading.length - 1; i >= 0; i--) {
     const f = fading[i]!;
     f.t += vt;
@@ -449,12 +487,6 @@ function advance(real: number): void {
       fading.splice(i, 1);
     }
   }
-  for (const q of arena.posts) { const g = posts.get(q.id); if (g) g.rotation.z = Math.sin(q.wobble * 16) * q.wobble * 0.09; }
-  fx.update(vt, stage.camera);
-  field?.update(elapsed, at);
-  stage.follow(at.x, at.y, at.z - 2, 11);
-  hud(real);
-  stage.draw(elapsed, OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 2.6), 0.55);
 }
 const OUT = new THREE.Vector3(), DIR = new THREE.Vector3();
 
@@ -516,7 +548,8 @@ function view(dt: number, a: number): void {
   const step = Math.floor(hero.phase * 2);
   if (step !== lastStep) {
     lastStep = step;
-    if (p.ground && speed > 0.8) hear(now.y > 0.1 && height(now.x, now.z) > 0.15 && now.z < -9.6 ? 'step-stone-1' : Math.hypot(now.x, now.z) < 8 ? 'step-dirt-1' : 'step-grass-1', 0.2 + speed * 0.045, undefined, 0.12);
+    if (p.ground && speed > 0.8 && place === 'town') hear(`step-${soilAt(now.x, now.y, now.z)}-1`, 0.2 + speed * 0.045, undefined, 0.12);
+    else if (p.ground && speed > 0.8) hear(now.y > 0.1 && height(now.x, now.z) > 0.15 && now.z < -9.6 ? 'step-stone-1' : Math.hypot(now.x, now.z) < 8 ? 'step-dirt-1' : 'step-grass-1', 0.2 + speed * 0.045, undefined, 0.12);
   }
   if (p.hp > 0 && p.hp < 30 && phase === 'play') { heart -= dt; if (heart <= 0) { heart = 0.95; hear('heart', 0.8, undefined, 0); } }
 }
@@ -568,7 +601,7 @@ function hud(dt: number): void {
     b.classList.toggle('full', ready); b.classList.toggle('cool', cd > 0);
   }
   const s = arena.score, line = mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波\n擊倒 ${s.kills}　彈反 ${s.parries}` : `練習場\n命中 ${s.hits}`;
-  if ($('tally').textContent !== line) $('tally').textContent = line;
+  if (place === 'field' && $('tally').textContent !== line) $('tally').textContent = line;
   // 準星附近的狼，或剛打中的狼
   let foe = null as (typeof arena.wolves)[number] | null, best = 0.35;
   for (const w of arena.wolves) {
@@ -581,7 +614,7 @@ function hud(dt: number): void {
   if (foe) {
     put('foeHp', 'scaleX', foe.hp / foe.max);
     $('foe').classList.toggle('broken', foe.state === 'broken');
-    const n = foe.state === 'broken' ? '鬃尾狼　破綻' : '鬃尾狼';
+    const n = foe.state === 'broken' ? `${foe.name}　破綻` : foe.name;
     if ($('foeName').textContent !== n) $('foeName').textContent = n;
   }
   // 畫面外的攻擊要指出方向
@@ -622,4 +655,4 @@ stage.renderer.setAnimationLoop(frame);
 start().catch((e) => { console.error(e); $('wait').textContent = '載入失敗，請重新整理再試一次'; });
 
 // 自動測試用
-if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; } } });
+if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, beasts, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; }, get why() { return why; } } });

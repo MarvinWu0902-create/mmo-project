@@ -1,0 +1,118 @@
+// 走出城門：爬崖、滑翔、乘氣流、找根粒、聽路、看地圖。用法：npm run build && npm run smoke:wild
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const shots = new URL('../../test-results/', import.meta.url).pathname;
+mkdirSync(shots, { recursive: true });
+const server = await preview({ root: new URL('../../apps/client', import.meta.url).pathname, preview: { port: 5313, host: '127.0.0.1' } });
+const url = 'http://127.0.0.1:5313/';
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const errors = [];
+async function open(options) {
+  const page = await (await browser.newContext(options)).newPage();
+  page.setDefaultTimeout(120000);
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 600)); });
+  page.on('response', (r) => { if (r.url().startsWith(url) && r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  await page.goto(`${url}#test`);
+  await page.waitForFunction('document.body.dataset.ready');
+  const b = page.getByRole('button', { name: '走進根前城' });
+  await (options.hasTouch ? b.tap() : b.click());
+  await page.waitForFunction("game.town && game.phase === 'play'");
+  return page;
+}
+const tick = (page, sec, i, stop = 'false') => page.evaluate(([sec, i, stop]) => { const t = game.town, p = t.town.player; for (let k = 0; k < sec * 30; k++) { for (let q = 0; q < 2; q++) { const e = t.town.step(1 / 60, { x: 0, z: 0, yaw: t.input.yaw, pitch: t.input.pitch, sprint: false, crouch: false, jump: false, ...i }); for (const z of e) t.react(z); } t.now.set(...p.pos); t.prev.copy(t.now); t.advance(1 / 30, false); t.outing.update(1 / 30, t.now, t.eye); if (eval(stop)) return true; } return false; }, [sec, i, stop]);
+const load = (page, name, calls, tris) => page.evaluate(() => { const { renderer: g, scene, camera } = game.town.stage; g.shadowMap.needsUpdate = true; g.info.reset(); g.render(scene, camera); return { calls: g.info.render.calls, triangles: g.info.render.triangles }; }).then((i) => { console.log(name, i.calls, i.triangles); assert.ok(i.calls < calls && i.triangles < tris, `${name} 負擔過重：${JSON.stringify(i)}`); });
+try {
+  const pc = await open({ viewport: { width: 640, height: 360 } });
+  // 從城裡走出草原門
+  await pc.evaluate('{ const t = game.town; t.setHour(10); t.setWeather("clear"); t.place([209, t.city.map.land(209, -3), -3], -Math.PI / 2); }');
+  await pc.keyboard.down('KeyW'); await pc.waitForFunction('game.town.town.outside', undefined, { timeout: 120000 }); await pc.keyboard.up('KeyW');
+  await pc.waitForTimeout(1200); await pc.screenshot({ path: `${shots}wild-gate.png` });
+  await load(pc, '草原', 650, 2000000);
+  // 爬上獨牙
+  await pc.evaluate('{ const t = game.town; t.place([252, t.city.map.land(252, 293), 293], 0); }');
+  assert.ok(await tick(pc, 8, { z: 1 }, "p.mode === 'climb'"), '推著崖壁走應該會開始爬');
+  assert.ok(await pc.evaluate("!document.getElementById('breath').hidden"), '爬的時候要看得到體力');
+  await pc.screenshot({ path: `${shots}wild-climb.png` });
+  assert.ok(await tick(pc, 60, { z: 1 }, "(p.stamina < 0.3 && (p.stamina = 1)), p.mode === 'walk' && p.pos[1] > 36"), '應該爬得到頂');
+  // 從頂上跳下去，張開葉翼
+  await pc.evaluate('{ const t = game.town; t.input.yaw = Math.PI * 0.75; }');
+  await tick(pc, 9, { z: 1, sprint: true }, '!p.ground && p.air > 0.6'); await pc.evaluate('game.town.town.step(1 / 60, { x: 0, z: 1, yaw: game.town.input.yaw, pitch: 0, sprint: true, crouch: false, jump: true })');
+  assert.equal(await pc.evaluate('game.town.town.player.mode'), 'glide', '空中按跳躍要張開葉翼');
+  const from = await pc.evaluate('game.town.town.player.pos.slice()'); await tick(pc, 2.5, { z: 1 }); const to = await pc.evaluate('game.town.town.player.pos.slice()');
+  assert.ok(Math.hypot(to[0] - from[0], to[2] - from[2]) > 14, '滑翔應該往前飛');
+  await pc.screenshot({ path: `${shots}wild-glide.png` }); await load(pc, '滑翔', 650, 2000000);
+  // 每一種躲法都找得到根粒
+  const found = await pc.evaluate(async () => {
+    const t = game.town, o = t.outing, log = []; t.setHour(22); t.purse.bag.ration = 9;
+    const GRAINS = o.all, pass = (n) => { for (let i = 0; i < n; i++) { t.advance(0.05, true); o.update(0.05, t.now, t.eye); } };
+    for (const kind of ['stone', 'petal', 'ring', 'bowl', 'glow', 'chime']) {
+      const g = GRAINS.find((q) => q.kind === kind && !o.grains.has(q.id)), before = o.count, go = (p, label) => { t.place([p[0] + 0.9, p[1], p[2] + 0.9], Math.PI / 4, -0.6); t.town.player.pos[1] = t.now.y = p[1]; pass(3); const s = o.spots(t.now).find((q) => q.id.startsWith(g.id) && (!label || q.label === label)); if (!s) { log.push(`${g.id} 沒有可以做的事 ${label ?? ''}`); return; } s.go(); pass(30); };
+      if (kind === 'petal') { for (const p of [g.at, ...g.more]) { t.place([...p], 0); pass(4); } go(g.more.at(-1)); }
+      else if (kind === 'ring') { go(g.more[1], '撿起石頭'); go(g.more[0], '把石頭放回去'); }
+      else if (kind === 'chime') { go(g.at); t.place([...g.more[0]], 0); t.town.player.ground = false; pass(2); }
+      else go(g.at);
+      pass(110); if (o.count !== before + 1) log.push(`${g.id} 沒有找到`);
+    }
+    return log;
+  });
+  assert.deepEqual(found, []);
+  // 居民會說路，走到之後手記會補上
+  const told = await pc.evaluate(() => {
+    const t = game.town, o = t.outing, n = o.state.notes; t.setHour(11); t.place([78, 0, 12], 0);
+    for (const r of t.town.residents.filter((q) => q.id.startsWith('n')).slice(0, 60)) for (let k = 0; k < 4; k++) { t.say(r.id); if (t.telling) { for (let i = 0; i < 9 && t.chat; i++) { t.chat.t = 1; t.nextLine(); } return { more: o.state.notes - n, book: o.journal().length }; } t.chat = null; t.ui.talk('', ''); }
+    return { more: 0, book: 0 };
+  });
+  assert.equal(told.more, 1, '聽完路應該寫進手記'); assert.ok(told.book > 1);
+  await pc.evaluate('{ const t = game.town; t.place([300, t.town.ground.height(300, 158, 99) + 27, 158], 0); t.now.y = t.city.map.land(300, 158); for (let i = 0; i < 80; i++) t.outing.update(0.05, t.now, t.eye); }');
+  assert.ok(await pc.evaluate("game.town.outing.state.places > 0"), '走到望風丘應該記下來');
+  // 馱山獸：從背上被帶著走
+  const ride = await pc.evaluate(() => { const t = game.town, q = t.town.titan, c = Math.cos(q.yaw), s = Math.sin(q.yaw); t.setHour(10); q.rest = 0; t.place([q.x - 4 * s, q.y + 17, q.z - 4 * c], 0); return [q.x, q.z]; });
+  await tick(pc, 12, {}); const rode = await pc.evaluate(() => { const t = game.town, q = t.town.titan, p = t.town.player.pos; return { riding: t.town.riding, moved: [q.x, q.z], off: Math.hypot(p[0] - q.x, p[2] - q.z) }; });
+  assert.ok(rode.riding && rode.off < 9, '站在馱山獸背上要跟著走'); assert.ok(Math.hypot(rode.moved[0] - ride[0], rode.moved[1] - ride[1]) > 2, '馱山獸要在走');
+  await pc.waitForTimeout(400); await pc.screenshot({ path: `${shots}wild-ride.png` }); await load(pc, '獸背上', 650, 2000000);
+  // 路上的事：推車要推三次，賽跑答應了才開始
+  const event = (kind, off, up) => pc.evaluate(([kind, off, up]) => { const t = game.town, H = t.happen; t.setHour(11); H.close(); t.place([262, t.city.map.land(262, 40), 40], 0); t.advance(0.02, true); for (let i = 0; i < 20 && !H.now; i++) H.start(kind); const h = H.now, x = h.x + Math.sin(h.yaw) * off, z = h.z + Math.cos(h.yaw) * off; t.place([x, t.town.ground.height(x, z, 400), z], Math.atan2(-(h.x - x), -(h.z - z)), up); }, [kind, off, up]);
+  await event('stuck', -2.6, -0.3); for (let i = 1; i < 4; i++) { await pc.waitForFunction("game.town.target?.id === 'road' && !game.town.motion"); await pc.keyboard.press('KeyF'); await pc.waitForFunction(`!game.town.happen.now || game.town.happen.now.work >= ${i}`); }
+  await pc.waitForFunction("game.town.happen.now?.stage === 'won'"); assert.ok(await pc.evaluate("game.town.done.has('road')"), '推出推車應該留下紀錄'); await pc.screenshot({ path: `${shots}wild-cart.png` });
+  await event('race', 2.2, 0); await pc.waitForFunction("game.town.target?.id === 'road'"); await pc.keyboard.press('KeyF'); for (let i = 0; i < 60 && await pc.evaluate("game.town.happen.now?.stage !== 'busy'"); i++) { await pc.waitForTimeout(600); if (await pc.evaluate('!!game.town.chat')) await pc.keyboard.press('KeyF'); }
+  await pc.waitForFunction("game.town.happen.now?.stage === 'busy'"); await pc.evaluate('{ const t = game.town, [x, z] = t.happen.now.goal; t.place([x + 1, t.city.map.land(x + 1, z), z], 0); }'); await pc.waitForFunction("game.town.happen.now?.stage === 'won'"); await pc.evaluate('game.town.happen.close(); game.town.happen.next = 999;');
+  // 狼群：先瞪你，再跟著你，然後撲上來；拔劍就在原地打
+  await pc.evaluate(() => { const t = game.town, d = t.prowl.packs.find((q) => q.den.id === 'moss').den; t.setHour(11); t.place([d.x + 60, t.city.map.land(d.x + 60, d.z), d.z], 0); }); await pc.waitForFunction("game.town.prowl.packs.find((q) => q.den.id === 'moss').wolves.length > 0");
+  await pc.evaluate(() => { const t = game.town, k = t.prowl.packs.find((q) => q.den.id === 'moss'), x = k.x + 10, z = k.z; t.place([x, t.city.map.land(x, z), z], Math.PI / 2); }); await pc.waitForFunction("['watch', 'stalk', 'hunt'].includes(game.town.prowl.packs.find((q) => q.den.id === 'moss').mood)");
+  await pc.keyboard.press('KeyR'); await pc.waitForFunction('game.town.prowl.armed'); await pc.evaluate("{ const k = game.town.prowl.packs.find((q) => q.den.id === 'moss'); if (k.mood !== 'hunt') { k.mood = 'stalk'; k.t = 0.1; } }"); await pc.waitForFunction("game.town.prowl.foes > 0", undefined, { timeout: 120000 });
+  await pc.waitForTimeout(1500); await pc.screenshot({ path: `${shots}wild-wolves.png` }); await load(pc, '野外戰鬥', 650, 2000000);
+  await pc.evaluate('game.arena.player.hp = 1; for (const w of game.arena.wolves) w.hp = 1;'); await pc.waitForFunction("game.town.prowl.packs.find((q) => q.den.id === 'moss').mood !== 'hunt' || (game.input.hit(null), game.arena.player.act === 'dead')", undefined, { timeout: 120000, polling: 250 });
+  await pc.evaluate('{ const t = game.town; if (game.arena.player.act !== "dead") { t.prowl.draw(); game.arena.player.act = "dead"; t.fall(); } }'); await pc.waitForFunction('game.arena.player.hp === 60 || game.arena.player.hp > 60', undefined, { timeout: 120000 });
+  assert.ok(await pc.evaluate('!game.town.prowl.armed && game.town.city.outland.camps.some((c) => Math.hypot(c.x - game.town.now.x, c.z - game.town.now.z) < 6)'), '倒下後要在營火邊醒來');
+  // 跳進風井，掉到根底；點亮一盞燈；五盞都亮，北邊的門會開
+  await pc.evaluate('{ const t = game.town; t.setHour(11); t.place([-140, 3, -160], 0); t.town.player.ground = false; }'); await pc.waitForFunction('game.town.town.player.pos[0] > 1200 && game.town.town.player.ground', undefined, { timeout: 120000 });
+  assert.ok(await pc.evaluate('game.town.air.deep > 0.9 && !game.town.wild.root.visible'), '到了根底，地面上的東西要收起來'); await pc.waitForTimeout(600); await pc.screenshot({ path: `${shots}wild-deep.png` }); await load(pc, '根底', 650, 2000000);
+  await pc.evaluate('{ const t = game.town, y = t.city.map.land(1484, 124); t.place([1484, y, 128.2], 0, 0); }'); await pc.waitForFunction("game.town.target?.id === 'l2'"); await pc.keyboard.press('KeyF'); await pc.waitForFunction('game.town.outing.lit.size === 1');
+  await pc.evaluate("for (const i of ['l0', 'l1', 'l3', 'l4']) game.town.outing.lit.add(i); game.town.place([1500, 9, -141], 0, 0);"); await pc.waitForFunction("game.town.target?.id === 'gate'"); await pc.waitForFunction('game.town.deep.glow > 0.98'); await pc.keyboard.press('KeyF'); await pc.waitForFunction('game.town.outing.gate && game.town.town.player.soar === 1'); await pc.waitForTimeout(900); await pc.screenshot({ path: `${shots}wild-pith.png` }); await pc.keyboard.press('Escape');
+  // 順著風回到地面
+  await pc.evaluate("{ const t = game.town; t.place([1415, 90, -62], 0); t.town.player.ground = false; t.town.player.mode = 'glide'; }"); await pc.waitForFunction('game.town.town.player.pos[0] < 1200', undefined, { timeout: 120000 });
+  // 入夜：營火邊有人，根潮會經過
+  const camp = await pc.evaluate(() => { const t = game.town, c = t.city.outland.camps[0]; t.setHour(22.2); t.place([c.x, t.city.map.land(c.x, c.z + 12), c.z + 12], 0, -0.1); for (let i = 0; i < 40; i++) t.advance(0.05, true); return t.town.residents.filter((r) => t.city.outland.camps.some((q) => Math.hypot(q.x - r.pos[0], q.z - r.pos[2]) < 9)).length; });
+  assert.ok(camp >= 4, `夜裡的營火邊應該有人，現在 ${camp} 位`);
+  await pc.evaluate('{ const t = game.town; t.surge = Math.hypot(t.now.x - 130, t.now.z + 462) - 30; t.surgeHour = Math.floor(t.town.hour); }'); await pc.waitForFunction('!!game.town.done.has("tide")', undefined, { timeout: 120000 });
+  await pc.screenshot({ path: `${shots}wild-tide.png` }); await load(pc, '夜裡營火', 650, 2000000);
+  await pc.evaluate("game.town.place([300, game.town.city.map.land(300, 158), 158], 0)"); await pc.keyboard.press('KeyM'); await pc.waitForFunction("!!document.querySelector('#page:not([hidden]) canvas.map')");
+  await pc.waitForTimeout(300); await pc.screenshot({ path: `${shots}wild-map.png` }); await pc.keyboard.press('Escape');
+  await pc.close();
+  const phone = await open({ viewport: { width: 740, height: 340 }, hasTouch: true, isMobile: true });
+  await phone.evaluate('game.town.setHour(12); game.town.toGate(3)'); await phone.waitForTimeout(1200); assert.ok(await phone.locator('#hop').isVisible(), '手機要有跳的按鈕');
+  await phone.screenshot({ path: `${shots}wild-phone.png` });
+  await phone.locator('#hop').tap(); await phone.waitForFunction('!game.town.town.player.ground', undefined, { timeout: 60000 }); await phone.waitForTimeout(900);
+  await phone.locator('#draw').tap(); await phone.waitForFunction('game.town.prowl.armed', undefined, { timeout: 60000 }); assert.ok(await phone.locator('#strike').isVisible(), '拔劍後要看得到揮砍'); await phone.waitForTimeout(500); await phone.screenshot({ path: `${shots}wild-phone-sword.png` });
+  await phone.locator('#draw').tap(); await phone.waitForFunction('!game.town.prowl.armed', undefined, { timeout: 60000 }); await load(phone, '手機在林門外', 480, 900000);
+  await phone.evaluate('{ const t = game.town; t.place([14, t.city.map.land(14, -13), -13], 1.6); }'); await phone.waitForTimeout(1500); await load(phone, '手機在晾衣巷', 480, 1000000); // 這裡量的是連影子一起更新的那一格，比平均重約三成
+  assert.deepEqual(errors, []);
+  console.log('野外試玩通過');
+} finally {
+  await browser.close();
+  await server.close();
+}

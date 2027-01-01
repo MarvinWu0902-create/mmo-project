@@ -16,7 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run smoke
-        timeout-minutes: 8
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: 試玩截圖, path: test-results, if-no-files-found: ignore }

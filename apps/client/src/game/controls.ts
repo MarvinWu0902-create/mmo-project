@@ -24,12 +24,14 @@ export class Controls {
       if (!e.repeat) this.press(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
+    document.addEventListener('pointerlockchange', () => this.changed());
+    document.addEventListener('pointerlockerror', () => { this.asking = false; });
     addEventListener('blur', () => this.clear());
     addEventListener('mousedown', (e) => {
       if (!this.enabled || this.touch || (e.target as HTMLElement).closest('button, dialog')) return;
       if (e.button === 0) this.hit(this.recent());
       this.press(`Mouse${e.button}`);
-      if (!this.locked) { this.dragging = true; void this.lock(); }
+      if (!this.locked) { this.dragging = true; this.lock(); }
     });
     addEventListener('mouseup', (e) => { this.down.delete(`Mouse${e.button}`); this.dragging = false; });
     addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
@@ -42,9 +44,29 @@ export class Controls {
   }
 
   get locked(): boolean { return document.pointerLockElement === this.canvas; }
-  async lock(): Promise<void> {
-    if (this.touch || this.locked) return;
-    try { await this.canvas.requestPointerLock(); } catch { /* 無法鎖定時改用按住拖曳轉向 */ }
+  // 滑鼠鎖定：want 為遊戲想要的狀態，asking 為請求還在路上，leaving 為遊戲自己正在放開。
+  // 瀏覽器的通知可能晚到或合併，所以只有「想要鎖著、也沒有在處理」卻被放開時，才是玩家按了 Esc。
+  private want = false; private asking = false; private leaving = false;
+  /** 玩家自己放開滑鼠。 */
+  onLost: () => void = () => {};
+  lock(): void {
+    if (this.touch) return;
+    this.want = true;
+    if (!this.locked && !this.asking && !this.leaving) this.ask();
+  }
+  unlock(): void {
+    this.want = false;
+    if (this.locked) { this.leaving = true; document.exitPointerLock(); }
+  }
+  private ask(): void {
+    this.asking = true;
+    const fail = () => { this.asking = false; };   // 無法鎖定時改用按住拖曳轉向
+    try { void Promise.resolve(this.canvas.requestPointerLock() as unknown).catch(fail); } catch { fail(); }
+  }
+  private changed(): void {
+    if (this.locked) { this.asking = false; if (!this.want) this.unlock(); return; }
+    if (this.leaving) { this.leaving = false; if (this.want && !this.asking) this.ask(); return; }
+    if (this.want && !this.asking) { this.want = false; this.onLost(); }
   }
   clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
 
@@ -92,7 +114,7 @@ export class Controls {
       const d = direction(dx, dy, 18);
       if (d) { sent = true; this.hit(d); }
     }, () => { if (!sent) this.hit(null); sent = false; });
-    for (const b of root.querySelectorAll<HTMLElement>('[data-hold]')) {
+    for (const b of document.querySelectorAll<HTMLElement>('[data-hold]')) {
       const a = b.dataset.hold as Action;
       drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a]); });
     }
@@ -118,9 +140,9 @@ export class Controls {
     };
   }
   /** 街角用的輸入：走動，以及是否按了互動。滑鼠左鍵也算。 */
-  stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean } {
+  stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean; /** 只算互動鍵，不算左鍵。 */ key: boolean; draw: boolean } {
     const r = this.read();
-    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump, use: this.attack !== null || this.pulse.has(this.set.keys.use) };
+    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || r.dodge, use: this.attack !== null || this.pulse.has(this.set.keys.use), key: this.pulse.has(this.set.keys.use), draw: this.pulse.has(this.set.keys.draw) };
   }
   /** 一個規則步驟用掉後，清除單次按鍵。 */
   used(): void { this.attack = null; this.pulse.clear(); }

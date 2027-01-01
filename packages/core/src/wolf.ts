@@ -1,8 +1,10 @@
-import { height, walk } from './field.ts';
+import { FIELD, type Terrain } from './field.ts';
 import type { Rng } from './rng.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 
-export type WolfState = 'enter' | 'circle' | 'feint' | 'crouch' | 'leap' | 'land' | 'close' | 'bite' | 'hurt' | 'broken' | 'retreat' | 'dead';
+export type WolfState = 'enter' | 'circle' | 'feint' | 'crouch' | 'leap' | 'land' | 'close' | 'bite' | 'hurt' | 'broken' | 'retreat' | 'dead'
+  // 沒有戰鬥時
+  | 'idle' | 'walk' | 'trot' | 'alert' | 'howl' | 'lie';
 
 /** 所有攻擊都要先給玩家看得見、來得及反應的預告。 */
 export const TELL = { leap: 0.58, bite: 0.42, behind: 1.35 };
@@ -32,8 +34,11 @@ export class Wolf {
   private v: [number, number] = [0, 0];
   private push: [number, number] = [0, 0];
 
-  constructor(readonly id: number, x: number, z: number, readonly max: number, private readonly rng: Rng) {
-    this.pos = [x, height(x, z), z];
+  /** 體型倍率與名字；老狼比較大。 */
+  slope = 0; size = 1; name = '鬃尾狼';
+
+  constructor(readonly id: number, x: number, z: number, readonly max: number, private readonly rng: Rng, private readonly land: Terrain = FIELD) {
+    this.pos = [x, land.height(x, z), z];
     this.hp = max;
     this.side = rng.next() < 0.5 ? -1 : 1;
     this.wait = rng.range(0.5, 1.2);
@@ -48,7 +53,7 @@ export class Wolf {
     const [x, z] = this.forward;
     const low = { crouch: 0.2, bite: 0.1, land: 0.16, circle: 0.07, broken: 0.2 }[this.state as string] ?? 0;
     const y = this.pos[1] + this.air - low;
-    const at = (f: number, h: number): V3 => [this.pos[0] + x * f * SCALE, y + h * SCALE, this.pos[2] + z * f * SCALE];
+    const k = SCALE * this.size, at = (f: number, h: number): V3 => [this.pos[0] + x * f * k, y + h * k, this.pos[2] + z * f * k];
     const nod = this.state === 'broken' ? -0.3 : this.state === 'crouch' || this.state === 'land' ? -0.14 : 0;
     return { a: at(-0.5, 0.74), b: at(0.34, 0.74), head: at(0.72, 0.98 + nod) };
   }
@@ -148,11 +153,26 @@ export class Wolf {
     vx += this.push[0]; vz += this.push[1];
     const f = Math.exp(-7 * dt);
     this.push = [this.push[0] * f, this.push[1] * f];
-    const [x, z] = walk(this.pos[0], this.pos[2], vx * dt, vz * dt, 0.42, height(this.pos[0], this.pos[2]), 0.26);
-    this.speed = Math.hypot(x - this.pos[0], z - this.pos[2]) / dt;
-    this.pos = [x, height(x, z), z];
+    this.move(vx * dt, vz * dt, dt);
     return out;
   }
+  private move(dx: number, dz: number, dt: number): void {
+    const y = this.pos[1], [x, z] = this.land.walk(this.pos[0], this.pos[2], dx, dz, 0.42, y, 0.26);
+    this.speed = Math.hypot(x - this.pos[0], z - this.pos[2]) / dt;
+    this.pos = [x, this.land.height(x, z, y + 0.6), z];
+    // 身體順著坡度前後傾
+    const [fx, fz] = this.forward, a = this.land.height(x + fx * 0.5, z + fz * 0.5, this.pos[1] + 0.6), b = this.land.height(x - fx * 0.5, z - fz * 0.5, this.pos[1] + 0.6);
+    this.slope += (clamp(a - b, -0.9, 0.9) - this.slope) * Math.min(1, dt * 8);
+  }
+  /** 沒有戰鬥時走向一個地方。回傳剩下的距離。 */
+  stroll(dt: number, x: number, z: number, pace: number): number {
+    this.t += dt; const dx = x - this.pos[0], dz = z - this.pos[2], d = Math.hypot(dx, dz);
+    if (d > 0.1) this.yaw += clamp(turn(this.yaw, Math.atan2(dx, dz)), -3.4 * dt, 3.4 * dt);
+    const [fx, fz] = this.forward, v = Math.min(pace, d * 2); this.move(fx * v * dt, fz * v * dt, dt);
+    return d;
+  }
+  /** 原地轉向某處。 */
+  look(dt: number, x: number, z: number): void { this.t += dt; this.speed = 0; this.yaw += clamp(turn(this.yaw, Math.atan2(x - this.pos[0], z - this.pos[2])), -3 * dt, 3 * dt); }
 
   private rest(): void { this.to('circle'); this.wait = this.rng.range(0.45, 1.35); }
 

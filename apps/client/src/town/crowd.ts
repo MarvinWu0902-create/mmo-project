@@ -7,6 +7,8 @@ import { hat, shape } from './gear.ts';
 import { wear } from './wear.ts';
 import { beat, Person, type Props } from './person.ts';
 
+/** 遠處最多同時畫幾個人。 */
+const CAP = 320;
 const LOOKS = ['heling', 'climber', 'shiqiu', 'azhen', 'youan', 'shizhu', 'muchuan', 'dengsui', 'zhudan', 'yadou'];
 const MOOD: Record<string, number> = { warm: 1, grumpy: 6, shy: 7, chatty: 2, dreamy: 0 };
 
@@ -14,7 +16,7 @@ const MOOD: Record<string, number> = { warm: 1, grumpy: 6, shy: 7, chatty: 2, dr
 export class Crowd {
   readonly live = new Map<string, Person>();
   private readonly idle = new Map<string, Person>();
-  private readonly figures: THREE.InstancedMesh[][] = [];
+  private batch!: THREE.BatchedMesh; private geos: number[][] = []; private readonly slots: number[] = []; private used = 0;
   private readonly who = new Map<string, Citizen>();
   private readonly named = new Map<string, Citizen>();
   private t = 0; private frame = 0;
@@ -24,20 +26,13 @@ export class Crowd {
     for (const c of people) this.who.set(c.id, c);
     // 有名字的五位住在街角，遠看時也用人影
     for (const id of ['heling', 'muchuan', 'zhudan', 'yadou', 'azhen']) this.named.set(id, { id, look: id, hair: 0, tint: '#ffffff', life: { tall: id === 'yadou' ? 1.16 : 1.72 } } as unknown as Citizen);
-    for (const id of LOOKS) {
-      const row: THREE.InstancedMesh[] = [];
-      for (let k = 0; k < 5; k++) {
-        let geo: THREE.BufferGeometry | null = null;
-        figures.scene.getObjectByName(`${id}-${k}`)!.traverse((o) => { if ((o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; });
-        const m = new THREE.InstancedMesh(geo!, many.toon, 60);
-        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(180).fill(1), 3);
-        m.count = 0; m.frustumCulled = false; 
-        scene.add(m); row.push(m);
-      }
-      this.figures.push(row);
-    }
+    // 十種體型 × 五格姿勢放進同一批，只算一次繪製
+    const shapes = LOOKS.map((id) => Array.from({ length: 5 }, (_, k) => { let geo: THREE.BufferGeometry | null = null; figures.scene.getObjectByName(`${id}-${k}`)!.traverse((o) => { if ((o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; }); return geo! as THREE.BufferGeometry; })), flat = shapes.flat();
+    const b = (this.batch = new THREE.BatchedMesh(CAP, flat.reduce((a, g) => a + g.getAttribute('position').count, 0), flat.reduce((a, g) => a + (g.index?.count ?? 0), 0), many.toon)); b.frustumCulled = false; b.perObjectFrustumCulled = false; b.sortObjects = false; scene.add(b);
+    this.geos = shapes.map((row) => row.map((g) => b.addGeometry(g)));
+    for (let n = 0; n < CAP; n++) { const q = b.addInstance(this.geos[0]![0]!); b.setVisibleAt(q, false); b.setColorAt(q, new THREE.Color('#ffffff')); this.slots.push(q); }
     // 遠處的人共用一個影子，自己不另外投影
-    if (!low) { const m = this.shade = new THREE.InstancedMesh(this.figures[0]![4]!.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 90); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); }
+    if (!low) { const m = this.shade = new THREE.InstancedMesh(shapes[0]![4]!, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 90); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); }
   }
   detail = 1;
   private shade: THREE.InstancedMesh | null = null;
@@ -121,21 +116,22 @@ export class Crowd {
     // 遠處的人影
     if (!this.brollies.length) for (let i = 0; i < 3; i++) { const g = (shape((q) => { const c = ['#b9482f', '#2f7f7a', '#d8a03a'][i]!; q.tube([[0, 1.1, 0], [0, 2.1, 0]], 0.014, '#8a6142', 4); q.lathe([[0.62, 1.84], [0.36, 2.02], [0.001, 2.11]], (_, j) => (j % 2 ? c : '#f0e0c0'), 10); q.lathe([[0.001, 2.05], [0.62, 1.83]], '#4a3a3a', 10); }, 1, false).children[0] as THREE.Mesh).geometry, m = new THREE.InstancedMesh(g, many.toon, 70); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.brollies.push(m); }
     for (const m of this.brollies) m.count = 0;
-    for (const row of this.figures) for (const m of row) m.count = 0;
+    const before = this.used; this.used = 0;
     if (this.shade) this.shade.count = 0;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     for (const { r, c, d } of [...list, ...distant]) {
       if (this.live.has(r.id) || d < 2) continue;
-      const walk = r.speed > 0.2, k = walk ? Math.floor(this.t * 4 * (r.speed / 0.86) / (c.life.tall / 1.66) + c.hair) % 4 : 4, m = this.figures[LOOKS.indexOf(c.look)]![k]!;
-      if (m.count >= 60) continue;
+      const walk = r.speed > 0.2, k = walk ? Math.floor(this.t * 4 * (r.speed / 0.86) / (c.life.tall / 1.66) + c.hair) % 4 : 4, geo = this.geos[LOOKS.indexOf(c.look)]![k]!;
+      if (this.used >= CAP) break;
       const sit = r.seated || r.act === 'listen' || r.act === 'crouch' ? 0.42 : 0;
       M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1));
       if (this.shade && d < 24 && this.shade.count < 90) this.shade.setMatrixAt(this.shade.count++, M);
-      m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); m.count++;
+      const slot = this.slots[this.used++]!; this.batch.setGeometryIdAt(slot, geo); this.batch.setMatrixAt(slot, M); this.batch.setColorAt(slot, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); this.batch.setVisibleAt(slot, true);
       if (town.rain > 0.2 && r.brolly && !sit && r.act !== 'shelter' && !r.hauling && !town.roomAt(r.pos[0], r.pos[2], r.pos[1])) { const u = this.brollies[c.hair % 3]!; if (u.count < 70) { M.compose(P.set(r.pos[0] - Math.cos(r.yaw) * 0.1, r.pos[1] + (c.life.tall - 1.66), r.pos[2] + Math.sin(r.yaw) * 0.1), Q, S); u.setMatrixAt(u.count++, M); } }
     }
     if (this.shade) { this.shade.visible = this.shade.count > 0; this.shade.instanceMatrix.needsUpdate = true; }
     for (const m of this.brollies) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
-    for (const row of this.figures) for (const m of row) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } }
+    for (let n = this.used; n < before; n++) this.batch.setVisibleAt(this.slots[n]!, false);
+    this.batch.visible = this.used > 0;
   }
 }

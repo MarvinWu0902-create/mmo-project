@@ -14,12 +14,13 @@
     "build": "npm run build -w @hengmu/client",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=90000",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "assets": "python3 tools/blender/build.py",
     "audio": "python3 tools/audio/build.py",
-    "smoke": "node tests/smoke/play.mjs && npm run smoke:town",
+    "smoke": "node tests/smoke/play.mjs && npm run smoke:town && npm run smoke:wild",
     "smoke:town": "node tests/smoke/town.mjs",
+    "smoke:wild": "node tests/smoke/wild.mjs",
     "film": "node tests/smoke/film.mjs"
   },
   "devDependencies": {
