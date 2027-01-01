@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>恆木戰鬥測試場</title>
+<meta name="claude:search" content="原創第一人稱劍術遊戲《恆木》的戰鬥測試場。玩家揮劍、格擋、彈反、閃避並蓄力發動劍技，對抗一波波鬃尾狼，也能在練習場打木樁。支援鍵盤滑鼠與手機觸控，畫面為手繪卡通風格。">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;600&display=swap">
+<link rel="stylesheet" href="/src/game/style.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud" hidden>
+  <i id="dot"></i>
+  <div id="foe"><b id="foeName">鬃尾狼</b><span class="bar"><i id="foeHp"></i></span></div>
+  <p id="tip" role="status"></p>
+  <p id="call" aria-live="polite"></p>
+  <div id="me"><span class="bar hp"><i id="hp"></i></span><span class="bar st"><i id="st"></i></span></div>
+  <div id="arts"><span id="dawnIcon" class="art"><i></i><b>曦斬</b><small></small></span><span id="galeIcon" class="art"><i></i><b>橫嵐</b><small></small></span></div>
+  <p id="tally"></p>
+  <i id="arrowL" class="arrow"></i><i id="arrowR" class="arrow"></i>
+  <div id="hurt"></div>
+  <button id="stop" type="button">暫停</button>
+</div>
+<div id="touch" hidden>
+  <div id="look"></div>
+  <div id="pad"><i id="knob"></i></div>
+  <div id="keys">
+    <button type="button" data-hold="gale">橫嵐</button>
+    <button type="button" data-hold="dawn">曦斬</button>
+    <button type="button" data-hold="dodge">閃避</button>
+    <button type="button" data-hold="block" class="big">格擋</button>
+    <button type="button" id="strike" class="big">揮砍</button>
+  </div>
+</div>
+<main id="menu">
+  <div id="panel">
+    <h1 id="title">恆木</h1>
+    <p id="lead">戰鬥測試場</p>
+    <div id="body"><p id="wait" role="status">正在載入</p></div>
+  </div>
+</main>
+<noscript>這個遊戲需要 JavaScript。</noscript>
+<script type="module" src="/src/game/main.ts"></script>
+</body>
+</html>

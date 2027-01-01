@@ -14,7 +14,7 @@ export class Sound {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.8;
+      this.master.gain.value = this.level;
       this.master.connect(this.ctx.destination);
     }
     void this.ctx.resume();
@@ -34,13 +34,23 @@ export class Sound {
     return p;
   }
 
-  async play(name: string, gain = 1): Promise<void> {
+  set volume(v: number) { this.level = v; if (this.master) this.master.gain.value = v; }
+  private level = 0.8;
+
+  /** 開始遊戲時先載好，打中的瞬間才不會延遲。 */
+  async warm(names: string[]): Promise<void> { await Promise.all(names.map((n) => this.load(n))); }
+  hush(stop: boolean): void { if (this.ctx) void (stop ? this.ctx.suspend() : this.ctx.resume()); }
+
+  /** pan 為左右位置，-1 到 1；rate 改變音高，連續播放才不會單調。 */
+  async play(name: string, gain = 1, pan = 0, rate = 1): Promise<void> {
     const ctx = this.ready();
     const src = ctx.createBufferSource();
     src.buffer = await this.load(name);
+    src.playbackRate.value = rate;
     const g = ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(this.master!);
+    if (pan) src.connect(g).connect(new StereoPannerNode(ctx, { pan })).connect(this.master!);
+    else src.connect(g).connect(this.master!);
     src.start();
   }
 

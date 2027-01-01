@@ -25,16 +25,21 @@ export function setOutline(distance: number, scale = 1): void {
   outlineWidth.value = distance * 0.0016 * scale;
 }
 
-function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
+export function toon(map?: THREE.Texture): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: steps, ...(map ? { map, transparent: true } : {}) });
+  // 受擊時閃白，每個材質各自控制
+  const flash = { value: 0 };
+  m.userData.flash = flash;
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = rim;
+    s.uniforms.uFlash = flash;
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform float uFlash;')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
         outgoingLight += uRim * diffuseColor.rgb * smoothstep(0.58, 0.74, edge) * up * 0.55;
+        outgoingLight = mix(outgoingLight, vec3(1.0, 0.86, 0.6), uFlash);
         #include <opaque_fragment>`);
   };
   return m;
@@ -67,8 +72,9 @@ function line(): THREE.MeshBasicMaterial {
 
 const shared = { toon: toon(), glow: glowing(), line: line() };
 
-/** 把載入的模型換成共同畫風。faces 提供臉部貼圖，hair 為髮色。 */
-export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE.Texture>; hair?: string } = {}): void {
+/** 把載入的模型換成共同畫風。faces 提供臉部貼圖，hair 為髮色，own 則使用獨立材質以便閃白。 */
+export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE.Texture>; hair?: string; own?: boolean } = {}): THREE.MeshToonMaterial | undefined {
+  const mine = opts.own ? toon() : undefined;
   const found: THREE.Mesh[] = [];
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) found.push(o as THREE.Mesh); });
   for (const mesh of found) {
@@ -79,7 +85,7 @@ export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE
       mesh.renderOrder = 2;
       continue;
     }
-    mesh.material = tag === 'glow' ? shared.glow : shared.toon;
+    mesh.material = tag === 'glow' ? shared.glow : mine ?? shared.toon;
     if (tag === 'hair') {
       const m = toon();
       m.color.set(opts.hair ?? '#6a4436');
@@ -101,4 +107,21 @@ export function dress(root: THREE.Object3D, opts: { faces?: Record<string, THREE
     shell.frustumCulled = false;
     mesh.add(shell);
   }
+  return mine;
+}
+
+/** 由程式產生的場景物件：上色並加描邊。 */
+export function solid(geo: THREE.BufferGeometry, color: string, outline = true): THREE.Mesh {
+  paint(geo, color);
+  const mesh = new THREE.Mesh(geo, shared.toon);
+  mesh.castShadow = mesh.receiveShadow = true;
+  if (outline) mesh.add(new THREE.Mesh(geo, shared.line));
+  return mesh;
+}
+
+export function paint(geo: THREE.BufferGeometry, color: string): void {
+  const c = new THREE.Color(color), n = geo.getAttribute('position').count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
 }
