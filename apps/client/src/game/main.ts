@@ -26,6 +26,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let arena = new Arena('practice', 1);
 let mode: Mode = 'practice';
 let phase: 'load' | 'menu' | 'play' | 'pause' | 'dead' = 'load';
+/** 滑鼠是遊戲自己放開的（打開清單、選單），不是玩家按了 Esc。慢的機器上通知會晚到，所以要記著。 */
+let freed = false;
+const free = (): void => { if (document.pointerLockElement) freed = true; document.exitPointerLock?.(); };
 const meadow = new THREE.Group();
 /** 目前在草原測試場，還是餘燈街角。 */
 let place: 'field' | 'town' = 'field';
@@ -139,7 +142,7 @@ function sheet(title: string, nodes: HTMLElement[]): () => void {
   reading = true;
   input.enabled = false; input.clear();
   sheetAt = performance.now();
-  document.exitPointerLock?.();
+  free();
   $('pageTitle').textContent = title;
   $('pageText').replaceChildren(...nodes);
   $('page').hidden = false;
@@ -201,10 +204,10 @@ function pause(): void {
   if (phase !== 'play') return;
   phase = 'pause';
   input.enabled = false; input.clear();
-  document.exitPointerLock?.();
+  free();
   if (place === 'town') menuTown(); else menuPause();
 }
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && (phase !== 'play' || reading)) { document.exitPointerLock(); return; } if (!input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { freed = false; if (phase !== 'play' || reading) free(); return; } if (!freed && !input.locked && phase === 'play' && !input.touch && !reading && performance.now() - sheetAt > 900) pause(); freed = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.hush(true); } else sound.hush(false); });
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause(); });
 $('stop').onclick = pause;
@@ -246,7 +249,7 @@ function menuPause(): void {
 function menuDead(): void {
   phase = 'dead';
   input.enabled = false; input.clear();
-  document.exitPointerLock?.();
+  free();
   const s = arena.score, most = Object.entries(hurtBy).sort((a, b) => b[1] - a[1])[0];
   const n = most?.[1] ?? 0;
   const advice = most?.[0] === 'leap' ? `撲擊命中你 ${n} 次。狼壓低身體時地面會出現路線，變紅代表方向已鎖定，這時往側邊閃。`
