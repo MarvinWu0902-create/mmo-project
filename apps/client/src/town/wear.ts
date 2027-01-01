@@ -22,7 +22,7 @@ export function wear(c: Citizen, body: THREE.Object3D): void {
   /** 某個高度的身體前緣、後緣與半寬，不含手臂。 */
   const ring = (at: number): Ring => { let f = 0.06, b = -0.06, h = 0.08; for (const q of verts) if (Math.abs(q[1] - at) < 0.04 * k && Math.abs(q[0]) < 0.17 * k) { f = Math.max(f, q[2]); b = Math.min(b, q[2]); h = Math.max(h, Math.abs(q[0])); } return { f, b, h }; };
   const round = (q: Ring, a: number, yy: number, up = 0.012): V => { const s = Math.sin(a), o = Math.cos(a); return [s * (q.h + up), yy, (q.f + q.b) / 2 + o * ((q.f - q.b) / 2 + up)]; };
-  const put = (b: string, make: (m: Mason) => void) => { const g = shape(make, 3, false); body.add(g); g.updateMatrixWorld(true); bone[b]!.attach(g); };
+  const put = (b: string, make: (m: Mason) => void) => { const g = shape(make, 3, false); g.traverse((o) => { o.castShadow = false; }); body.add(g); g.updateMatrixWorld(true); bone[b]!.attach(g); };
   const two = (m: Mason, pts: V[], color: string, sway?: number[]) => { m.face(pts, color, 0, 'toon', sway); m.face([...pts].reverse(), mix(color, '#201820', 0.25), 0, 'toon', sway && [...sway].reverse()); };
   const kid = c.job === 'child', cloth = r.pick(CLOTH), cloth2 = mix(r.pick(CLOTH), '#f0e0c0', 0.3), hide = r.pick(LEATHER), man = MEN.includes(c.look), old = c.job === 'elder';
 

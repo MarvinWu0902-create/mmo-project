@@ -31,13 +31,16 @@ export class Crowd {
         figures.scene.getObjectByName(`${id}-${k}`)!.traverse((o) => { if ((o as THREE.Mesh).isMesh) geo = (o as THREE.Mesh).geometry; });
         const m = new THREE.InstancedMesh(geo!, many.toon, 60);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(180).fill(1), 3);
-        m.count = 0; m.frustumCulled = false; m.castShadow = !low;
+        m.count = 0; m.frustumCulled = false; 
         scene.add(m); row.push(m);
       }
       this.figures.push(row);
     }
+    // 遠處的人共用一個影子，自己不另外投影
+    if (!low) { const m = this.shade = new THREE.InstancedMesh(this.figures[0]![4]!.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 90); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); }
   }
   detail = 1;
+  private shade: THREE.InstancedMesh | null = null;
   /** 遠處的傘。 */
   private brollies: THREE.InstancedMesh[] = [];
   wave(id: string): void { this.waves.set(id, 1.9); }
@@ -119,6 +122,7 @@ export class Crowd {
     if (!this.brollies.length) for (let i = 0; i < 3; i++) { const g = (shape((q) => { const c = ['#b9482f', '#2f7f7a', '#d8a03a'][i]!; q.tube([[0, 1.1, 0], [0, 2.1, 0]], 0.014, '#8a6142', 4); q.lathe([[0.62, 1.84], [0.36, 2.02], [0.001, 2.11]], (_, j) => (j % 2 ? c : '#f0e0c0'), 10); q.lathe([[0.001, 2.05], [0.62, 1.83]], '#4a3a3a', 10); }, 1, false).children[0] as THREE.Mesh).geometry, m = new THREE.InstancedMesh(g, many.toon, 70); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.brollies.push(m); }
     for (const m of this.brollies) m.count = 0;
     for (const row of this.figures) for (const m of row) m.count = 0;
+    if (this.shade) this.shade.count = 0;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     for (const { r, c, d } of [...list, ...distant]) {
       if (this.live.has(r.id) || d < 2) continue;
@@ -126,9 +130,11 @@ export class Crowd {
       if (m.count >= 60) continue;
       const sit = r.seated || r.act === 'listen' || r.act === 'crouch' ? 0.42 : 0;
       M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1));
+      if (this.shade && d < 24 && this.shade.count < 90) this.shade.setMatrixAt(this.shade.count++, M);
       m.setMatrixAt(m.count, M); m.setColorAt(m.count, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); m.count++;
       if (town.rain > 0.2 && r.brolly && !sit && r.act !== 'shelter' && !r.hauling && !town.roomAt(r.pos[0], r.pos[2], r.pos[1])) { const u = this.brollies[c.hair % 3]!; if (u.count < 70) { M.compose(P.set(r.pos[0] - Math.cos(r.yaw) * 0.1, r.pos[1] + (c.life.tall - 1.66), r.pos[2] + Math.sin(r.yaw) * 0.1), Q, S); u.setMatrixAt(u.count++, M); } }
     }
+    if (this.shade) { this.shade.visible = this.shade.count > 0; this.shade.instanceMatrix.needsUpdate = true; }
     for (const m of this.brollies) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     for (const row of this.figures) for (const m of row) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; } }
   }
