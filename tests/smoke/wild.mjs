@@ -107,6 +107,7 @@ try {
   await phone.evaluate('game.town.setHour(12); game.town.toGate(3)'); await phone.waitForTimeout(1200); assert.ok(await phone.locator('#hop').isVisible(), '手機要有跳的按鈕');
   await phone.screenshot({ path: `${shots}wild-phone.png` });
   await phone.locator('#hop').tap(); await phone.waitForFunction('!game.town.town.player.ground', undefined, { timeout: 60000 }); await phone.waitForTimeout(900);
+  await phone.locator('#duck').tap(); await phone.waitForFunction('game.town.town.player.crouched > 0.9', undefined, { timeout: 60000 }); await phone.locator('#duck').tap(); await phone.waitForFunction('game.town.town.player.crouched < 0.1', undefined, { timeout: 60000 });
   await phone.locator('#draw').tap(); await phone.waitForFunction('game.town.prowl.armed', undefined, { timeout: 60000 }); assert.ok(await phone.locator('#strike').isVisible(), '拔劍後要看得到揮砍'); await phone.waitForTimeout(500); await phone.screenshot({ path: `${shots}wild-phone-sword.png` });
   await phone.locator('#draw').tap(); await phone.waitForFunction('!game.town.prowl.armed', undefined, { timeout: 60000 }); await load(phone, '手機在林門外', 480, 900000);
   await phone.evaluate('{ const t = game.town; t.place([14, t.city.map.land(14, -13), -13], 1.6); }'); await phone.waitForTimeout(1500); await load(phone, '手機在晾衣巷', 480, 1000000); // 這裡量的是連影子一起更新的那一格，比平均重約三成

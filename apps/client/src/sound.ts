@@ -54,6 +54,14 @@ export class Sound {
     src.start();
   }
 
+  /** 配樂的單音：pitch 為半音，0 是 D4；at 為幾秒後。太高或太低時換成相近的八度，音色才不會走樣。 */
+  async note(voice: string, pitch: number, gain: number, at: number, pan: number): Promise<void> {
+    const ctx = this.ready(), when = ctx.currentTime + at, buffer = await this.load(`note-${voice}`);
+    const src = new AudioBufferSourceNode(ctx, { buffer, playbackRate: 2 ** ((pitch + (voice === 'low' ? 12 : 0)) / 12) });
+    src.connect(new GainNode(ctx, { gain })).connect(new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, pan)) })).connect(this.master!);
+    src.start(Math.max(when, ctx.currentTime));
+  }
+
   // ---- 空間聲音 ----
   private space?: { out: GainNode; outCut: BiquadFilterNode; room: GainNode; roomCut: BiquadFilterNode; echo: GainNode };
   private buses() {
@@ -103,7 +111,7 @@ export class Sound {
   }
 
   /** 三層配樂同時播放，只改變各層音量，切換時節拍不會跑掉。 */
-  async music(mode: '關' | '探索' | '戰鬥' | '街角'): Promise<void> {
+  async music(mode: '關' | '探索' | '戰鬥' | '街角' | '野外'): Promise<void> {
     const ctx = this.ready();
     if (!this.layers && mode !== '關') {
       this.starting ??= (async () => {
@@ -128,7 +136,7 @@ export class Sound {
       await this.starting;
     }
     if (!this.layers) return;
-    const level = { 關: [0, 0, 0], 探索: [0.55, 0.42, 0], 戰鬥: [0.3, 0.22, 0.75], 街角: [0.17, 0.05, 0] }[mode];
+    const level = { 關: [0, 0, 0], 探索: [0.55, 0.42, 0], 戰鬥: [0.3, 0.22, 0.75], 街角: [0.17, 0.05, 0], 野外: [0, 0, 0] }[mode];
     Object.values(this.layers).forEach((g, i) => g.gain.setTargetAtTime(level[i]!, ctx.currentTime, 0.45));
   }
 }

@@ -68,7 +68,7 @@ export class Controls {
     if (this.leaving) { this.leaving = false; if (this.want && !this.asking) this.ask(); return; }
     if (this.want && !this.asking) { this.want = false; this.onLost(); }
   }
-  clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
+  clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); for (const b of document.querySelectorAll('[data-toggle]')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
 
   private press(code: string): void { this.down.add(code); this.pulse.add(code); }
 
@@ -114,6 +114,8 @@ export class Controls {
       const d = direction(dx, dy, 18);
       if (d) { sent = true; this.hit(d); }
     }, () => { if (!sent) this.hit(null); sent = false; });
+    // 蹲是切換的：手指還要忙著走路和看
+    for (const b of document.querySelectorAll<HTMLElement>('[data-toggle]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const a = b.dataset.toggle as Action, on = !this.held.has(a); if (on) this.held.add(a); else this.held.delete(a); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     for (const b of document.querySelectorAll<HTMLElement>('[data-hold]')) {
       const a = b.dataset.hold as Action;
       drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a]); });
