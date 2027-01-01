@@ -216,6 +216,8 @@ export function paint(geo: THREE.BufferGeometry, color: string): void {
 
 const HASH = 'float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }';
 /** 鋪面的花樣直接在著色器裡算，再大的城也不佔模型面數。 */
+/** 平滑的雜訊，草地與泥土用，不會出現方格。 */
+const SOFT = 'float soft(vec2 p) { vec2 c = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(c), hh(c + vec2(1.0, 0.0)), f.x), mix(hh(c + vec2(0.0, 1.0)), hh(c + vec2(1.0, 1.0)), f.x), f.y); }';
 const PAVE: Record<string, string> = {
   cobble: `{ vec2 g = vAt.xz; float row = floor(g.y / 0.27); float w = 0.31 + 0.13 * hh(vec2(row, 3.0)); float off = hh(vec2(row, 7.0)) * 4.0; float col = floor((g.x + off) / w); vec2 f = vec2(fract((g.x + off) / w) * w, fract(g.y / 0.27) * 0.27);
     float id = hh(vec2(col, row)); vec2 e = min(f, vec2(w, 0.27) - f); float gap = smoothstep(0.01, 0.026, min(e.x, e.y) - 0.008 * hh(vec2(row, col)));
@@ -223,8 +225,8 @@ const PAVE: Record<string, string> = {
     diffuseColor.rgb = mix(mix(vec3(0.15, 0.11, 0.09), stone, gap), vec3(0.30, 0.238, 0.178), far); }`,
   flag: `{ vec2 g = vAt.xz; vec2 c = floor(g / 1.1); vec2 f = fract(g / 1.1); float id = hh(c); if (id > 0.6) { f = fract(f * 2.0); c += floor(fract(g / 1.1) * 2.0) * 0.37; } vec2 e = min(f, 1.0 - f); float gap = smoothstep(0.012, 0.035, min(e.x, e.y));
     float far = smoothstep(12.0, 38.0, distance(vAt, cameraPosition)); vec3 stone = mix(vec3(0.38, 0.31, 0.22), vec3(0.285, 0.25, 0.23), hh(c + 2.0)); diffuseColor.rgb = mix(mix(vec3(0.19, 0.14, 0.11), stone, gap), vec3(0.33, 0.275, 0.21), far); }`,
-  dirt: '{ float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); diffuseColor.rgb = mix(vec3(0.33, 0.23, 0.14), vec3(0.40, 0.29, 0.185), 0.5 + 0.5 * n) * (0.94 + 0.12 * hh(floor(vAt.xz * 7.0))); }',
-  grass: '{ float n = sin(vAt.x * 0.9 + sin(vAt.z * 0.7) * 2.0) * sin(vAt.z * 1.1 + sin(vAt.x * 0.5) * 2.0); diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.09), vec3(0.33, 0.31, 0.12), 0.5 + 0.5 * n) * (0.9 + 0.2 * hh(floor(vAt.xz * 5.0))); }',
+  dirt: '{ float n = sin(vAt.x * 1.7 + sin(vAt.z * 1.1) * 2.0) * sin(vAt.z * 1.9 + sin(vAt.x * 0.7) * 2.0); diffuseColor.rgb = mix(vec3(0.33, 0.23, 0.14), vec3(0.40, 0.29, 0.185), 0.5 + 0.5 * n) * (0.93 + 0.08 * soft(vAt.xz * 5.0) + 0.06 * soft(vAt.xz * 21.0)); }',
+  grass: '{ float n = sin(vAt.x * 0.9 + sin(vAt.z * 0.7) * 2.0) * sin(vAt.z * 1.1 + sin(vAt.x * 0.5) * 2.0); diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.09), vec3(0.33, 0.31, 0.12), 0.5 + 0.5 * n) * (0.9 + 0.2 * soft(vAt.xz * 2.3)) * (0.93 + 0.14 * soft(vec2(vAt.x * 26.0 + 3.0 * soft(vAt.xz * 1.3), vAt.z * 7.0)) * (1.0 - smoothstep(4.0, 18.0, distance(vAt, cameraPosition)))); }',
 };
 /** 各區的路面，順序同 STYLES。每種在遠處淡成平均色，避免閃爍。 */
 export const STYLES = ['gate', 'craft', 'river', 'lamp', 'wheat', 'root', 'tower'] as const;
@@ -266,7 +268,7 @@ export function earth(map: THREE.Texture, kind: THREE.Texture, size: THREE.Vecto
     vec3 open = mix(cD, cC, clamp(smoothstep(0.35, 0.65, where.b + rag * 0.4) + worn * 0.75, 0.0, 1.0));
     diffuseColor.rgb = mix(mix(open, cA, road), cB, plaza);`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uKind = { value: kind }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap, uKind; uniform vec4 uSize;\n${HASH}\n${DOTS}`); };
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uKind = { value: kind }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap, uKind; uniform vec4 uSize;\n${HASH}\n${SOFT}\n${DOTS}`); };
   m.customProgramCacheKey = () => 'earth';
   return m;
 }

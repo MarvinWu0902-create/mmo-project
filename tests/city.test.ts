@@ -169,3 +169,12 @@ test('閒聊的內容夠多，而且符合世界設定', () => {
   }
   expect(seen.size).toBeGreaterThan(70);
 });
+
+test('沒有人站在別人身上', () => {
+  for (const h of [8, 9, 12.6, 18]) {
+    const town = new Town(city.map, 5, city.rooms, people); town.hour = h; town.settle(300);
+    const r = town.residents.filter((q) => !q.away && !q.seated && q.speed < 0.1 && !q.task.out), bad: string[] = [];
+    r.forEach((a, i) => r.slice(i + 1).forEach((b) => { if (Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]) < 0.45 && Math.abs(a.pos[1] - b.pos[1]) < 0.6) bad.push(`${h} ${a.act}@${a.task.at} ${b.act}@${b.task.at}`); }));
+    expect(bad.length, bad.slice(0, 6).join('\n')).toBeLessThanOrEqual(2);
+  }
+});

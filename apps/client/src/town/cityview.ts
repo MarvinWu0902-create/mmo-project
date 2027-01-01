@@ -41,8 +41,8 @@ export class CityView {
     const by = new Map<string, Placed[]>();
     for (const p of city.placed) (by.get(p.kind) ?? by.set(p.kind, []).get(p.kind)!).push(p);
     const rule: Record<string, { cut: number[]; r: number }> = low
-      ? { decor: { cut: [3.5, 15], r: 1 }, trees: { cut: [12, 75], r: 2.5 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
-      : { decor: { cut: [10, 24], r: 1 }, trees: { cut: [18, 125], r: 2.5 }, marks: { cut: [46, 110, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
+      ? { decor: { cut: [3.5, 15], r: 1 }, trees: { cut: [7, 75], r: 2.5 }, marks: { cut: [26, 64, 190], r: 8 }, goods: { cut: [9, 34], r: 1 } }
+      : { decor: { cut: [10, 24], r: 1 }, trees: { cut: [13, 125], r: 2.5 }, marks: { cut: [34, 100, 260], r: 8 }, goods: { cut: [14, 58], r: 1 } };
     this.sets = sets;
     for (const [group, gltfs] of Object.entries(sets)) {
       for (const node of [...gltfs[0]!.scene.children]) {
@@ -161,7 +161,7 @@ export class CityView {
       const on = q.d < reach * (q.near ? 1.08 : 1);
       if (on && (!q.near || (!q.fine && q.d < close) || (q.fine && q.d > close * 1.8)) && (!todo || q.d < todo.d)) todo = q;
       const show = on && q.near !== null;
-      if (q.near) { q.near.visible = show; for (const o of q.near.children) { if (o.name === 'ink') o.visible = q.d < ink; else if (o.castShadow || (o as THREE.Mesh).material === many.toon) o.castShadow = q.d < 18; } if (q.d > reach * 2.2) drop(q); }
+      if (q.near) { q.near.visible = show; for (const o of q.near.children) { if (o.name === 'ink') o.visible = q.d < ink; else if (o.castShadow || (o as THREE.Mesh).material === many.toon) o.castShadow = q.d < (this.low ? 7 : 18); } if (q.d > reach * 2.2) drop(q); }
       this.far.setVisibleAt(q.id, !show); if (q.pane >= 0) this.panes.setVisibleAt(q.pane, !show);
     }
     if (todo) { const fine = todo.d < close * (todo.near && todo.fine ? 1.8 : 1), made = this.build(todo.h, fine); if (todo.near) drop(todo); todo.near = made; todo.fine = fine; this.root.add(todo.near); }

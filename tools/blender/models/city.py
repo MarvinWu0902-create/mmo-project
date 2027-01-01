@@ -227,9 +227,36 @@ def tree(m):
     m.sway = lambda q: .09 * max(0, (q[1] - 2.5) / 3)
     for k in range(20):
         a, r = k * 2.4, .5 + (k % 5) * .36
-        m.ball((math.cos(a) * r, 4.2 + (k * 7 % 10) * .2 - r * .3, math.sin(a) * r), m.r.uniform(.75, 1.15), mix(mix(LEAF, '#4f7a4a', m.r.random()), '#d8a94a', m.r.random() * .5), n=9, m=6)
+        clump(m, (math.cos(a) * r, 4.2 + (k * 7 % 10) * .2 - r * .3, math.sin(a) * r), m.r.uniform(.75, 1.15), mix(mix(LEAF, '#4f7a4a', m.r.random()), '#d8a94a', m.r.random() * .5))
     m.sway = None
     m.solid((0, 1.5, 0), (.75, 3, .75))
+
+
+def clump(m, p, size, c):
+    """一團葉子：不規則的內層，外面插著往外翹的葉片，輪廓才不會像氣球。"""
+    s = np.broadcast_to(np.asarray(size, float), (3,))
+    at = len(m.P)
+    m.ball(p, s * (.9 if not PLAIN[0] else 1), mix(c, '#2f3a2a', .16), n=8, m=5, grad=.3)
+    for i in range(at, len(m.P)):
+        q = np.asarray(m.P[i], float) - np.asarray(m.tf[-1][1])
+        k = math.sin(q[0] * 7.3 + q[1] * 3.1) * math.sin(q[2] * 6.1 - q[1] * 4.7)
+        m.P[i] = np.asarray(m.P[i], float) + (q - np.asarray(p, float)) * .17 * k
+    if PLAIN[0]:
+        return
+    for k in range(21):
+        y = 1 - 2 * (k + .5) / 21
+        a, r = k * 2.4 + p[0] * 5, math.sqrt(1 - y * y)
+        o = np.array([math.cos(a) * r, y, math.sin(a) * r])
+        side = np.cross(o, [0, 1, 0]) + np.array([1e-3, 0, 0])
+        side /= np.linalg.norm(side)
+        up = np.cross(side, o)
+        l = m.r.uniform(.3, .46) * (.6 + .4 * float(s.mean()))
+        tilt = m.r.uniform(-.7, .7)
+        d = up * math.cos(tilt) * (1 if m.r.random() < .35 else -1) + side * math.sin(tilt)
+        w = np.cross(o, d)
+        b = np.asarray(p, float) + o * s * .86
+        v = [b - d * l * .5, b + w * l * .36 + o * l * .2, b + d * l * .9 + o * l * .62, b - w * l * .36 + o * l * .2]
+        m.add(v, [(3, 2, 1, 0)], mix(c, '#fff0b0' if y > 0 else '#2f3a2a', m.r.uniform(.02, .22)), jitter=0, uv=[(0, 0)] * 4)
 
 
 def crown(m, n, f, sway=.09, low=2.5):
@@ -237,7 +264,7 @@ def crown(m, n, f, sway=.09, low=2.5):
     m.sway = lambda q: sway * max(0, (q[1] - low) / 3)
     for k in range(n):
         p, size, c = f(k)
-        m.ball(p, size, c, n=9, m=6)
+        clump(m, p, size, c)
     m.sway = None
 
 
@@ -616,7 +643,7 @@ def export(out):
     meta, tris = {}, {}
     # 房屋由遊戲依每棟的設計即時蓋出，這裡只做地標、街道道具與家具
     files = {'decor': DECOR, 'marks': MARKS, 'goods': STREET, 'trees': TREES}
-    budget = {'decor': (3600, 420), 'marks': (11000, 1800), 'goods': (2600, 260), 'trees': (2200, 420)}
+    budget = {'decor': (3600, 420), 'marks': (11000, 1800), 'goods': (2600, 260), 'trees': (3800, 420)}
     for group, parts in files.items():
         gs = [Glb(), Glb(), Glb()]
         for i, (name, f) in enumerate(parts.items()):
@@ -632,6 +659,13 @@ def export(out):
             lo = 700 if name in FINE else lo
             b = simplify(a, hi, .05) if len(a['T']) > hi else a
             c = simplify(a, lo, .16 if group == 'marks' else .05 if group == 'decor' else .035 if name in FINE else .3 if group == 'trees' else .08) if len(a['T']) > lo else a
+            if group == 'trees':
+                PLAIN[0] = True
+                q = Model(40 + i)
+                f(q)
+                PLAIN[0] = False
+                q = bake_ao(q.arrays(), strength=.5, reach=.9, rays=10, floor=True)
+                c = simplify(q, lo, .3) if len(q['T']) > lo else q
             if name in ('hall', 'chapel'):
                 PLAIN[0] = True
                 q = Model(40 + i)

@@ -132,7 +132,8 @@ try {
     await pc.waitForTimeout(900);
     await pc.screenshot({ path: `${shots}city-${n}.png` });
     assert.equal(await pc.evaluate('game.phase'), 'play', '關掉清單後不該跳出暫停');
-    const i = await pc.evaluate('game.info()');
+    // 連影子一起更新的那一格最重，固定量它
+    const i = await pc.evaluate(() => { const { renderer: g, scene, camera } = game.town.stage; g.shadowMap.needsUpdate = true; g.info.reset(); g.render(scene, camera); return { calls: g.info.render.calls, triangles: g.info.render.triangles }; });
     console.log(n, i.calls, i.triangles);
     assert.ok(i.triangles < 2000000 && i.calls < 650, `${n} 負擔過重：${i.calls} 次、${i.triangles} 面`);
   }

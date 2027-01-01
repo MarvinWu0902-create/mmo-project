@@ -12,6 +12,7 @@ import { Air, hourName } from './air.ts';
 import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
+import { Lawn } from './lawn.ts';
 import { Fauna } from './fauna.ts';
 import { Festival } from './feast.ts';
 import { Monuments } from './monuments.ts';
@@ -134,6 +135,7 @@ export class TownView {
     this.air = new Air(this.stage, this.root, this.map, this.town, low);
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
+    this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
     this.town.settle(320);
     this.stage.scene.add(this.root);
@@ -160,6 +162,7 @@ export class TownView {
     });
   }
 
+  private lawn!: Lawn;
   private low = false;
   private readonly greens: THREE.InstancedMesh[] = [];
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
@@ -213,7 +216,7 @@ export class TownView {
     this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
-    this.bustle(g); this.mend(g); this.overhear();
+    this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
     this.cityView.update(g, this.eye, this.input.yaw, t.wind);
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
@@ -256,6 +259,7 @@ export class TownView {
   }
   /** 換到新的一天。 */
   private turn(): void {
+    this.lawn.clear();
     const t = this.town;
     this.cityView.today(openDay(this.city, this.parts, this.folk, t, t.day));
     this.seen.clear(); this.helped.clear(); this.ticks.clear(); this.fixes.length = 0;
@@ -372,10 +376,10 @@ export class TownView {
         if (c) this.crowd.wave(c.id);
         const list = HAIL[e.id!] ?? [{ mood: 1, text: hail({ ...c!, job: c!.job }, this.scene(c!), Math.floor(Math.random() * 9)) }], k = list[Math.floor(Math.random() * list.length)]!;
         this.waves.set(e.id!, 1.9); const body = this.people.get(e.id!); if (body) body.mood = k.mood; this.resident(e.id!).talking = 1.1;
-        this.voice(e.id!, e.at!); this.ui.talk(this.nameOf(e.id!), k.text); this.dry = 3;
+        this.voice(e.id!, e.at!); this.remark = { id: e.id!, text: k.text, t: 2.8 };
         break;
       }
-      case 'excuse': this.voice(e.id!, e.at!); this.resident(e.id!).talking = 0.9; if (!this.chat) { this.ui.talk(this.nameOf(e.id!), EXCUSE[e.id!] ?? ['借過一下。', '不好意思，借過。', '讓讓，謝謝。'][Math.floor(Math.random() * 3)]!); this.dry = 2.2; } break;
+      case 'excuse': this.voice(e.id!, e.at!); this.resident(e.id!).talking = 0.9; if (!this.chat) this.remark = { id: e.id!, text: EXCUSE[e.id!] ?? ['借過一下。', '不好意思，借過。', '讓讓，謝謝。'][Math.floor(Math.random() * 3)]!, t: 2.2 }; break;
     }
   }
   private resident(id: string) { return this.town.residents.find((r) => r.id === id)!; }
@@ -453,17 +457,22 @@ export class TownView {
 
   // ---- 聽見別人聊天 ----
   private readonly bubbles: HTMLElement[] = []; private readonly scripts = new WeakMap<Chat, string[]>();
+  /** 路人隨口說的一句話，浮在他頭上。 */
+  private remark: { id: string; text: string; t: number } | null = null;
   /** 走近正在聊天的人，對話會浮在說話的人頭上。 */
-  private overhear(): void {
+  private overhear(dt: number): void {
+    if (this.remark && (this.remark.t -= dt) < 0) this.remark = null;
     if (!this.bubbles.length) for (let i = 0; i < 2; i++) { const p = document.createElement('p'); p.className = 'hush'; p.hidden = true; document.getElementById('hud')!.append(p); this.bubbles.push(p); }
     const t = this.town, far = this.low ? 5 : 6.5, cam = this.stage.camera, w = innerWidth, h = innerHeight;
-    const list = this.chat || this.motion ? [] : t.chats.filter((c) => c.turn >= 0 && c.turn < TURNS).map((c) => { const r = c.turn % 2 ? c.b : c.a; return { c, r, d: Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) }; }).filter((q) => q.d < far && !t.walled(t.player.pos, q.r.pos)).sort((a, b) => a.d - b.d);
+    const said = this.remark && !this.chat && !this.motion ? [{ r: this.resident(this.remark.id), say: () => this.remark!.text, own: false, d: 0 }] : [];
+    const list = this.chat || this.motion ? [] : t.chats.filter((c) => c.turn >= 0 && c.turn < TURNS && (c.turn % 2 ? c.b : c.a).id !== this.remark?.id).map((c) => { const r = c.turn % 2 ? c.b : c.a; return { say: () => this.lines(c)[c.turn]!, own: true, r, d: Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) }; }).filter((q) => q.d < far && !t.walled(t.player.pos, q.r.pos)).sort((a, b) => a.d - b.d);
+    list.unshift(...said);
     this.bubbles.forEach((el, i) => {
-      const q = this.low && i ? undefined : list[i], at = q && v(q.r.pos[0], q.r.pos[1] + this.who.get(q.r.id)!.life.tall + 0.24, q.r.pos[2]).project(cam);
+      const q = this.low && i ? undefined : list[i], at = q && v(q.r.pos[0], q.r.pos[1] + q.r.life.tall + 0.24, q.r.pos[2]).project(cam);
       if (!q || !at || at.z > 1 || Math.abs(at.x) > 0.95) { el.hidden = true; return; }
-      const say = this.lines(q.c)[q.c.turn]!;
+      const say = q.say();
       if (el.textContent !== say) el.textContent = say;
-      el.hidden = false; this.mark('hush');
+      el.hidden = false; if (q.own) this.mark('hush');
       const half = Math.min(w * 0.3, 20 + say.length * 8.5), x = THREE.MathUtils.clamp(((at.x + 1) / 2) * w, half + 8, w - half - 8), y = THREE.MathUtils.clamp(((1 - at.y) / 2) * h, 104, h * 0.62);
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       el.style.opacity = String(Math.min(1, (far - q.d) * 0.9 + 0.15));
