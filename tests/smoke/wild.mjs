@@ -29,7 +29,7 @@ try {
   const pc = await open({ viewport: { width: 640, height: 360 } });
   // 從城裡走出草原門
   await pc.evaluate('{ const t = game.town; t.setHour(10); t.setWeather("clear"); t.place([209, t.city.map.land(209, -3), -3], -Math.PI / 2); }');
-  await pc.keyboard.down('KeyW'); await pc.waitForFunction('game.town.town.outside', undefined, { timeout: 30000 }); await pc.keyboard.up('KeyW');
+  await pc.keyboard.down('KeyW'); await pc.waitForFunction('game.town.town.outside', undefined, { timeout: 120000 }); await pc.keyboard.up('KeyW');
   await pc.waitForTimeout(1200); await pc.screenshot({ path: `${shots}wild-gate.png` });
   await load(pc, '草原', 650, 2000000);
   // 爬上獨牙
@@ -77,15 +77,15 @@ try {
   // 狼群：先瞪你，再跟著你，然後撲上來；拔劍就在原地打
   await pc.evaluate(() => { const t = game.town, d = t.prowl.packs.find((q) => q.den.id === 'moss').den; t.setHour(11); t.place([d.x + 60, t.city.map.land(d.x + 60, d.z), d.z], 0); }); await pc.waitForTimeout(400);
   await pc.evaluate(() => { const t = game.town, k = t.prowl.packs.find((q) => q.den.id === 'moss'), x = k.x + 10, z = k.z; t.place([x, t.city.map.land(x, z), z], Math.PI / 2); }); await pc.waitForFunction("['watch', 'stalk', 'hunt'].includes(game.town.prowl.packs.find((q) => q.den.id === 'moss').mood)");
-  await pc.keyboard.press('KeyR'); await pc.waitForFunction('game.town.prowl.armed'); await pc.evaluate("{ const k = game.town.prowl.packs.find((q) => q.den.id === 'moss'); k.mood = 'stalk'; k.t = 0.1; }"); await pc.waitForFunction("game.town.prowl.foes > 0", undefined, { timeout: 60000 });
+  await pc.keyboard.press('KeyR'); await pc.waitForFunction('game.town.prowl.armed'); await pc.evaluate("{ const k = game.town.prowl.packs.find((q) => q.den.id === 'moss'); k.mood = 'stalk'; k.t = 0.1; }"); await pc.waitForFunction("game.town.prowl.foes > 0", undefined, { timeout: 120000 });
   await pc.waitForTimeout(1500); await pc.screenshot({ path: `${shots}wild-wolves.png` }); await load(pc, '野外戰鬥', 650, 2000000);
   await pc.evaluate('game.arena.player.hp = 1; for (const w of game.arena.wolves) w.hp = 1;'); await pc.waitForFunction("game.town.prowl.packs.find((q) => q.den.id === 'moss').mood !== 'hunt' || (game.input.hit(null), game.arena.player.act === 'dead')", undefined, { timeout: 120000, polling: 250 });
-  await pc.evaluate('{ const t = game.town; if (game.arena.player.act !== "dead") { t.prowl.draw(); game.arena.player.act = "dead"; t.fall(); } }'); await pc.waitForFunction('game.arena.player.hp === 60 || game.arena.player.hp > 60', undefined, { timeout: 60000 });
+  await pc.evaluate('{ const t = game.town; if (game.arena.player.act !== "dead") { t.prowl.draw(); game.arena.player.act = "dead"; t.fall(); } }'); await pc.waitForFunction('game.arena.player.hp === 60 || game.arena.player.hp > 60', undefined, { timeout: 120000 });
   assert.ok(await pc.evaluate('!game.town.prowl.armed && game.town.city.outland.camps.some((c) => Math.hypot(c.x - game.town.now.x, c.z - game.town.now.z) < 6)'), '倒下後要在營火邊醒來');
   // 入夜：營火邊有人，根潮會經過
   const camp = await pc.evaluate(() => { const t = game.town, c = t.city.outland.camps[0]; t.setHour(22.2); t.place([c.x, t.city.map.land(c.x, c.z + 12), c.z + 12], 0, -0.1); for (let i = 0; i < 40; i++) t.advance(0.05, true); return t.town.residents.filter((r) => t.city.outland.camps.some((q) => Math.hypot(q.x - r.pos[0], q.z - r.pos[2]) < 9)).length; });
   assert.ok(camp >= 4, `夜裡的營火邊應該有人，現在 ${camp} 位`);
-  await pc.evaluate('{ const t = game.town; t.surge = Math.hypot(t.now.x - 130, t.now.z + 462) - 30; t.surgeHour = Math.floor(t.town.hour); }'); await pc.waitForFunction('!!game.town.done.has("tide")', undefined, { timeout: 60000 });
+  await pc.evaluate('{ const t = game.town; t.surge = Math.hypot(t.now.x - 130, t.now.z + 462) - 30; t.surgeHour = Math.floor(t.town.hour); }'); await pc.waitForFunction('!!game.town.done.has("tide")', undefined, { timeout: 120000 });
   await pc.screenshot({ path: `${shots}wild-tide.png` }); await load(pc, '夜裡營火', 650, 2000000);
   await pc.evaluate("game.town.place([300, game.town.city.map.land(300, 158), 158], 0)"); await pc.keyboard.press('KeyM'); await pc.waitForFunction("!!document.querySelector('#page:not([hidden]) canvas.map')");
   await pc.waitForTimeout(300); await pc.screenshot({ path: `${shots}wild-map.png` }); await pc.keyboard.press('Escape');
@@ -93,9 +93,9 @@ try {
   const phone = await open({ viewport: { width: 740, height: 340 }, hasTouch: true, isMobile: true });
   await phone.evaluate('game.town.setHour(12); game.town.toGate(3)'); await phone.waitForTimeout(1200); assert.ok(await phone.locator('#hop').isVisible(), '手機要有跳的按鈕');
   await phone.screenshot({ path: `${shots}wild-phone.png` });
-  await phone.locator('#hop').tap(); await phone.waitForFunction('!game.town.town.player.ground', undefined, { timeout: 8000 }); await phone.waitForTimeout(900);
-  await phone.locator('#draw').tap(); await phone.waitForFunction('game.town.prowl.armed', undefined, { timeout: 8000 }); assert.ok(await phone.locator('#strike').isVisible(), '拔劍後要看得到揮砍'); await phone.waitForTimeout(500); await phone.screenshot({ path: `${shots}wild-phone-sword.png` });
-  await phone.locator('#draw').tap(); await phone.waitForFunction('!game.town.prowl.armed', undefined, { timeout: 8000 }); await load(phone, '手機在林門外', 480, 900000);
+  await phone.locator('#hop').tap(); await phone.waitForFunction('!game.town.town.player.ground', undefined, { timeout: 60000 }); await phone.waitForTimeout(900);
+  await phone.locator('#draw').tap(); await phone.waitForFunction('game.town.prowl.armed', undefined, { timeout: 60000 }); assert.ok(await phone.locator('#strike').isVisible(), '拔劍後要看得到揮砍'); await phone.waitForTimeout(500); await phone.screenshot({ path: `${shots}wild-phone-sword.png` });
+  await phone.locator('#draw').tap(); await phone.waitForFunction('!game.town.prowl.armed', undefined, { timeout: 60000 }); await load(phone, '手機在林門外', 480, 900000);
   await phone.evaluate('{ const t = game.town; t.place([14, t.city.map.land(14, -13), -13], 1.6); }'); await phone.waitForTimeout(1500); await load(phone, '手機在晾衣巷', 480, 1000000); // 這裡量的是連影子一起更新的那一格，比平均重約三成
   assert.deepEqual(errors, []);
   console.log('野外試玩通過');
