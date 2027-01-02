@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --testTimeout=90000",
+    "content": "vitest run tests/content",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "assets": "python3 tools/blender/build.py",
     "audio": "python3 tools/audio/build.py",
