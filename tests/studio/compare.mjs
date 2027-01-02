@@ -21,7 +21,7 @@ for (const n of both) {
   console.log(`\n${n}　${now.routes[n].路線}\n${pad('指標', 46, true)}${pad('舊', 12)}${pad('新', 12)}${pad('差', 12)}`);
   for (const [k, good] of KEYS) { const a = take(old.routes[n], k), b = take(now.routes[n], k); if (typeof a !== 'number' || typeof b !== 'number') continue; const d = b - a; console.log(`${pad(NAMES[k] ?? k.replaceAll('_', ' '), 46, true)}${pad(tidy(a), 12)}${pad(tidy(b), 12)}${pad(d ? (d > 0 ? '+' : '') + tidy(d) : '—', 12)}${d && good ? (d * good > 0 ? '　較好' : '　較差') : ''}`); }
 }
-const cells = []; let lost = 0;
-for (const q of old.meta.拼貼) { if (!q.files.every((f) => dirs.every((d) => existsSync(join(d, f))))) { lost++; continue; } for (const [i, d] of dirs.entries()) cells.push({ images: q.files.map((f) => readFileSync(join(d, f))), text: `${i ? '新' : '舊'}　${q.text}` }); }
+const cells = [], list = [...old.meta.拼貼, ...now.meta.拼貼.filter((q) => !old.meta.拼貼.some((o) => o.text === q.text))].filter((q) => both.includes(q.text[0])); let lost = 0;
+for (const q of list) { if (cells.length >= 24) break; if (!q.files.every((f) => dirs.every((d) => existsSync(join(d, f))))) { lost++; continue; } for (const [i, d] of dirs.entries()) cells.push({ images: q.files.map((f) => readFileSync(join(d, f))), text: `${i ? '新' : '舊'}　${q.text}` }); }
 if (lost) console.log(`\n有 ${lost} 格在其中一邊沒有照片，略過。`);
 if (cells.length) { const browser = await launch(); try { const file = join(dirs[1], 'compare.jpg'); writeFileSync(file, await montage(browser, cells, { cols: 2, title: `左：舊 ${old.meta.commit}　右：新 ${now.meta.commit}` })); console.log(`\n並排拼貼：${file}`); } finally { await browser.close(); } }
