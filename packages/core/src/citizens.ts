@@ -47,7 +47,7 @@ export function cast(city: City, people: Citizen[], day: number): void {
   const busy = new Set<string>();
   for (const s of city.scenes) {
     const kind = SCENES.find((k) => k.kind === s.kind)!, c = Math.cos((s.yaw * Math.PI) / 180), q = Math.sin((s.yaw * Math.PI) / 180), at = (x: number, z: number): [number, number] => [s.x + x * c + z * q, s.z - x * q + z * c];
-    const crowd = people.filter((o) => !o.keeper && o.job !== 'vendor' && o.bed < 24 && o.calling !== '教書人' && !busy.has(o.id)).map((o) => ({ o, d: Math.hypot(o.home.x - s.x, o.home.z - s.z) })).sort((a, b) => a.d - b.d);
+    const crowd = people.filter((o) => !o.keeper && o.job !== 'vendor' && o.bed < 24 && o.calling !== '教書人' && !o.usual.plans.some((q) => q.sure && q.tasks[0]!.act === 'write') && !busy.has(o.id)).map((o) => ({ o, d: Math.hypot(o.home.x - s.x, o.home.z - s.z) })).sort((a, b) => a.d - b.d);
     // 每天輪到的人不同
     const skip = r.int(0, 9); crowd.push(...crowd.splice(0, skip));
     for (const p of kind.parts) {

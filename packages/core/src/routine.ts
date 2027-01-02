@@ -87,8 +87,11 @@ export function routine(city: City, nook: Nooks, c: Citizen, all: readonly Citiz
   }).flat();
   const noonish = (): Task[] => { const q = r.next(); return q < 0.3 ? [home(1.2)] : q < 0.5 && own.length ? [perch(r.pick(own), 'snack', 0.7), perch(r.pick(own), 'chat', 0.6)] : q < 0.72 ? [bench('snack', 0.8) ?? perch(porch(), 'snack', 0.8), ...ease(1)] : [shop(r.pick(by(shops.filter((s) => s.kind === 'bakery'), till, 2)), 0.8), ...ease(1)]; };
 
+  // 教書人帶著幾個孩子上課；座位就在他家裡
+  const school = city.rooms.find((q) => q.name === '教書人的家'), teacher = all.find((o) => o.calling === '教書人'), desks = school ? nook.seats.get(school.id)! : [], row = school && teacher && job === 'child' ? by(all.filter((o) => o.job === 'child'), (o) => o.home.node, desks.length, teacher.home.node).indexOf(c) : -1;
+
   // ---- 工作 ----
-  const keeper = c.keeper ? city.rooms.find((q) => q.id === c.keeper)! : null, { camps, trail, gates } = city.outland, camp = r.pick(camps), road = r.pick(trail), abroad = !keeper && !c.calling && (job === 'climber' ? r.next() < 0.62 : r.next() < 0.26 && ['guard', 'carrier', 'gardener', 'mason', 'child'].includes(job));
+  const keeper = c.keeper ? city.rooms.find((q) => q.id === c.keeper)! : null, { camps, trail, gates } = city.outland, camp = r.pick(camps), road = r.pick(trail), abroad = !keeper && !c.calling && row < 0 && (job === 'climber' ? r.next() < 0.62 : r.next() < 0.26 && ['guard', 'carrier', 'gardener', 'mason', 'child'].includes(job));
   const campSeat = (span: number, act: Task['act'] = 'sit'): Task => ({ at: camp.node, act, time: 60, span, seat: r.pick(camp.seats) }), beside = (n: string, act: Task['act'], span: number): Task => { const [x, z] = pos(n), a = r.range(0, 6.28), d = r.range(2, 3.4); return { at: n, act, time: 20, span, face: [x + Math.cos(a) * 9, z + Math.sin(a) * 9], stand: [[x + Math.cos(a) * d, z + Math.sin(a) * d]] }; };
   let work: Task[] = [], place = '';
   const e = EARLY[job] ?? [5.6, 7.2], up = r.range(...e);
@@ -113,9 +116,6 @@ export function routine(city: City, nook: Nooks, c: Citizen, all: readonly Citiz
     case 'child': { const yard = by(nook.yards, self, 2); for (let k = 0; k < 5; k++) work.push({ ...spot(k === 4 ? r.pick(roads(7)) : yard[k > 2 ? 1 : 0] ?? door, r.pick(['play', 'play', 'crouch', 'chat', 'listen'] as const), r.range(0.5, 1.1), r.range(0.7, 1.9)), run: true }); break; }
     default: work.push(...ease(3)); if (r.next() < 0.5) work.push(spot(r.pick(chapel), 'pray', 0.8));
   }
-  // 教書人帶著幾個孩子上課；座位就在他家裡
-  const school = city.rooms.find((q) => q.name === '教書人的家'), teacher = all.find((o) => o.calling === '教書人'), desks = school ? nook.seats.get(school.id)! : [], row = school && teacher && job === 'child' && !abroad ? by(all.filter((o) => o.job === 'child'), (o) => o.home.node, desks.length, teacher.home.node).indexOf(c) : -1;
-
   // ---- 屋裡看得到的人：吃飯、看書、睡覺 ----
   const den = !keeper && c.home.room ? city.rooms.find((q) => q.id === c.home.room)! : null, order = den ? all.filter((o) => o.home === c.home).indexOf(c) : 0, chairs = den ? nook.seats.get(den.id)! : [], bedAt = den ? nook.beds.get(den.id) : undefined, chair = chairs.length ? chairs[order % chairs.length]! : null;
   const indoors = (act: Task['act'], span: number): Task => (den && chair ? { at: `t${den.id}`, act, time: 60, span, seat: [chair.pos[0], chair.pos[2]] } : home(span)), sleep: Task = den && bedAt && order < 2 ? { at: `t${den.id}`, act: 'sleep', time: 9e9, stand: [bedAt.side, bedAt.at[order]!], face: bedAt.face[order]! } : rest;

@@ -23,7 +23,7 @@ export class Social {
     this.manners = new Manners(h.town, h.who); try { this.manners.load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { /* 沒有存檔就從頭 */ }
     const sellers = [...h.who.values()].filter((c) => c.job === 'vendor'); this.stalls = h.city.placed.filter((p) => p.kind === 'stall').map((p, i) => ({ at: v(p.x, p.y + 1.05, p.z), seller: sellers[i] }));
     // 打開的門：門洞裡透出屋裡的光，門板轉到一旁
-    this.opened = shape((m) => { m.face([[-0.5, 0, 0.02], [0.5, 0, 0.02], [0.5, 2.05, 0.02], [-0.5, 2.05, 0.02]], '#4a2f2a'); m.face([[-0.34, 0.1, 0.03], [0.34, 0.1, 0.03], [0.34, 1.85, 0.03], [-0.34, 1.85, 0.03]], '#e8a860', 0, 'glow'); m.at(-0.5, 1.02, 0.04, () => { m.box(0.45, 0, 0, 0.92, 2, 0.05, '#8a5a3c', 0.05, 'fblrtd'); m.box(0.8, -0.02, 0.05, 0.05, 0.1, 0.06, '#c9a24a', 0, 'fblrtd'); }, -1.75); }, 5, false);
+    this.opened = shape((m) => { m.face([[-0.5, 0, 0.02], [0.5, 0, 0.02], [0.5, 2.05, 0.02], [-0.5, 2.05, 0.02]], '#4a2f2a'); m.face([[-0.34, 0.1, 0.03], [0.34, 0.1, 0.03], [0.34, 1.85, 0.03], [-0.34, 1.85, 0.03]], '#a8643a', 0, 'glow'); m.at(-0.5, 1.02, 0.04, () => { m.box(0.45, 0, 0, 0.92, 2, 0.05, '#8a5a3c', 0.05, 'fblrtd'); m.box(0.8, -0.02, 0.05, 0.05, 0.1, 0.06, '#c9a24a', 0, 'fblrtd'); }, -1.95); }, 5, false);
     this.opened.visible = false; h.root.add(this.opened);
   }
   save(): void { try { localStorage.setItem(KEY, JSON.stringify(this.manners.save())); } catch { /* 無法儲存時只保留到離開 */ } }

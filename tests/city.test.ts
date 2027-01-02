@@ -125,7 +125,7 @@ test.each([1, 4, 6])('五百名居民過完第 %i 天，沒有人卡住，計算
 test('談話有變化、不說禁詞，也不會說出空白的名字', () => {
   const said = new Set<string>(), by = new Map(people.map((p) => [p.id, p]));
   for (const p of people) for (let times = 0; times < 6; times++) for (const [hour, rain, fog, wind] of [[7, 0, 0, 0.3], [13, 1, 0, 0.4], [18, 0, 1, 0.1], [22, 0, 0, 1]] as const) {
-    const s: Scene = { hour, rain, fog, wind, bond: times, times, parcel: null, badge: false, name: (id) => by.get(id)?.name ?? '', shop: () => '細線', street: '長街', kind: (id) => by.get(id)!.job };
+    const s: Scene = { hour, rain, fog, wind, bond: times, times, parcel: null, badge: false, name: (id) => by.get(id)?.name ?? '', shop: () => '細線', street: '長街', kind: (id) => by.get(id)?.job ?? '' };
     const l = converse(p, s, Number(p.id.slice(1)));
     expect(l.text.length).toBeGreaterThan(0);
     for (const t of l.text) { expect(t.length, t).toBeLessThanOrEqual(64); expect(t).not.toMatch(/undefined|null/); for (const w of TABOO) expect(t).not.toContain(w); }

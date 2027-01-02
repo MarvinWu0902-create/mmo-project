@@ -343,7 +343,7 @@ export class Resident {
     });
     this.stops.clear(); if (this.lane) this.path.forEach((p, i) => this.stops.set(p, way[i]!));
     // 同一個地方已經有人，就站到旁邊
-    const spot = this.lane && !task.seat && !task.out && task.act !== 'tend' && task.act !== 'home' ? this.town.spare(this, task.stand?.at(-1) ?? nodes[task.at]!, task.face) : null;
+    const spot = this.lane && !task.seat && !task.out && task.act !== 'tend' && task.act !== 'home' && task.act !== 'sleep' ? this.town.spare(this, task.stand?.at(-1) ?? nodes[task.at]!, task.face) : null;
     this.claim = spot ?? task.stand?.at(-1) ?? nodes[task.at]!;
     // 從櫃檯後面走出來，要照原路
     if (this.from.length) { this.path.unshift(...this.from); this.from = []; }
