@@ -22,6 +22,9 @@
     "smoke:town": "node tests/smoke/town.mjs",
     "smoke:phone": "node tests/smoke/phone.mjs",
     "smoke:wild": "node tests/smoke/wild.mjs",
+    "smoke:pair": "node tests/smoke/pair.mjs --link server && node tests/smoke/pair.mjs --link room",
+    "server": "node --experimental-transform-types --disable-warning=ExperimentalWarning apps/server/src/main.ts",
+    "bots": "node --experimental-transform-types --disable-warning=ExperimentalWarning apps/server/src/bots.ts",
     "film": "node tests/smoke/film.mjs"
   },
   "devDependencies": {

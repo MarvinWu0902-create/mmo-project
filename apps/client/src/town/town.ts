@@ -6,6 +6,7 @@ import type { Controls } from '../game/controls.ts';
 import type { Grasp, Hero } from '../game/hero.ts';
 import type { Knees } from '../game/knees.ts';
 import { fill, keyName, type Settings } from '../game/settings.ts';
+import { Nearby } from '../net/choose.ts';
 import { air, dress, setMood } from '../look.ts';
 import type { Sound } from '../sound.ts';
 import type { Stage } from '../stage.ts';
@@ -206,6 +207,9 @@ export class TownView {
     });
   }
 
+  /** 別的登環者；單機時什麼都不做。 */
+  readonly nearby = new Nearby();
+  private meet(): void { this.nearby.begin(() => ({ town: this.town, people: this.folk, camera: this.stage.camera, input: this.input, at: this.at, taken: () => Object.values(this.set.keys), state: () => (this.down ? 'down' : this.prowl.armed ? 'sword' : null), guests: (q) => { this.crowd.guests = q; }, wave: (id) => this.crowd.wave(id), busy: () => this.busy, note: (q) => this.ui.note(q, 0), sheet: (a, b) => this.ui.sheet(a, b), hand: (time, move) => this.start({ time, free: true, move }) })); }
   /** 各自會動的部分；要加新的，放進這個清單就好。 */
   readonly pieces: Part[] = []; hollows!: HollowView;
   private part(dt: number): void { const s: Moment = { town: this.town, eye: this.eye, at: this.now, yaw: this.input.yaw, night: this.air.night, open: this.air.open, sound: this.sound, hear: (n, g, p, r) => this.hear(n, g, p, r), note: (q) => this.ui.note(q), once: (d) => this.outing.once(d), did: (d) => this.outing.deeds.has(d) }; for (const p of this.pieces) p.update(dt, s); }
@@ -215,7 +219,7 @@ export class TownView {
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
   /** 走進街角。第一次來的人站在看得到街道與遠方的地方；有存檔就從上次離開的樣子接下去。回傳要說的地名與話。 */
   begin(): { call: string; note: string } {
-    const p = this.town.player, from = this.from, back = this.visited; this.visited = true; this.from = null; void this.ambience();
+    const p = this.town.player, from = this.from, back = this.visited; this.visited = true; this.from = null; void this.ambience(); this.meet();
     if (!from && !back && !this.done.size) { this.place([...FIRST.pos], FIRST.yaw, FIRST.pitch); return { call: '根前城　餘燈街角', note: this.input.touch ? '慢慢走就好。靠近東西，會出現可以做的事。' : '慢慢走就好。看著東西，會出現可以做的事。' }; }
     if (!from && !back) this.place([...FIRST.pos], FIRST.yaw, FIRST.pitch);
     this.now.set(...p.pos); this.prev.copy(this.now); this.eyeY = this.now.y + EYE; if (from) this.greet = '';
@@ -238,7 +242,7 @@ export class TownView {
     if (!this.down && !this.prowl.foes && steady(this.town)) this.haven = { pos: [...this.town.player.pos], yaw: this.input.yaw };
     this.store();
   }
-  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { for (const b of this.bubbles) b.hidden = true; air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
+  show(on: boolean): void { this.nearby.show(on); this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { for (const b of this.bubbles) b.hidden = true; air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
 
   private async ambience(): Promise<void> {
     if (this.loops.wind) return;
@@ -286,7 +290,7 @@ export class TownView {
       if (!far) who.update(g, r, this.eye, w > 0 ? 1 : 0);
     }
     for (const q of this.torches) { if (!q.id) continue; const r = this.resident(q.id), on = r.act === 'lantern' || r.task?.act === 'lantern'; q.at.set(r.pos[0], on && !r.away ? r.pos[1] + 1.6 : -99, r.pos[2]); }
-    this.crowd.update(g, t, this.eye, this.input.yaw);
+    this.nearby.update(dt, live); this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.gazette(g); this.lawn.update(this.at, this.eye);
