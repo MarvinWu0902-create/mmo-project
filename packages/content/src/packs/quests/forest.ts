@@ -62,7 +62,7 @@ export const quests: Quest[] = [
       { id: 'measure', do: 'look', at: 'place:broken', need: [{ has: 'thing:tool.growth-cord' }], hint: '兩尺半有賣量身繩。帶一條，到根門東北的斷柱量它多粗。', say: [{ who: 'me', text: ['繩子繞一圈，打個結。', '柱子上有一道斜斜的凹槽，像有人長年拿它繫繩子。'] }], next: 'top' },
       { id: 'top', do: 'look', at: 'place:fang', need: [{ has: 'thing:tool.growth-cord' }], hint: '聽說南邊獨牙的頂上，也有半截石柱。帶繩子上去比。', say: [{ who: 'me', text: ['繩結碰到繩結。凹槽也接上了。', '你往下看。四面都是直的。誰把它搬上來的？'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:n289', hint: '櫟鈴把遺跡的圖攤開，筆遞給你。', next: [
-        { id: 'draw', pick: '在圖的最南邊，畫上另外半截', to: null, say: [{ text: ['一半在北邊，一半在南邊，中間是一整座城。', '……那它斷掉的時候，城還不在。'] }], after: [{ k: 'bond', who: 'person:n289', n: 2 }, { k: 'talk', rumor: 'rumor:wild.high-half' }] },
+        { id: 'draw', pick: '在圖的最南邊，畫上另外半截', to: null, say: [{ text: ['一半在北邊，一半在南邊，中間是一整座城。', '所以它斷掉的時候，城還不在。'] }], after: [{ k: 'bond', who: 'person:n289', n: 2 }, { k: 'talk', rumor: 'rumor:wild.high-half' }] },
         { id: 'groove', pick: '先不畫。把那道凹槽描給她看', to: null, say: [{ text: ['繫繩子磨的。磨這麼深。', '什麼東西，要用一根柱子來繫？', '今晚不用睡了。藤你拿去，我剛剛扯下來的。'] }], after: [{ k: 'bond', who: 'person:n289', n: 3 }, { k: 'give', item: 'thing:raw.pillar-ivy', n: 3 }] } ] },
     ], after: [{ k: 'pay', n: 26 }] },
   { id: 'forest.seventh-pouch', kind: 'quest', name: '沒有人的那個袋子', who: 'person:n321', from: '第七個袋子是遠征隊一名隊員留在帳口的，說「它滅了再叫醒我」。它跟髓門裡的心跳同一個拍子，四十幾紋沒有滅過。', links: ['quest:meadow.goat-words', 'legend:a.knock-back', 'gear:charms.lamp-pouch'],
@@ -104,8 +104,8 @@ export const quests: Quest[] = [
       { id: 'board', do: 'look', at: 'place:old', hint: '看棋盤。輪到誰？', say: [{ who: 'me', text: ['輪到橘色。再兩步就贏了。', '開頭那八步你看過。舊根里的棋桌上，每天都有人這樣開。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:old', hint: '橘色那邊的椅子是拉開的。', next: [
         { id: 'move', pick: '坐下來，替橘色走完那兩步', to: 'won' }, { id: 'copy', pick: '不碰它，把整盤棋抄在手心帶回去', to: 'rival' } ] },
-      { id: 'won', do: 'talk', at: 'person:n438', hint: '回舊根里，跟槐線說橘色贏了。', say: [{ text: ['贏了？你走的？', '好。好啊。我們家總算贏了一盤。', '……那以後呢？贏了是不是就沒了？'] }], after: [{ k: 'bond', who: 'person:n438', n: 1 }, { k: 'give', item: 'thing:keep.orange-piece', n: 1 }], next: null },
-      { id: 'rival', do: 'talk', at: 'person:n326', hint: '回舊根里，先問杉影那八步是跟誰學的。', say: [{ text: ['那八步？我們家祖傳的！不外傳！', '……地底下也有？怎麼可能。那，那桌子朝哪邊？'] }], next: 'play' },
+      { id: 'won', do: 'talk', at: 'person:n438', hint: '回舊根里，跟槐線說橘色贏了。', say: [{ text: ['贏了？你走的？', '好。好啊。我們家總算贏了一盤。', '然後呢？贏了是不是就沒了？'] }], after: [{ k: 'bond', who: 'person:n438', n: 1 }, { k: 'give', item: 'thing:keep.orange-piece', n: 1 }], next: null },
+      { id: 'rival', do: 'talk', at: 'person:n326', hint: '回舊根里，先問杉影那八步是跟誰學的。', say: [{ text: ['那八步？我們家祖傳的！不外傳！', '地底下也有？不可能。那，那桌子朝哪邊？'] }], next: 'play' },
       { id: 'play', do: 'talk', at: 'person:n438', hint: '把手心的棋局給槐線看。', say: [{ text: ['差兩步。這麼近。', '杉影，過來擺。從這裡開始下，一天走一步就好。', '急什麼，都放這麼久了。'] }], after: [{ k: 'bond', who: 'person:n438', n: 3 }, { k: 'bond', who: 'person:n326', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'forest.too-well-hidden', kind: 'quest', name: '躲得太好', who: 'person:n60', from: '石朮很少有人找他玩。他發現只要躲得夠好，就會有人一直找他，所以準備了坐墊和點心，在樹上看木線找了一下午。', links: ['quest:forest.orange-move', 'quest:wheat.two-pies', 'place:mother'],
@@ -114,7 +114,7 @@ export const quests: Quest[] = [
       { id: 'hear', do: 'listen', at: { near: 'place:town.forestgate', r: 40 }, hint: '林門外。先別跑，站著聽一下。', say: [{ who: 'me', text: ['葉子動了一下。', '有人摀著嘴在笑，笑完又小小聲嘆了一口氣。'] }], next: 'hole' },
       { id: 'hole', do: 'search', at: { near: 'place:town.forestgate', r: 60 }, hint: '往母根那邊找，翻蕨葉，看樹洞。', say: [{ who: 'me', text: ['樹洞裡有坐墊、半塊餅、一本畫到一半的本子。', '畫的都是木線找人的背影，二十幾張。'] }], next: 'shoes' },
       { id: 'shoes', do: 'choose', at: { near: 'place:town.forestgate', r: 60 }, hint: '頭頂的樹枝上有一雙鞋，晃啊晃的。', next: [
-        { id: 'yield', pick: '大聲喊：「認輸！你贏了！」', to: null, say: [{ who: 'person:n108', text: ['……真的？是你們找不到喔？', '那明天換我找。我會找很久很久。'] }], after: [{ k: 'bond', who: 'person:n108', n: 2 }, { k: 'bond', who: 'person:n60', n: 1 }] },
+        { id: 'yield', pick: '大聲喊：「認輸！你贏了！」', to: null, say: [{ who: 'person:n108', text: ['真的喔？是你們找不到喔？', '那明天換我找。我會找很久很久。'] }], after: [{ k: 'bond', who: 'person:n108', n: 2 }, { k: 'bond', who: 'person:n60', n: 1 }] },
         { id: 'play', pick: '找個地方你也躲起來，換他來找', to: 'more' } ] },
       { id: 'more', do: 'wait', at: { near: 'place:town.forestgate', r: 60 }, n: 6, hint: '鑽進那個樹洞，坐上他的坐墊，別出聲。', say: [{ who: 'person:n108', mood: 2, text: ['那是我的洞！你怎麼可以用我的洞！', '好，換我找！你再躲一次！躲難一點！'] }, { mood: 5, text: ['我數了四百，結果變成兩個都不見。', '你是來陪我找的。你怎麼也躲起來了。'] }], after: [{ k: 'bond', who: 'person:n108', n: 4 }, { k: 'bond', who: 'person:n60', n: -2 }, { k: 'give', item: 'thing:eggs', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 3 }] },
@@ -128,7 +128,7 @@ export const quests: Quest[] = [
       { id: 'cover', do: 'give', at: 'place:den.moss', what: 'thing:raw.wolf-down', n: 2, hint: '把絨塞回牠旁邊。', say: [{ who: 'me', text: ['牠把鼻子埋進去，又睡了。', '你退出來時，石頭上坐著一隻大的。牠看著你走遠，沒有叫。'] }], next: 'socks' },
       { id: 'socks', do: 'give', at: 'person:n13', what: 'thing:raw.wolf-down', n: 2, hint: '把剩下的絨拿回補丁鋪。', say: [{ text: ['只夠做雙襪子？', '襪子好啊。孩子都是先長腳的。'] }], after: [{ k: 'bond', who: 'person:n13', n: 3 }, { k: 'give', item: 'gear:charms.husk-pouch', n: 1 }], next: null },
       { id: 'mother', do: 'fight', what: 'foe:wolf', n: 1, hint: '母狼折回來了，站在你跟小狼中間。', say: [{ who: 'me', text: ['牠沒有追你。牠鑽回窩裡，用自己圍成一圈。'] }], next: 'coat' },
-      { id: 'coat', do: 'give', at: 'person:n13', what: 'thing:raw.wolf-down', n: 4, hint: '把絨全部交給栗根。', say: [{ text: ['這麼多！連帽子都夠了。', '……這撮有奶味。你從哪裡拿的？'] }], after: [{ k: 'bond', who: 'person:n13', n: 1 }, { k: 'pay', n: 8 }], next: null },
+      { id: 'coat', do: 'give', at: 'person:n13', what: 'thing:raw.wolf-down', n: 4, hint: '把絨全部交給栗根。', say: [{ text: ['這麼多！連帽子都夠了。', '等一下，這撮有奶味。你從哪裡拿的？'] }], after: [{ k: 'bond', who: 'person:n13', n: 1 }, { k: 'pay', n: 8 }], next: null },
     ], after: [{ k: 'pay', n: 14 }] },
   { id: 'forest.rain-beat', kind: 'quest', name: '下雨的谷', who: 'person:n276', from: '露蜜和豆根在同一個營地，下雨時各自偷偷去谷的一頭拍筒子，都以為是谷在回應自己。', links: ['quest:forest.tenant', 'quest:forest.hammock', 'person:n225', 'tune:tunes.rain-tubes'],
     ask: ['下雨的時候，捲皮谷會跟我打拍子！我拍三下，它就回三下！', '豆根笑我作夢。你去聽，聽完幫我跟她說我沒有！'], why: '她很想有人一起做這件傻事，又怕被笑。', turn: '谷的另一頭真的有人在拍，就是笑她的那個人。', snag: 'weather', plight: 'lonely', board: 'place:camp6', drop: '那我再去拍大聲一點！你在城裡搞不好聽得到！',

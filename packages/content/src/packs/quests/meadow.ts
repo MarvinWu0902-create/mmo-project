@@ -11,7 +11,7 @@ export const quests: Quest[] = [
         { id: 'right', pick: '走右邊，替他看一眼', to: 'root', after: [{ k: 'place', nook: 'nook:meadow.fork-stones', state: 'right' }] } ] },
       { id: 'hill', do: 'go', at: 'place:wind', hint: '沿左邊的小路，一直走到丘頂那棵樹。', say: [{ who: 'me', text: ['樹下疊著一樣的三顆石頭。', '最底下那顆刻著：「右邊我後來也去了。有一條根可以走到天上。」'] }], next: 'tell' },
       { id: 'root', do: 'go', at: 'place:cross', hint: '右邊的路旁有條巨根從草裡鑽出來。踩上去一直走。', say: [{ who: 'me', text: ['根上疊著一樣的三顆石頭，苔都長滿了。', '他先走了右邊。最上面那顆，朝著那座只有一棵樹的丘。'] }], next: 'tell' },
-      { id: 'tell', do: 'talk', at: 'person:n203', hint: '回望風營地，告訴栗圓你看到的石頭。', say: [{ text: ['所以兩邊他都走過了，還寫信問。', '……他想找人一起走吧。', '你明天還出城嗎？我那時候剛好也要送貨。'] }], after: [{ k: 'bond', who: 'person:n203', n: 2 }], next: null },
+      { id: 'tell', do: 'talk', at: 'person:n203', hint: '回望風營地，告訴栗圓你看到的石頭。', say: [{ text: ['所以兩邊他都走過了，還寫信問。', '喔。他想找人一起走吧。', '你明天還出城嗎？我那時候剛好也要送貨。'] }], after: [{ k: 'bond', who: 'person:n203', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 14 }] },
   { id: 'meadow.lamp-ahead', kind: 'quest', name: '走在前面的燈', who: 'person:n362', from: '露火不敢跟人講話，又知道夜裡的路難走。他每晚提著燈走在趕路人前面二十步，把他們一個一個帶到望風營地，自己再躲到黑的地方。', links: ['quest:meadow.other-side', 'thing:tool.bark-lantern', 'rumor:wild.two-went'],
     ask: ['簿子上……沒有這個人。', '每晚有一盞燈出去。沒有回來過。'], why: '他怕自己漏記了一個人，像上次那樣。', turn: '提燈的人每晚都平安回城，走的是沒有守衛的那一邊，就怕有人問他名字。', snag: 'dark', plight: 'afraid', board: 'place:town.meadowgate', drop: '好。那我把燈也算一個人。',
@@ -43,11 +43,11 @@ export const quests: Quest[] = [
       { id: 'lid', do: 'look', at: 'place:camp1', hint: '岩下營地的鍋蓋怎麼只有半片？', say: [{ who: 'me', text: ['鋸口很舊，都磨圓了。', '你想起望風營地那口鍋，蓋著的也是半片。'] }], next: 'plan' },
       { id: 'plan', do: 'choose', at: 'place:camp1', hint: '石丘還在數他們抄了幾樣東西。', next: [
         { id: 'fit', pick: '借走半片鍋蓋，帶回去給露籃對', to: 'whole' }, { id: 'arch', pick: '約兩邊的人到膝蓋拱，各端一鍋來', to: 'feast' } ] },
-      { id: 'whole', do: 'talk', at: 'person:n123', hint: '把半片鍋蓋放到望風營地的鍋上。', say: [{ text: ['……合起來了。', '那以前到底為什麼分開？不要跟我說是洗鍋子。'] }, { who: 'me', text: ['鍋蓋內側刻著一行字，剛好被鋸成兩半：「今天輪到你洗」。'] }], after: [{ k: 'bond', who: 'person:n123', n: 3 }], next: null },
+      { id: 'whole', do: 'talk', at: 'person:n123', hint: '把半片鍋蓋放到望風營地的鍋上。', say: [{ text: ['等等。合起來了。', '那以前到底為什麼分開？不要跟我說是洗鍋子。'] }, { who: 'me', text: ['鍋蓋內側刻著一行字，剛好被鋸成兩半：「今天輪到你洗」。'] }], after: [{ k: 'bond', who: 'person:n123', n: 3 }], next: null },
       { id: 'feast', do: 'go', at: 'place:knee', when: { hour: [17, 21] }, hint: '傍晚到膝蓋拱底下等兩邊的人。', say: [{ who: 'me', text: ['兩鍋擺在一起，兩邊的人輪流嫌了一遍。', '最後剩的倒成一鍋，沒有人講得出哪一口是誰的。'] }], after: [{ k: 'bond', who: 'person:n187', n: 2 }, { k: 'bond', who: 'person:n123', n: 1 }, { k: 'give', item: 'thing:food.camp-porridge', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
   { id: 'meadow.seven-snares', kind: 'quest', name: '七個套', who: 'person:n405', from: '斷耳就是被木丘的套索夾掉半邊耳朵的。牠把剩下的套一個一個咬開，叼到窩口排好，讓小狼認得這個東西。', links: ['quest:forest.gathered-down', 'foe:more.one-ear', 'foe:old.far'],
-    ask: ['遠丘那邊有七個套，放很久了。去收回來。', '……別人放的。我只是剛好知道有七個。'], why: '那是他放的，傷到了誰他心裡有數。', turn: '七個套都被咬開，整整齊齊排在狼窩口。', snag: 'beast', plight: 'guilty', board: 'place:town.rootgate', drop: '……嗯。反正套子自己會爛。會吧。',
+    ask: ['遠丘那邊有七個套，放很久了。去收回來。', '別人放的。我只是剛好知道有七個。'], why: '那是他放的，傷到了誰他心裡有數。', turn: '七個套都被咬開，整整齊齊排在狼窩口。', snag: 'beast', plight: 'guilty', board: 'place:town.rootgate', drop: '……嗯。反正套子自己會爛。會吧。',
     beats: [
       { id: 'find', do: 'search', at: { near: 'place:den.far', r: 45 }, hint: '草原東南的遠丘，沿著獸徑找套子。', say: [{ who: 'me', text: ['第一個木樁上只剩半截繩。第二個也是。', '第七個不用找了。七個都排在窩口，一個挨著一個。'] }], next: 'ear' },
       { id: 'ear', do: 'choose', at: { near: 'place:den.far', r: 30 }, hint: '一隻缺了半邊耳朵的狼，坐在那排套子後面。', next: [
@@ -84,7 +84,7 @@ export const quests: Quest[] = [
       { id: 'grass', do: 'look', at: 'place:meadow.short-grass', hint: '草為什麼特別矮？', say: [{ who: 'me', text: ['這一圈草是壓平的，中間最平。', '手放上去，溫的。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:meadow.short-grass', hint: '哨位在旁邊三步。', next: [
         { id: 'seat', pick: '坐進那一圈裡', to: 'sit' },
-        { id: 'stand', pick: '退回哨位，站直', to: null, say: [{ text: ['你沒踩進去吧？', '……我踩過。從那次以後，我站得比誰都直。', '湯給你留了一半。別跟人家說是我留的。'] }], after: [{ k: 'bond', who: 'person:n229', n: 3 }, { k: 'give', item: 'thing:food.second-bowl', n: 1 }] } ] },
+        { id: 'stand', pick: '退回哨位，站直', to: null, say: [{ text: ['你沒踩進去吧？', '我踩過一次。從那次以後，我站得比誰都直。', '湯給你留了一半。別跟人家說是我留的。'] }], after: [{ k: 'bond', who: 'person:n229', n: 3 }, { k: 'give', item: 'thing:food.second-bowl', n: 1 }] } ] },
       { id: 'sit', do: 'try', how: 'sit', at: 'place:meadow.short-grass', hint: '坐下來看看。', say: [{ who: 'me', text: ['剛好坐得下。面前是整片草原，和塔。', '右手邊的草往你這裡倒了一下，又慢慢站起來。'] }], after: [{ k: 'talk', rumor: 'rumor:wild.short-grass' }], next: 'soup' },
       { id: 'soup', do: 'talk', at: 'person:n229', hint: '柚安的湯喝完了嗎？', say: [{ text: ['你坐了。看你褲子就知道。', '它有沒有往你這邊靠？……好。我還以為只有我。'] }], after: [{ k: 'bond', who: 'person:n229', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 10 }] },
@@ -113,9 +113,9 @@ export const quests: Quest[] = [
       { id: 'hear', do: 'listen', at: 'place:town.meadowgate', when: { hour: [16, 21], weather: ['wind'] }, hint: '傍晚起風時，站在草原門的門洞裡聽。', say: [{ who: 'me', text: ['風從高地那邊來。', '「晚安。今天有吃嗎？窗戶記得關。」聲音很年輕，也很累。'] }], next: 'source' },
       { id: 'source', do: 'talk', at: 'person:n436', hint: '高地腳下是岩下營地。誰每天傍晚站在風口？', say: [{ text: ['有人聽到了？真的到得了啊……', '我是說給槐根的。我們家的老人家，住燈堂坡。', '這裡的風，會經過那邊吧？'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:n426', hint: '槐根耳朵不好，傍晚都關著窗。露歌還在門口等風。', next: [
-        { id: 'tell', pick: '告訴露歌，那是給槐根的', to: null, say: [{ text: ['啊，是別人的呀。', '那我換班以後走一趟燈堂坡。話都到門口了，總要有人送進去。'] }], after: [{ k: 'bond', who: 'person:n426', n: 2 }, { k: 'bond', who: 'person:n114', n: 2 }] },
-        { id: 'window', pick: '先不說，去請槐根傍晚留一扇窗', to: 'open' } ] },
-      { id: 'open', do: 'talk', at: 'person:n114', hint: '槐根住燈堂坡。敲門要敲大聲一點。', say: [{ text: ['開窗？風大。冷。', '……誰說的晚安？你再說一次。再大聲一點。', '好。開一點點。'] }], after: [{ k: 'bond', who: 'person:n436', n: 3 }, { k: 'talk', rumor: 'rumor:city.goodnight' }], next: null },
+        { id: 'tell', pick: '請露歌換班以後，替風把話送上坡', to: null, say: [{ text: ['啊，是別人的呀。', '好，我走一趟。話都到門口了，總要有人送進去。', '他開門的時候，我要說是誰講的呢？'] }], after: [{ k: 'bond', who: 'person:n426', n: 2 }, { k: 'bond', who: 'person:n114', n: 2 }] },
+        { id: 'window', pick: '去請槐根傍晚留一扇窗，讓風自己進去', to: 'open' } ] },
+      { id: 'open', do: 'talk', at: 'person:n114', hint: '槐根住燈堂坡。敲門要敲大聲一點。', say: [{ text: ['開窗？風大。冷。', '誰說的晚安？你再說一次。再大聲一點。', '好。開一點點。'] }, { who: 'person:n426', mood: 5, text: ['這幾天都沒聽到了。風好像改走坡上。', '你是不是跟誰講了什麼？……沒事，本來也不是說給我的嘛。'] }], after: [{ k: 'bond', who: 'person:n436', n: 3 }, { k: 'bond', who: 'person:n426', n: -1 }, { k: 'talk', rumor: 'rumor:city.goodnight' }], next: null },
     ], after: [{ k: 'pay', n: 14 }] },
   { id: 'meadow.half-way', kind: 'quest', name: '爬到一半', who: 'person:n401', from: '木枝跟榛尾借了水壺，兩個人都吹牛說爬上過獨牙頂，其實都停在同一個高度。水壺是誰放上牙頂的，兩人都不知道。', links: ['quest:forest.other-half', 'quest:meadow.left-turning', 'place:fang'],
     ask: ['幫我拿一個水壺。在獨牙頂上。', '我有去爬喔。爬到……滿高的地方。'], why: '他欠榛尾一個水壺，又欠自己一次真的爬上去。', turn: '借的人跟要債的人，都只爬到一半。木枝還打算說水壺是他自己拿下來的。', snag: 'height', plight: 'cheating', board: 'place:inn', drop: '好。那我再想一個說法。',
@@ -135,7 +135,7 @@ export const quests: Quest[] = [
       { id: 'dance', do: 'try', how: 'dance', at: 'place:south', hint: '踩著水痕，跳一圈看看。', say: [{ who: 'me', text: ['你跟著轉，一直往左。', '轉到一半，腳尖碰到另一排印子。'] }], next: 'pair' },
       { id: 'pair', do: 'look', at: 'place:south', hint: '蹲下來，看裡面那一圈。', say: [{ who: 'me', text: ['腳跟在前，腳尖在後。有人是倒著走的。', '他一直面向著外圈那個人。'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:n8', hint: '陶窗剪刀都放下了，等你說。', next: [
-        { id: 'two', pick: '「少做了一雙。往右轉的那雙。」', to: null, say: [{ text: ['往右的？祖母沒說過有別人啊！', '……難怪她收攤以後，門口都多擺一雙鞋。我做！今天就做！'] }], after: [{ k: 'stock', item: 'gear:wear.south-sandals', n: 1 }, { k: 'give', item: 'thing:ribbon', n: 2 }] },
+        { id: 'two', pick: '「少做了一雙。往右轉的那雙。」', to: null, say: [{ text: ['往右的？祖母沒說過有別人啊！', '難怪她收攤以後，門口都多擺一雙鞋。我做！今天就做！'] }], after: [{ k: 'stock', item: 'gear:wear.south-sandals', n: 1 }, { k: 'give', item: 'thing:ribbon', n: 2 }] },
         { id: 'floor', pick: '「是地的錯。你的鞋沒問題。」', to: null, say: [{ text: ['我就說嘛！我的針腳怎麼會歪！', '可是你講話的時候腳一直在動欸。這包鈕扣給你。'] }], after: [{ k: 'bond', who: 'person:n8', n: 2 }, { k: 'give', item: 'thing:keep.odd-buttons', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 15 }] },
 ];

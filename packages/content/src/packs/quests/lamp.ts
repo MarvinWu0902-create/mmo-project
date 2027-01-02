@@ -78,7 +78,7 @@ export const quests: Quest[] = [
       { id: 'well', do: 'look', at: 'place:town.well', hint: '你是在地底的湖邊撿到它的。去水井旁邊看看。', say: [{ who: 'me', text: ['丟一顆小石子下去。你數到三十，還是沒有水聲。', '再聽久一點，底下有風，帶著湖邊那種涼味。'] }], next: 'sill' },
       { id: 'sill', do: 'look', at: 'place:lane.lamp-rise', hint: '新刻的那個字是「燈」，最後一筆往上勾。坡上誰這樣寫字？', say: [{ who: 'me', text: ['棉灰隔壁的門牌，「燈」字最後一筆翹得老高。櫟燈家。', '窗台上擺著一朵低光菇。那種菇只長在地底的湖邊。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: { near: 'place:lane.lamp-rise', r: 45 }, hint: '櫟燈在屋裡哼歌，棉灰在隔壁等你。', next: [
-        { id: 'ask', pick: '拿著戒指去敲櫟燈的門', to: 'neighbor' }, { id: 'give', pick: '把戒指還給棉灰，說字是誰寫的自己看', to: 'hand' } ] },
+        { id: 'ask', pick: '拿著戒指去敲櫟燈的門', to: 'neighbor' }, { id: 'give', pick: '把戒指還給棉灰', to: 'hand' } ] },
       { id: 'neighbor', do: 'talk', at: 'person:n34', hint: '問櫟燈，那朵菇是哪裡來的。', say: [{ who: 'person:n34', mood: 4, text: ['風吹來的！菇嘛，都是風吹……', '好啦。我撿到的時候，想說刻一個字，放回去，就算講過了。', '誰曉得會有人再撿一次！你還他了沒有？先別還！'] }], after: [{ k: 'bond', who: 'person:n34', n: 3 }, { k: 'give', item: 'thing:raw.low-light', n: 1 }], next: null },
       { id: 'hand', do: 'give', at: 'person:n86', what: 'gear:charms.two-names', hint: '把戒指交給棉灰。', say: [{ mood: 7, text: ['這個勾，往上翹的。', '他寫門牌也這樣。每一紋都跟他說，太翹了。', '你先別走。幫我看一下，我頭髮有沒有亂。'] }], after: [{ k: 'bond', who: 'person:n86', n: 4 }, { k: 'give', item: 'thing:food.hesui-leaf', n: 1 }], next: null },
     ], after: [{ k: 'talk', rumor: 'rumor:city.well-hum' }] },

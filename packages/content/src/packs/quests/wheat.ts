@@ -43,7 +43,7 @@ export const quests: Quest[] = [
       { id: 'father', do: 'talk', at: 'person:n340', hint: '露安的爸爸是送貨的楓灰。找他問問那塊板子。', say: [{ text: ['那塊啊，我補過三次，釘子老是不見。', '現在我會繞過去。吵醒他怎麼行，我看一眼就好。'] }], next: 'board' },
       { id: 'board', do: 'choose', at: 'person:n340', hint: '一個想被吵醒，一個怕吵醒人。', next: [
         { id: 'knock', pick: '「板子釘好。以後進門，敲兩下門框。」', to: 'mend' },
-        { id: 'step', pick: '「別補了。今晚直接踩下去。」', to: null, say: [{ who: 'person:n340', text: ['踩下去？', '……他是故意的啊。好。今晚我穿鞋踩。'] }], after: [{ k: 'bond', who: 'person:n48', n: 3 }, { k: 'give', item: 'thing:nails', n: 2 }] } ] },
+        { id: 'step', pick: '「別補了。今晚直接踩下去。」', to: null, say: [{ who: 'person:n340', text: ['踩下去？', '釘子是他自己拔的啊。好。今晚我穿鞋踩。'] }], after: [{ k: 'bond', who: 'person:n48', n: 3 }, { k: 'give', item: 'thing:nails', n: 2 }] } ] },
       { id: 'mend', do: 'mend', at: 'place:lane.barn', what: 'thing:nails', hint: '拿一把鐵釘，把那塊地板釘回去。', say: [{ text: ['他昨天敲了。我假裝在睡。', '他看得出來我假裝。我們都沒講。'] }], after: [{ k: 'bond', who: 'person:n340', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 5 }] },
   { id: 'wheat.palm-nest', kind: 'quest', name: '麥先生的右手', who: 'person:n198', from: '麥先生每次收成後要拆掉重紮，一戶交兩捆新稈。岩火的稈都拿去編帽子賣了，就趁夜在麥先生手心搭了一個窩，引鳥來住：有鳥就不能拆，不能拆就不用交。他逢人還罵鳥吵。', links: ['quest:wheat.two-pies', 'thing:food.giant-ball'],
@@ -90,7 +90,7 @@ export const quests: Quest[] = [
   { id: 'wheat.two-dumplings', kind: 'quest', name: '兩份霧餃', who: 'person:n23', from: '棉籃的搭檔某個霧雨天在橋頭街的橋上跟他換班，說去買兩份霧餃就回來，沒有再出現過。栗安只在雨天和霧天出攤，就是為了棉籃。', links: ['quest:wheat.loud-board', 'thing:raw.fog-moss'],
     ask: ['缺一個撐棚子的。下雨或起霧才要來。', '工錢是一顆霧餃。我看它，它也在看我。'], why: '他想讓棉籃吃到熱的，可是當時先看到那個搭檔走掉的人是他，他不敢講。', turn: '棉籃買的第二份，每次都擺在橋欄上，擺到涼。', snag: 'weather', plight: 'lonely', board: 'place:lane.bridgehead', drop: '好。棚子歪一點也能撐。',
     beats: [
-      { id: 'stall', do: 'guard', at: 'place:lane.bridgehead', n: 8, when: { weather: ['rain', 'fog'] }, hint: '下雨或起霧的時候，去橋頭街替栗安撐棚子。', say: [{ text: ['第一個來的一定是棉籃。買兩份，罵我一句。', '……你看，往橋那邊走了。'] }], next: 'rail' },
+      { id: 'stall', do: 'guard', at: 'place:lane.bridgehead', n: 8, when: { weather: ['rain', 'fog'] }, hint: '下雨或起霧的時候，去橋頭街替栗安撐棚子。', say: [{ text: ['第一個來的一定是棉籃。買兩份，罵我一句。', '吶，往橋那邊走了。'] }], next: 'rail' },
       { id: 'rail', do: 'look', at: 'place:town.bridge3', hint: '跟到橋頭街的橋上看看。', say: [{ who: 'me', text: ['橋欄上擺著一份霧餃，還在冒煙。', '底下的木頭有一圈一圈的油印，全在同一個位置。'] }], next: 'bridge' },
       { id: 'bridge', do: 'choose', at: 'place:town.bridge3', hint: '棉籃站在橋的另一頭，背對著你。', next: [
         { id: 'sit', pick: '在橋欄邊坐下', to: 'share' }, { id: 'hot', pick: '回去拿一份熱的，把涼掉的換下來', to: 'swap' } ] },

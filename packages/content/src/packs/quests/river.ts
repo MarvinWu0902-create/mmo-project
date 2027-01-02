@@ -30,7 +30,7 @@ export const quests: Quest[] = [
     beats: [
       { id: 'buy', do: 'take', at: 'person:n77', what: 'thing:driedfish', n: 2, hint: '到運河邊找榛影買小魚乾，看他怎麼秤。', say: [{ text: ['來來來，秤給你看，公道！', '奇怪，今天又賣得特別快，錢怎麼沒有變多？'] }], next: 'weight' },
       { id: 'weight', do: 'look', at: 'place:lane.east-bank', hint: '趁他招呼別人，掂一掂那顆秤錘。', say: [{ who: 'me', text: ['輕得不像鐵。底下塞著軟木，裡面挖空了。', '軟木上刻了個「火」字。動手的人還簽了名。'] }], next: 'rival' },
-      { id: 'rival', do: 'talk', at: 'person:n488', hint: '對岸也有一攤賣魚的，叫蘆火。', say: [{ mood: 2, text: ['我挖的！漂亮吧？他賣一尾虧半尾！', '……可是最近我的客人都說我少給。我的秤明明沒動過。'] }], next: 'do' },
+      { id: 'rival', do: 'talk', at: 'person:n488', hint: '對岸也有一攤賣魚的，叫蘆火。', say: [{ mood: 2, text: ['我挖的！漂亮吧？他賣一尾虧半尾！', '怪就怪在，最近我的客人都說我少給。我的秤明明沒動過。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:lane.east-bank', hint: '蘆火的秤錘重得拿不起來，裡面灌了鉛。兩攤都在收錢。', next: [
         { id: 'swap', pick: '趁他們隔著河對罵，把兩顆秤錘調過來', to: null, say: [{ who: 'me', text: ['空的到了蘆火那邊，灌鉛的到了榛影那邊。', '整個下午，兩個人都說今天的魚怪怪的。'] }], after: [{ k: 'bond', who: 'person:n77', n: 1 }, { k: 'bond', who: 'person:n488', n: -1 }, { k: 'give', item: 'thing:driedfish', n: 2 }] },
         { id: 'both', pick: '跟梧線說：「兩攤各買半尾，加起來就準。」', to: null, say: [{ text: ['一邊多一邊少，加起來剛好？', '那我以後兩邊都要罵！罵得比較均勻。'] }], after: [{ k: 'bond', who: 'person:n130', n: 3 }, { k: 'stock', item: 'thing:driedfish', n: 6 }] } ] },
@@ -89,7 +89,7 @@ export const quests: Quest[] = [
   { id: 'river.two-claims', kind: 'quest', name: '兩個人都說是他的', who: 'person:n72', from: '麥橋的孩子小時候掉進運河，被水推回岸邊。麥橋答應過河，等孩子長大就還它，存了半輩子，昨晚才丟下去，今早就被石鈴釣到。', links: ['quest:river.short-stool', 'quest:river.wheel-plank', 'place:town.wheel'],
     ask: ['我釣到一個錢袋！四十枚！', '兩個人說是他的。我只會審魚，你來審。'], why: '他其實想留著，越講越大聲是怕自己真的留著。', turn: '真正的主人說，錢袋沒有掉，是丟的。', snag: 'crowd', plight: 'guilty', board: 'place:town.board', drop: '那我先掛回魚鉤上，誰咬就是誰的。',
     beats: [
-      { id: 'one', do: 'talk', at: 'person:n437', hint: '第一個來認的是守衛茶遠。問他裡面有什麼。', say: [{ text: ['我的！棕色的！濕的！四十枚！', '……石鈴喊得那麼大聲，誰都知道四十枚。好啦，我鬧他的。'] }], next: 'two' },
+      { id: 'one', do: 'talk', at: 'person:n437', hint: '第一個來認的是守衛茶遠。問他裡面有什麼。', say: [{ text: ['我的！棕色的！濕的！四十枚！', '石鈴喊得那麼大聲，誰都知道四十枚。好啦，我鬧他的。'] }], next: 'two' },
       { id: 'two', do: 'talk', at: 'person:n226', hint: '第二個是麥橋。他站在最後面，一直沒有往前。', say: [{ text: ['是我的。可是，我沒有要拿回來。', '孩子小時候掉下去，河把他推上來。我說等他長大就還。', '他昨天成家了。'] }], next: 'judge' },
       { id: 'judge', do: 'choose', at: 'person:n72', hint: '石鈴把錢袋塞給你：「你說，給誰？」', next: [
         { id: 'river', pick: '「是河的。」', to: 'toss' },

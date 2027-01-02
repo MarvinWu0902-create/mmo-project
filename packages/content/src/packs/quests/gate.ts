@@ -93,8 +93,8 @@ export const quests: Quest[] = [
       { id: 'supper', do: 'listen', at: { near: 'place:lane.west-wall', r: 25 }, hint: '那戶的窗子開著一條縫。聽聽裡面在說什麼。', say: [{ who: 'me', text: ['「灶後面那個字念什麼？」「安。」「誰的安？」', '「你的。生你那天，我痛得只看得見它。」'] }], next: 'kid' },
       { id: 'kid', do: 'talk', at: 'person:n112', hint: '那家的孩子櫟安出來倒水，在門口看你。', say: [{ who: 'person:n112', mood: 7, text: ['你、你也知道那塊石頭嗎？', '它有兩個字。上面那個是木，我媽說太重了，沒有借。'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:west.ropewright', hint: '木安假裝在看牆。要怎麼回他？', next: [
-        { id: 'tell', pick: '告訴他，有個孩子用了他的字', to: null, say: [{ mood: 7, text: ['叫什麼？櫟安？', '哼。那面牆的灰縫，我下午去重勾一遍。', '不收錢。你別跟來。'] }], after: [{ k: 'place', nook: 'nook:city.stove-stone', state: 'swept' }, { k: 'bond', who: 'person:west.ropewright', n: 3 }] },
-        { id: 'bring', pick: '什麼都不說，帶櫟安來看他砌牆', to: null, say: [{ mood: 6, text: ['小鬼，手別放那裡。放這裡。', '摸得到涼的那一面？嗯。那一面朝北。', '再摸一塊。今天剛好缺人遞石頭。'] }], after: [{ k: 'bond', who: 'person:n112', n: 3 }, { k: 'give', item: 'gear:wear.mason-mitts', n: 1 }] } ] },
+        { id: 'tell', pick: '把那塊石頭的灰縫刮開，讓他自己去補', to: null, say: [{ mood: 6, text: ['誰刮的？口子歪成這樣，我砌了一輩子沒見過。', '我去補的時候，那家在喊孩子吃飯。喊什麼「安」。', '字還在。縫我重勾了。你下次再刮，我拿你去填。'] }], after: [{ k: 'place', nook: 'nook:city.stove-stone', state: 'swept' }, { k: 'bond', who: 'person:west.ropewright', n: 3 }] },
+        { id: 'bring', pick: '牽著櫟安，帶來看他砌牆', to: null, say: [{ mood: 6, text: ['小鬼，手別放那裡。放這裡。', '摸得到涼的那一面？嗯。那一面朝北。', '再摸一塊。今天剛好缺人遞石頭。'] }], after: [{ k: 'bond', who: 'person:n112', n: 3 }, { k: 'give', item: 'gear:wear.mason-mitts', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 8 }] },
   { id: 'gate.voice-in-fog', kind: 'quest', name: '先別應', who: 'person:n474', from: '霧天，草原門外的老根會把前一天有人喊過的話再放一次。木頭記得聲音，不記得是誰喊的。棉川上次聽見有人求救，應了一聲，真正迷路的人循著他的聲音走反了，在外面多待了一夜。', links: ['quest:gate.slipped-spear', 'quest:plaza.borrowed-story', 'legend:a.mirror-hand', 'legend:a.knock-back', 'rumor:wild.fog-voice'], when: { weather: ['fog'] },
     ask: ['霧這麼重，陪我站一班好不好？我有帶餅。', '等一下門外要是有人喊你，先別應。', '上次我應了，害一個人多走了一整晚。'], why: '他分不出哪一聲是現在的，哪一聲是昨天的，又不敢跟隊長說。', turn: '霧裡喊你名字的，是你自己昨天的聲音。', snag: 'weather', plight: 'afraid', drop: '好，那你回去把門關好。餅拿著。',
