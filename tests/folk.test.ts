@@ -76,7 +76,7 @@ test('跟蹤、站桌子、半夜闖門、拔劍都有人開口', () => {
   const w = t.residents.find((r) => r.speed > 0.6 && r.path.length > 10 && who.has(r.id) && !r.task.run && r.pos[0] < 216 && r.pos[0] > 0)!;
   for (let i = 0; i < 60 * 14; i++) { t.player.pos = [w.pos[0] - Math.sin(w.yaw) * 1.6, w.pos[1], w.pos[2] - Math.cos(w.yaw) * 1.6]; t.player.vel = [1, 0, 1]; w.step(1 / 60); m.step(1 / 60); }
   expect(m.said.splice(0).some((q) => q.kind === 'tail')).toBe(true);
-  const g = t.residents.find((r) => who.get(r.id)?.job === 'guard' && !r.away && r.pos[0] > 0 && r.pos[0] < 210 && Math.abs(r.pos[2]) < 100)!; t.player.pos = [g.pos[0] + 2, g.pos[1], g.pos[2]]; expect(m.sword()?.kind).toBe('ward');
+  const g = t.residents.find((r) => who.get(r.id)?.job === 'guard' && !r.away && !t.roomAt(r.pos[0], r.pos[2], r.pos[1]) && r.pos[0] > 0 && r.pos[0] < 210 && Math.abs(r.pos[2]) < 100)!; t.player.pos = [g.pos[0] + 2, g.pos[1], g.pos[2]]; expect(m.sword()?.kind).toBe('ward');
   t.hour = 1; t.settle(320); const den = city.rooms.find((q) => q.name === '鐘匠的家')!, n = city.map.nodes[`t${den.id}`]!; t.player.pos = [n[0], den.y0 + 0.08, n[1]]; m.said.length = 0; run(30);
   expect(m.said.filter((q) => q.kind === 'intrude').map((q) => q.level)).toEqual([1, 2, 3]);
   expect(city.homes.find((h) => h.id === den.id)).toBeDefined(); t.player.pos = [0, 0, 8]; run(30); expect(t.residents.filter((r) => who.get(r.id)?.home.room === den.id && r.act === 'sleep').length).toBe(2);
