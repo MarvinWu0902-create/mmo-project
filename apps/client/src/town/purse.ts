@@ -1,7 +1,6 @@
 import { BASE, PACKS } from '@hengmu/content';
-import { daily, ROSTER, type Citizen } from '@hengmu/core';
+import { daily, ROSTER } from '@hengmu/core';
 import { Local, type World } from '../daily/local.ts';
-import { drafts } from './crew.ts';
 
 const KEY = 'hengmu-town-met', OLD = 'hengmu-town-purse';
 const clean = (o: unknown): Record<string, number> => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isFinite(e[1]) && e[1] > 0).map(([k, n]) => [k, Math.floor(n)]));
@@ -15,6 +14,12 @@ export class Counter extends Local {
   whole(): daily.View { return super.view(); }
   /** 這句話、這個選項現在成不成立。 */
   meets(need: readonly daily.Need[] | undefined): boolean { return !need?.length || daily.meets(this['s'], 'me', need, this['c']); }
+  private readonly said = new Map<string, number>();
+  /** 從幾句話裡挑一句：只挑現在成立的；跟你做過的事有關、還沒說過的先說，其餘輪流。 */
+  choose(key: string, lines: readonly daily.Line[] | undefined): daily.Line | null {
+    const ok = (lines ?? []).filter((l) => daily.inTime(l.when, this['c']) && this.meets(l.need)); if (!ok.length) return null; const id = (l: daily.Line): string => `${key}|${l.text[0]}`, n = (l: daily.Line): number => this.said.get(id(l)) ?? 0;
+    const pick = [...ok].map((l, i) => [n(l) * 10 - (n(l) === 0 && l.need?.length ? 5 : 0) - (n(l) === 0 && l.when ? 2 : 0) + i * 0.1, l] as const).sort((a, b) => a[0] - b[0])[0]![1]; this.said.set(id(pick), n(pick) + 1); return pick;
+  }
   override view(): daily.View {
     const v = super.view(), on = v.open.filter((q) => !q.board || this.street.posted(q.ref)), key = on.map((q) => q.ref).join(); if (this.cut?.from === v && this.cut.key === key) return this.cut.view;
     this.cut = { from: v, key, view: on.length === v.open.length ? v : { ...v, open: on } }; return this.cut.view;
@@ -48,8 +53,8 @@ export class Purse {
 export const full = (k: string): daily.Item => (k.includes(':') ? (k as daily.Item) : `thing:${k}`);
 /** 東西叫什麼、說明是什麼。查不到的舊東西也給得出名字，不讓畫面壞掉。 */
 export function label(book: daily.Book, item: string): { name: string; say: string } { const r = full(item), e = r.startsWith('gear:') ? book.get(r as `gear:${string}`) : book.get(r as `thing:${string}`); return e ? { name: e.name, say: e.say } : { name: '說不出是什麼的東西', say: '放在袋底很久了。' }; }
-/** 全部的書。還沒有人寫到的登環者先補底稿；獨行的人照寫手排的日子過。 */
-export function shelves(): { book: (people: readonly Citizen[]) => daily.Book; asks: (body: string) => { from: number; x: number; z: number }[] | undefined } {
+/** 全部的書；獨行的登環者照寫手排的日子過。 */
+export function shelves(): { book: daily.Book; asks: (body: string) => { from: number; x: number; z: number }[] | undefined } {
   const packs = [BASE, ...Object.values(PACKS)], first = daily.makeBook(packs), lone = new Map(first.all('fellow').filter((f) => f.body && ROSTER.some((s) => s.body === f.body && s.team === null)).map((f) => [f.body!, f.day.flatMap((d) => { const s = first.spot(d.at); return s ? [{ from: d.from, x: s.at[0], z: s.at[1] }] : []; })] as const));
-  return { book: (people) => daily.makeBook([...packs, { fellows: drafts(people, first.all('fellow')) }]), asks: (id) => lone.get(id) };
+  return { book: first, asks: (id) => lone.get(id) };
 }

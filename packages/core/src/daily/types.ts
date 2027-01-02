@@ -181,7 +181,7 @@ export type Wish = Omit<Intent, 'id' | 'who'>;
 export interface Witness {
   id: string; who: string;
   /** fell 打倒、spare 放過、been 走到、heard 聽到說法（ref＝傳說、n＝第幾種）或風聲、read 讀到、learn 學會（配方、劍技）、gain 得到、spend 花掉、down 倒下掉錢、back 撿回錢袋、bond 交情、fray 裝備磨損（pick＝哪一格）。 */
-  k: 'fell' | 'spare' | 'been' | 'heard' | 'read' | 'learn' | 'gain' | 'spend' | 'down' | 'back' | 'bond' | 'fray';
+  k: 'fell' | 'spare' | 'been' | 'heard' | 'read' | 'learn' | 'gain' | 'spend' | 'down' | 'back' | 'bond' | 'fray' | /** 見到會這樣叫你的那個人（ref＝稱號）：條件成立就叫出來，lost 成立就不再這樣叫。 */ 'called';
   ref: Ref; n?: number; item?: Item | Coin; pick?: string;
 }
 export interface Ctx {
@@ -213,6 +213,7 @@ export type Fact = { who: string } & (
   | { /** 還沒完：打倒了 n／of 隻，或要等到 until（日×24＋時）。 */ k: 'count'; ref: Ref; beat: string; n: number; of: number; until?: number }
   | { k: 'end'; ref: Ref; guess?: 'right' | 'wrong' } | { k: 'echo'; from: Ref; echo: Echo }
   | { k: 'wear'; slot: Slot; gear: Ref | null } | { k: 'frayed'; slot: Slot; left: number } | { k: 'bond'; with: Ref; n: number; now: number }
+  | { /** 別人開始（或不再）這樣叫你。 */ k: 'title'; ref: Ref; on: boolean }
   | { k: 'did'; ref: Ref } | { k: 'heard'; ref: Ref; n: number } | { k: 'nook'; ref: Ref; verb: number } | { k: 'ate'; ref: Ref; heal: number; warm: number } | { k: 'used'; ref: Ref; to?: string }
   | { k: 'party'; ref: Ref; join: boolean } | { k: 'emote'; pick: EmoteId; to?: string } | { k: 'trust'; ref: Ref; n: number }
 );

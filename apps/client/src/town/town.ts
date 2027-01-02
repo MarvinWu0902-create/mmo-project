@@ -36,6 +36,7 @@ import { Monuments } from './monuments.ts';
 import { shape } from './gear.ts';
 import { Person } from './person.ts';
 import { Social } from './social.ts';
+import { StreetLife } from './streetlife.ts';
 import { Counter, label, Purse, shelves } from './purse.ts';
 import { Doings } from './doings.ts';
 import { FellowView } from './fellowview.ts';
@@ -128,7 +129,7 @@ export class TownView {
     this.town = new Town(this.map, 7, this.city.rooms, people);
     try { const d = Number(localStorage.getItem(`${KEY}-day`)); if (Number.isInteger(d) && d > 0 && d < 1e6) this.town.day = d; } catch { /* 從第一天開始 */ }
     const from = (this.from = last()); if (from) { this.town.day = from.day; this.town.resume(from); }
-    this.port = new Counter({ clock: () => ({ day: this.town.day, hour: this.town.hour, weather: this.town.weather }), at: () => this.town.player.pos, where: (k) => this.where(k), posted: (ref) => this.doings?.pinned().includes(ref) ?? true }, book(people)); this.purse = new Purse(this.port, () => this.stamp.toFixed(3));
+    this.port = new Counter({ clock: () => ({ day: this.town.day, hour: this.town.hour, weather: this.town.weather }), at: () => this.town.player.pos, where: (k) => this.where(k), posted: (ref) => this.doings?.pinned().includes(ref) ?? true }, book); this.purse = new Purse(this.port, () => this.stamp.toFixed(3));
     this.trade = new Trade({ town: this.town, city: this.city, who: this.who, purse: this.purse, ui: this.ui, held: () => this.parcel, hold: (q) => { this.parcel = q; }, coin: () => this.hear('coin', 0.9, this.eye), mark: (k) => this.mark(k), store: () => this.store(), voice: (r) => this.voice(r.id, r.pos), refuses: (c) => this.social.refuses(c), nameOf: (id) => this.nameOf(id), resident: (id) => this.resident(id), tell: (id, m, t) => this.tell(id, m, t), cheer: (id) => { this.crowd.wave(id); this.waves.set(id, 1.9); }, thanks: (id, item) => { const c = this.who.get(id); if (!c) this.purse.warm(id, 2); return c ? this.social.gift(c, item) : ['給我的？那我就不客氣了。']; } });
     const props = openDay(this.city, this.parts, people, this.town, this.town.day);
     this.town.ground.soil = (x, z) => { if (x < 13 && z > -6.1 && z < 23.9) return 'dirt'; const k = this.city.paved(x, z), s = zoneAt(x, z).style; return k === 'grass' || k === 'dirt' ? k : k === 'flag' ? null : s === 'river' ? 'wood' : s === 'wheat' || s === 'root' ? 'dirt' : null; };
@@ -201,15 +202,15 @@ export class TownView {
     const t = this.town, near = (id: string) => { const r = this.resident(id); return r && !r.away && Math.hypot(r.pos[0] - this.now.x, r.pos[2] - this.now.z) < 7 ? r : null; }, bubble = (id: string, text: string) => { if (!this.chat) this.remark = { id, text, t: 2.4 + text.length * 0.1 }; }, sheet = (a: string, b: HTMLElement[]) => this.ui.sheet(a, b), hand = (at: THREE.Vector3, low: boolean, run: () => void) => this.tap(this.near(at), low ? 1.1 : 0.9, run, 0.42, false, low ? 0.45 : 0.15);
     const speak = (id: string, mood: number, text: string[], done?: () => void): boolean => { if (!near(id) || !text.length) return false; if (this.chat) { const was = this.agree; this.agree = () => { was?.(); speak(id, mood, text, done); }; return true; } this.agree = done ?? null; this.tell(id, mood, text); return true; };
     const offer = (id: string, label: string, go: () => void): void => { this.offer = { id, t: 9, label, go }; };
-    this.doings = new Doings({ purse: this.purse, clock: () => ({ day: t.day, hour: t.hour, weather: t.weather }), at: () => t.player.pos, where: (k) => this.where(k), front: () => this.front(0, -0.25, 1.3), ground: (x, z) => t.ground.height(x, z, this.now.y + 1), note: (q) => this.ui.note(q), page: (a, b) => this.ui.page(a, b), sheet, open: (a, b) => this.ui.open?.(a, b) ?? false, speak, near, tap: hand, chime: () => this.chime('glass', 7, 0.8, this.eye), offer });
+    this.doings = new Doings({ purse: this.purse, clock: () => ({ day: t.day, hour: t.hour, weather: t.weather }), at: () => t.player.pos, where: (k) => this.where(k), front: () => this.front(0, -0.25, 1.3), ground: (x, z) => t.ground.height(x, z, this.now.y + 1), job: (id) => this.who.get(id)?.job ?? '', note: (q) => this.ui.note(q), page: (a, b) => this.ui.page(a, b), sheet, open: (a, b) => this.ui.open?.(a, b) ?? false, speak, near, tap: hand, chime: () => this.chime('glass', 7, 0.8, this.eye), offer });
     this.nooks = new NookView(this.root, this.city, this.purse, { lines: (l) => l.forEach((q, i) => this.ui.note(q, i ? 1 : 0)), page: (a, b) => this.ui.page(a, b), tap: hand, no: (q) => this.ui.note(q, 0) }, this.low); this.nooks.hour = () => t.hour; this.nooks.sky = () => t.weather; this.nooks.things = () => Object.entries(this.props).flatMap(([k, o]) => (k.startsWith('held-') || k === 'log' || k === 'lid' ? [] : [o])); this.nooks.lay(this.port.book);
     this.crew = new FellowView(t, { port: this.port, who: this.who, camera: this.stage.camera, quiet: () => this.root.visible && !this.prowl.armed && !this.down, bubble, voice: (r) => this.voice(r.id, r.pos, 0.9), note: (q) => this.ui.note(q), sheet, wave: (id) => this.crowd.wave(id), low: this.low, busy: () => this.chat?.id ?? null, saying: () => this.remark?.id ?? null, prowl: this.prowl, scene: this.stage.scene, body: (id) => this.crowd.get(id)?.root ?? null });
     this.rite = new Rite({ town: t, city: this.city, root: this.root, port: this.port, who: this.who, pinned: () => this.doings.pinned(), torn: () => this.doings.torn(), name: (id) => this.nameOf(id), note: (q, w) => this.ui.note(q, w), page: (a, b) => this.ui.page(a, b), bubble, voice: (q, g) => this.voice(q.id, q.pos, g ?? 0.8), wave: (id) => this.crowd.wave(id), hear: (n, g, p, k) => this.hear(n, g, p, k), once: (k) => this.outing.once(k), train: (n) => this.outing.train('sword', n), motion: (m) => this.start(m), front: (x, y, z) => this.front(x, y, z), aim: () => this.stage.camera.quaternion, tap: (at, run) => hand(at, false, run), speak, mates: () => this.crew.company.mates.map((m) => m.id), low: this.low, trying: () => this.prowl.trying, borrow: (g) => this.prowl.tryOut({ windup: 0, recover: 0, reach: 0, ruin: 1, ...g.feel }, g.quirk ? [g.quirk] : []) });
     const dress9 = () => { const w = this.port.view(); this.prowl.wear(w.feel, w.quirks); }; dress9(); this.port.on((f) => { if (f.k === 'wear' || f.k === 'frayed') dress9(); if (f.k === 'ate') { const p = this.prowl.arena.player; p.hp = Math.min(100, p.hp + f.heal); } });
-    this.pieces.push(this.nooks, this.crew, this.rite);
+    this.pieces.push(this.nooks, this.crew, this.rite, new StreetLife({ doings: this.doings, busy: () => this.chat !== null || this.remark !== null || this.prowl.armed || this.down > 0, bubble, voice: (r) => this.voice(r.id, r.pos, 0.6), hum: (p, g, at) => this.chime('flute', p - 12, g, at) }));
   }
   /** 帳房問「它在哪裡」：居民、登環者、小東西、可採的那一株。 */
-  private where(k: string): V3 | null { if (k.startsWith('nook:') || k.startsWith('thing:')) return this.nooks?.where(k, this.town.player.pos) ?? null; const r = this.town.residents.find((q) => q.id === k); return r && !r.away ? r.pos : null; }
+  private where(k: string): V3 | null { if (/^(nook|thing|letter):/.test(k)) return this.nooks?.where(k, this.town.player.pos) ?? null; const r = this.town.residents.find((q) => q.id === k); return r && !r.away ? r.pos : null; }
   /** 給介面：身邊的店、工作檯、布告欄，以及同行的人。 */
   beside(): { shop?: daily.Ref; board?: daily.Ref } | null { const r = this.town.room; if (r?.keeper || r?.id === 'inn') return { shop: `place:${r.id}` }; if (Math.hypot(this.now.x + 8.2, this.now.z - 6.3) < 4.5) return { board: 'place:town.board' }; return Math.hypot(this.now.x - 75, this.now.z - 29) < 17 ? { shop: 'place:town.stalls' } : null; }
 
@@ -561,7 +562,8 @@ export class TownView {
       case 'greet': {
         if (this.chat || this.motion) break;
         const c = this.who.get(e.id!);
-        // 陌生人大多只是點點頭，熟人才會主動開口
+        // 替你取名字的人看到你就會叫；其他的陌生人大多只是點點頭，熟人才會主動開口
+        const name = this.doings.called(e.id!)?.[0] ?? (Math.random() < 0.4 ? this.doings.nick(e.id!) : null); if (name) { this.crowd.wave(e.id!); this.voice(e.id!, e.at!); this.remark = { id: e.id!, text: name, t: 3.8 }; break; }
         const old = c && this.social.memory(c); if (old) { this.voice(c.id, e.at!); this.remark = { id: c.id, text: old, t: 3.6 }; break; }
         if (c && Math.random() > 0.12 + Math.min(0.7, (this.purse.bond[c.id] ?? 0) * 0.2)) { if (Math.random() < 0.3) this.crowd.wave(c.id); break; }
         if (c) this.crowd.wave(c.id);
