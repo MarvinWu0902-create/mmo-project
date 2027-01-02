@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { GRAIN_SAY, HOW, RUMORS, TABOO } from '@hengmu/content';
-import { buildCity, Ground, openDay, populate, Town, beyond, biome, DRAFTS, draft, field, GATES, GRAINS, HILLS, MAP_N, PLACES, reveal, land, landAt, RING, roam, ROOTS, rover, SIZE, stand, WATER, wild, type Land, type Rover, type Steps } from '@hengmu/core';
+import { buildCity, canal, CROSSINGS, decks, footpath, GRADE, SHAPES, TRAILS, trail, Ground, openDay, populate, Town, beyond, biome, DRAFTS, draft, field, GATES, GRAINS, HILLS, MAP_N, PLACES, reveal, land, landAt, RING, roam, ROOTS, rover, SIZE, stand, WATER, wild, type Land, type Rover, type Steps } from '@hengmu/core';
 
 const calm = { push: (x: number, z: number): [number, number] => [x, z], deck: () => -99, rain: 0, wind: 0.2, time: 0, say: () => {} };
 const at = (x: number, z: number): Rover => rover([x, wild(x, z), z]);
@@ -68,12 +68,36 @@ test('從崖邊衝出去會騰空，可以張開葉翼；蹲著走不會', () =>
   const edge = (crouch: boolean) => { const p = rover([252, stand(252, 272, 99), 272]); let air = 0; for (let k = 0; k < 240; k++) { roam(p, { x: 0, z: 1, yaw: Math.PI, pitch: 0, sprint: !crouch, crouch, jump: p.air > 0.5 }, 1 / 60, calm); air = Math.max(air, p.air); if (p.mode === 'glide') return 'glide'; } return air; };
   expect(edge(false)).toBe('glide'); expect(edge(true)).not.toBe('glide');
 }, 60000);
+test('小路不再是陡坡，也不會泡進水裡', () => {
+  const span = (n: number, i: number) => CROSSINGS.some((c) => c.trail === n && i >= c.from && i < c.to);
+  TRAILS.forEach((t, n) => { for (let i = 0; i + 1 < t.length; i++) { if (span(n, i)) continue; const [ax, az] = t[i]!, [bx, bz] = t[i + 1]!, l = Math.hypot(bx - ax, bz - az), q = Math.ceil(l / 0.5); for (let k = 1; k <= q; k++) { const p = (j: number) => wild(ax + ((bx - ax) * j) / q, az + ((bz - az) * j) / q), x = ax + ((bx - ax) * k) / q, z = az + ((bz - az) * k) / q; expect(Math.abs(p(k) - p(k - 1)) / (l / q), `T${n} ${x.toFixed(0)},${z.toFixed(0)}`).toBeLessThan(0.8); expect(p(k), `T${n} ${x.toFixed(0)},${z.toFixed(0)}`).toBeGreaterThan(WATER); } } });
+  expect(footpath().every((p) => Math.abs(p.rise) < GRADE + 0.12)).toBe(true);
+  // 路中央沒有蕈傘或石頭擋著
+  for (const p of footpath()) if (beyond(p.x, p.z) > 3) expect(field(p.x, p.y + 0.95, p.z), `T${p.trail} ${p.x.toFixed(0)},${p.z.toFixed(0)}`).toBeGreaterThan(0.5);
+}, 60000);
+test('兩座橋真的走得過去：玩家不會落水，底下的河還在，扶手擋得住人', () => {
+  const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), g = new Ground(buildCity(json('street'), json('city')).map), feet = { ...calm, push: (x: number, z: number, y: number): [number, number] => g.push(x, z, y, 1.62, 0.27), deck: (x: number, z: number, y: number) => g.height(x, z, y) };
+  for (const c of CROSSINGS) for (const back of [false, true]) {
+    const line = TRAILS[c.trail]!.slice(c.from - 1, c.to + 2); if (back) line.reverse(); const p = at(...line[0]!); let n = 1, low = 99, air = 0, time = 0;
+    for (; time < 60 * 60 && n < line.length; time++) { const [x, z] = line[n]!; roam(p, { x: 0, z: 1, yaw: toward(p.pos[0], p.pos[2], x, z), pitch: 0, sprint: back, crouch: false, jump: false }, 1 / 60, feet); low = Math.min(low, p.pos[1]); air = Math.max(air, p.air); expect(p.mode, c.name).toBe('walk'); if (Math.hypot(x - p.pos[0], z - p.pos[2]) < 0.6) n++; }
+    expect(n, `${c.name} 走到 ${p.pos.map((v) => v.toFixed(1))}`).toBe(line.length); expect(low, c.name).toBeGreaterThan(c.id === 'root' ? 5 : WATER); expect(air, c.name).toBeLessThan(0.3);
+    expect(Math.min(...decks(c).map((d) => wild(d.x, d.z))), c.name).toBeLessThan(WATER - 0.3);
+  }
+  const root = CROSSINGS[0]!, d = decks(root)[8]!, p = rover([d.x, d.y, d.z]); expect(Math.abs(d.x - canal(d.z))).toBeLessThan(3);
+  for (let k = 0; k < 180; k++) roam(p, { x: 0, z: 1, yaw: d.yaw + Math.PI / 2, pitch: 0, sprint: true, crouch: false, jump: false }, 1 / 60, feet); expect(p.pos[1]).toBeGreaterThan(d.y - 1); expect(Math.hypot(p.pos[0] - d.x, p.pos[2] - d.z)).toBeLessThan(4);
+}, 60000);
+test('石頭都落在站得住的坡上，底部埋進土裡', () => {
+  const rocks = SHAPES.filter((s) => s.kind === 'rock' && s.a[0] < 1200); expect(rocks.length).toBeGreaterThan(150);
+  for (const { a: [x, y, z], ra, flat } of rocks) { const r = ra + 0.8, h = wild(x, z); for (const [u, v] of [[r, 0], [-r, 0], [0, r], [0, -r]] as const) expect(Math.abs(wild(x + u, z + v) - h) / r, `${x.toFixed(0)},${z.toFixed(0)}`).toBeLessThan(0.6); expect(y - ra * flat!).toBeLessThan(h); expect(trail(x, z)).toBeGreaterThan(ra + 1.5); }
+});
 test('居民走得出城：街道接得上小路與營地，路上沒有東西擋住', () => {
   const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), city = buildCity(json('street'), json('city')), g = new Ground(city.map), people = populate(city, 495);
   const home = Object.keys(city.map.nodes).find((n) => /^r\d/.test(n))!, bad: string[] = [];
   for (const q of city.outland.camps) expect(g.route(home, q.node).length, q.name).toBeGreaterThan(5);
   for (const [a, b] of city.map.edges) if (/^(o|g|camp)\d/.test(a) || /^(o|g|camp)\d/.test(b)) { const p = city.map.nodes[a]!, q = city.map.nodes[b]!; if (!g.clear(p, q, g.height(p[0], p[1], 99), 0.24)) bad.push(`${a}-${b} ${p.map((v) => v.toFixed(0))}→${q.map((v) => v.toFixed(0))}`); }
   expect(bad).toEqual([]);
+  // 過橋的那一段，腳要踩在橋面上
+  for (const c of CROSSINGS) { const [a, b] = [TRAILS[c.trail]![c.from]!, TRAILS[c.trail]![c.to]!], id = (q: [number, number]) => Object.keys(city.map.nodes).find((n) => city.map.nodes[n]![0] === q[0] && city.map.nodes[n]![1] === q[1])!, way = g.route(id(a), id(b)); expect(way.length, c.name).toBeGreaterThan(2); let y = g.height(...a, 99); for (let i = 0; i + 1 < way.length; i++) { const p = city.map.nodes[way[i]!]!, q = city.map.nodes[way[i + 1]!]!; for (let k = 0; k <= 60; k++) { const x = p[0] + ((q[0] - p[0]) * k) / 60, z = p[1] + ((q[1] - p[1]) * k) / 60; y = g.height(x, z, y); expect(y, `${c.name} ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(c.id === 'root' ? 6 : WATER + 0.1); } } }
   const town = new Town(city.map, 7, city.rooms, people); openDay(city, json('city'), people, town, 1);
-  for (const [h, least] of [[10, 12], [14, 12], [22, 8]] as const) { town.hour = h; town.settle(700); const out = town.residents.filter((r) => !r.away && beyond(r.pos[0], r.pos[2]) > 2); expect(out.length, `${h} 點`).toBeGreaterThan(least); for (const r of out) expect(Math.abs(r.pos[1] - wild(r.pos[0], r.pos[2])), r.id).toBeLessThan(1.2); if (h === 22) expect(out.filter((r) => r.seated).length).toBeGreaterThan(4); }
+  for (const [h, least] of [[10, 12], [14, 12], [22, 8]] as const) { town.hour = h; town.settle(700); const out = town.residents.filter((r) => !r.away && beyond(r.pos[0], r.pos[2]) > 2); expect(out.length, `${h} 點`).toBeGreaterThan(least); for (const r of out) expect(Math.abs(r.pos[1] - g.height(r.pos[0], r.pos[2], 99)), r.id).toBeLessThan(1.2); if (h === 22) expect(out.filter((r) => r.seated).length).toBeGreaterThan(4); }
 }, 120000);

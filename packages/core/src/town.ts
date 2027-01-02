@@ -16,7 +16,7 @@ export interface TownMap {
   /** 中心 x、y、z，半邊長 x、y、z，角度。 */
   solids: number[][];
   spots: Spot[];
-  floors: { x0: number; x1: number; z0: number; z1: number; y: number; s: string; turn?: [number, number, number, number, number, number] }[];
+  floors: { x0: number; x1: number; z0: number; z1: number; y: number; s: string; turn?: [number, number, number, number, number, number]; /** 沿著自己的前後方向，每公尺升高多少。 */ tilt?: number }[];
   /** 地勢；省略時為平地。 */
   land?: (x: number, z: number) => number;
   ramps: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; s: string; axis?: 'x' }[];
@@ -52,6 +52,9 @@ function on(f: TownMap['floors'][number], x: number, z: number): boolean {
   return Math.abs(c * dx - s * dz) <= hw && Math.abs(s * dx + c * dz) <= hd;
 }
 
+/** 斜的平面在這一點多高。 */
+const lift = (f: TownMap['floors'][number], x: number, z: number): number => (f.tilt && f.turn ? f.y + f.tilt * (f.turn[3] * (x - f.turn[0]) + f.turn[2] * (z - f.turn[1])) : f.y);
+
 interface Solid { x: number; y: number; z: number; hx: number; hy: number; hz: number; c: number; s: number }
 const solid = ([x, y, z, hx, hy, hz, a]: number[]): Solid => ({ x: x!, y: y!, z: z!, hx: hx!, hy: hy!, hz: hz!, c: Math.cos(a! * RAD), s: Math.sin(a! * RAD) });
 function enter(g: Grid<Solid>, s: Solid): void { const ex = Math.abs(s.c) * s.hx + Math.abs(s.s) * s.hz + 0.7, ez = Math.abs(s.s) * s.hx + Math.abs(s.c) * s.hz + 0.7; g.add(s, s.x - ex, s.x + ex, s.z - ez, s.z + ez); }
@@ -81,7 +84,7 @@ export class Ground {
   height(x: number, z: number, y: number): number {
     let h = this.base(x, z);
     const top = y + STEP;
-    for (const f of this.decks.at(x, z)) if (on(f, x, z) && f.y <= top) h = Math.max(h, f.y);
+    for (const f of this.decks.at(x, z)) if (on(f, x, z)) { const v = lift(f, x, z); if (v <= top) h = Math.max(h, v); }
     for (const r of this.slopes.at(x, z)) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {
       const v = r.y0 + (r.y1 - r.y0) * (r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0));
       if (v <= top) h = Math.max(h, v);
@@ -93,7 +96,7 @@ export class Ground {
 
   surface(x: number, z: number, y: number): 'wood' | 'stone' | 'grass' | 'dirt' {
     const g = this.base(x, z);
-    for (const f of this.decks.at(x, z)) if (on(f, x, z) && Math.abs(y - f.y) < 0.3) return f.s as 'wood';
+    for (const f of this.decks.at(x, z)) if (on(f, x, z) && Math.abs(y - lift(f, x, z)) < 0.3) return f.s as 'wood';
     for (const f of this.slopes.at(x, z)) if (x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && y > 0.1) return f.s as 'wood';
     if (y > g + 0.25) return 'wood';
     if (x > 13 || z < -6 || z > 24) return this.soil?.(x, z) ?? 'stone';
