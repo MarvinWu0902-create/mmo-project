@@ -12,23 +12,25 @@ export const quests: Quest[] = [
         { id: 'keep', pick: '「叉子留著。我有空也來看一眼。」', to: null, say: [{ text: ['……嗯。', '明天這個時候來。帶一條魚，人家才不會問你在看什麼。'] }], after: [{ k: 'place', nook: 'nook:river.depth-line', state: 'third' }, { k: 'bond', who: 'person:n168', n: 3 }] } ] },
       { id: 'gate', do: 'talk', at: 'person:n234', hint: '椿朮守水門，河水出城都從他腳邊過。', say: [{ text: ['變少？我還以為是橋長高了！', '好，我記下來，先不講。一講全城都來趴橋。'] }], after: [{ k: 'bond', who: 'person:n234', n: 2 }, { k: 'bond', who: 'person:n168', n: -1 }, { k: 'talk', rumor: 'rumor:city.river-finger' }], next: null },
     ], after: [{ k: 'pay', n: 7 }] },
-  { id: 'river.short-stool', kind: 'quest', name: '矮了一截', who: 'person:n312', from: '餘燈窗邊那張空椅子少了一截腳，木川把借來的摺凳鋸了三塊去墊。他不想讓任何人知道他還在替那個人留位子。', links: ['quest:river.hollow-weight', 'story:stories.empty-seat'],
-    ask: ['木川借我的摺凳，還回來矮兩指。', '他說木頭會縮。你去問，問到他講人話。'], why: '他氣的是木川騙他，不是凳子。', turn: '鋸下來的木頭，墊在餘燈一張沒有人坐的椅子底下。', snag: 'debt', plight: 'cheated', drop: '算了。我坐地上。',
+  { id: 'river.short-stool', kind: 'quest', name: '矮了一截', who: 'person:n312', from: '餘燈窗邊那張空椅子少了一截腳，木川把借來的摺凳鋸了三塊去墊。這件事河岸的人都猜得到，所以人人勸竹線算了。竹線氣的是木川不肯開口，旁人替他開口更氣。', links: ['quest:river.hollow-weight', 'story:stories.empty-seat'],
+    ask: ['木川借我的摺凳，還回來矮兩指。', '他說木頭會縮。你去問，問到他講人話。'], why: '整條河岸都替木川找理由，沒有人問過那張凳子是誰的。', turn: '木頭墊在那張空椅子底下，竹線老早就知道。他要的是木川親口說一聲。', snag: 'debt', plight: 'cheated', drop: '算了。我坐地上。',
     beats: [
       { id: 'stool', do: 'look', at: 'place:lane.west-bank', hint: '凳子就擺在西河岸。看看它怎麼縮的。', say: [{ who: 'me', text: ['三隻腳都短了兩指，鋸口還是白的。'] }], next: 'ask' },
-      { id: 'ask', do: 'talk', at: 'person:muchuan', when: { hour: [17, 24] }, hint: '木川傍晚以後在餘燈，坐老位子。', say: [{ text: ['喔，那個。濕氣重，縮了。', '……你看我就好，別看窗邊那桌。'] }], next: 'chair' },
+      { id: 'ask', do: 'talk', at: 'person:muchuan', when: { hour: [17, 24] }, hint: '木川傍晚以後在餘燈，坐老位子。', say: [{ text: ['喔，那個。濕氣重，縮了。', '看我就好，別看窗邊那桌。'] }], next: 'chair' },
       { id: 'chair', do: 'look', at: 'place:inn', hint: '窗邊那桌有一張沒人坐的椅子。看看它的腳。', say: [{ who: 'me', text: ['椅腳墊著三小塊木頭，每塊兩指高。', '桌上一副乾淨的碗筷。椅子不晃了。'] }], next: 'say' },
-      { id: 'say', do: 'choose', at: 'person:n312', hint: '竹線抱著胸等你回話。', next: [
-        { id: 'truth', pick: '「他拿去墊那張空椅子了。」', to: null, say: [{ text: ['四十幾紋了，他還在顧那張椅子。', '……矮就矮。叫他下次要鋸，先講。'] }], after: [{ k: 'bond', who: 'person:muchuan', n: 2 }, { k: 'bond', who: 'person:n312', n: 1 }] },
-        { id: 'pay', pick: '「是他弄壞的，他不好意思。賠你一張。」', to: 'fresh' } ] },
-      { id: 'fresh', do: 'give', at: 'person:n312', what: 'thing:tool.fold-stool', hint: '去攤子買一張新的摺凳賠他。', say: [{ text: ['新的。哼，新的就不會縮。', '舊的拿去給他坐，省得他又來借。這個你收著，釣到的。'] }], after: [{ k: 'bond', who: 'person:muchuan', n: 1 }, { k: 'give', item: 'thing:raw.mirror-scale', n: 2 }], next: null },
+      { id: 'say', do: 'choose', at: 'person:n312', hint: '竹線打斷你：「墊那張椅子，我知道。全城都知道。我問的是我的凳子。」', next: [
+        { id: 'pull', pick: '去餘燈，把那三塊木頭抽回來', to: 'out' },
+        { id: 'pay', pick: '「我賠你一張新的。」', to: 'fresh' } ] },
+      { id: 'out', do: 'search', at: 'place:inn', hint: '蹲到窗邊那張椅子底下，把三塊木頭抽出來。', say: [{ who: 'me', text: ['椅子歪了一下，像有人剛站起來。', '木川看著你抽，沒有攔。禾鈴把臉轉過去洗杯子。'] }], after: [{ k: 'bond', who: 'person:muchuan', n: -2 }, { k: 'bond', who: 'person:heling', n: -1 }], next: 'glue' },
+      { id: 'glue', do: 'talk', at: 'person:n312', hint: '把三塊木頭拿回去給竹線。', say: [{ text: ['三塊，都在。我自己黏。', '他說什麼？什麼都沒說？連一句「借的」都沒有？', '好。凳子高了。坐起來也沒有比較舒服。'] }], after: [{ k: 'bond', who: 'person:n312', n: 2 }], next: null },
+      { id: 'fresh', do: 'give', at: 'person:n312', what: 'thing:tool.fold-stool', hint: '去攤子買一張新的摺凳賠他。', say: [{ mood: 6, text: ['新的。哼，新的就不會縮。', '你賠的，又不是他賠的。他還是不用開口。', '這個你收著，釣到的。下次別替他付。'] }], after: [{ k: 'bond', who: 'person:n312', n: -1 }, { k: 'give', item: 'thing:raw.mirror-scale', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 5 }] },
   { id: 'river.hollow-weight', kind: 'quest', name: '秤錘裡簽了名', who: 'person:n130', from: '榛影和蘆火的魚攤隔著河對望。蘆火挖空榛影的秤錘，讓他賣一斤虧半斤；榛影灌鉛到蘆火的秤錘裡，讓他被客人罵。兩個人都以為只有自己動過手。', links: ['quest:wheat.under-the-red', 'thing:driedfish', 'person:n77'],
     ask: ['榛影的秤有鬼！我買半尾，提回家比隔壁一尾還重！', '數目不對就是不對。你去買一份，我們拿回來比。'], why: '她沒吃虧，就是覺得整條河岸在瞞她什麼，日子太閒。', turn: '兩個攤子互相在對方的秤上動手腳，一邊多，一邊少。', snag: 'rival', plight: 'bored', board: 'place:lane.east-bank', drop: '你們年輕人就是沒耐性。我自己去跟他吵。',
     beats: [
       { id: 'buy', do: 'take', at: 'person:n77', what: 'thing:driedfish', n: 2, hint: '到運河邊找榛影買小魚乾，看他怎麼秤。', say: [{ text: ['來來來，秤給你看，公道！', '奇怪，今天又賣得特別快，錢怎麼沒有變多？'] }], next: 'weight' },
       { id: 'weight', do: 'look', at: 'place:lane.east-bank', hint: '趁他招呼別人，掂一掂那顆秤錘。', say: [{ who: 'me', text: ['輕得不像鐵。底下塞著軟木，裡面挖空了。', '軟木上刻了個「火」字。動手的人還簽了名。'] }], next: 'rival' },
-      { id: 'rival', do: 'talk', at: 'person:n488', hint: '對岸也有一攤賣魚的，叫蘆火。', say: [{ mood: 2, text: ['我挖的！漂亮吧？他賣一尾虧半尾！', '……可是最近我的客人都說我少給。我的秤明明沒動過。'] }], next: 'do' },
+      { id: 'rival', do: 'talk', at: 'person:n488', hint: '對岸也有一攤賣魚的，叫蘆火。', say: [{ mood: 2, text: ['我挖的！漂亮吧？他賣一尾虧半尾！', '怪就怪在，最近我的客人都說我少給。我的秤明明沒動過。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:lane.east-bank', hint: '蘆火的秤錘重得拿不起來，裡面灌了鉛。兩攤都在收錢。', next: [
         { id: 'swap', pick: '趁他們隔著河對罵，把兩顆秤錘調過來', to: null, say: [{ who: 'me', text: ['空的到了蘆火那邊，灌鉛的到了榛影那邊。', '整個下午，兩個人都說今天的魚怪怪的。'] }], after: [{ k: 'bond', who: 'person:n77', n: 1 }, { k: 'bond', who: 'person:n488', n: -1 }, { k: 'give', item: 'thing:driedfish', n: 2 }] },
         { id: 'both', pick: '跟梧線說：「兩攤各買半尾，加起來就準。」', to: null, say: [{ text: ['一邊多一邊少，加起來剛好？', '那我以後兩邊都要罵！罵得比較均勻。'] }], after: [{ k: 'bond', who: 'person:n130', n: 3 }, { k: 'stock', item: 'thing:driedfish', n: 6 }] } ] },
@@ -75,19 +77,19 @@ export const quests: Quest[] = [
       { id: 'hand', do: 'give', at: 'person:n280', what: 'thing:tool.double-rope', hint: '一條雙回頭繩，在井口掛過，沾了一層白。', say: [{ text: ['這個結是我教的。這個鹽不是我的。', '你先別說是哪裡。讓我猜一晚上。好久沒有東西可以猜了。'] }], after: [{ k: 'bond', who: 'person:n280', n: 2 }, { k: 'give', item: 'thing:food.salt-fish', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'river.under-address', kind: 'quest', name: '水底第三戶', who: 'person:n155', from: '苔枝的祖母說過「等水退了就搬回去」，苔枝每紋寄一包家用到那條淹在鏡水底下的街。有誰把包裹整齊疊好，也把路掃乾淨，沒有人看過。', links: ['quest:river.salt-hull', 'quest:river.eight-leaves', 'place:old'],
-    ask: ['地址：水底那條路，第三戶。', '我送九紋了，沒有一次有人簽收。今年換你去被笑。'], why: '他嘴上抱怨，其實九次都親自走到水上根。', turn: '第三戶門口的包裹，疊得比他丟的整齊。', snag: 'water', plight: 'hopeful', board: 'place:town.watergate', drop: '給我。我自己跑。反正鞋本來就是濕的。',
+    ask: ['地址：水底那條路，第三戶。', '我送九紋了，沒有一次有人簽收。這一紋換你去被笑。'], why: '他嘴上抱怨，其實九次都親自走到水上根。', turn: '第三戶門口的包裹，疊得比他丟的整齊。', snag: 'water', plight: 'hopeful', board: 'place:town.watergate', drop: '給我。我自己跑。反正鞋本來就是濕的。',
     beats: [
-      { id: 'span', do: 'go', at: 'place:span', when: { hour: [5, 10] }, hint: '初流的水最清。走到水上根最高的地方往下看。', say: [{ who: 'me', text: ['石板路乾乾淨淨，連水草都沒有。', '第三戶的門口，方方正正疊著八包。'] }], next: 'label' },
-      { id: 'label', do: 'look', at: 'place:span', hint: '今年這一包，寄件人是誰？', say: [{ who: 'me', text: ['寄件人：河岸區，苔枝。', '備註：「水退了請直接搬進去。門軸要上油。」'] }], next: 'send' },
+      { id: 'span', do: 'go', at: 'place:span', when: { hour: [5, 10] }, hint: '初流的水最清。走到水上根最高的地方往下看。', say: [{ who: 'me', text: ['石板路乾乾淨淨，連水草都沒有。', '第三戶的門口，方方正正疊著九包。'] }], next: 'label' },
+      { id: 'label', do: 'look', at: 'place:span', hint: '這一紋這一包，寄件人是誰？', say: [{ who: 'me', text: ['寄件人：河岸區，苔枝。', '備註：「水退了請直接搬進去。門軸要上油。」'] }], next: 'send' },
       { id: 'send', do: 'choose', at: 'place:span', hint: '包裹在手上。底下那扇門關著。', next: [
         { id: 'drop', pick: '照地址，放手讓它沉下去', to: 'sink' }, { id: 'back', pick: '不投了，帶回去還給苔枝', to: 'ask' } ] },
-      { id: 'sink', do: 'wait', at: 'place:span', n: 5, hint: '看著它到底。', say: [{ who: 'me', text: ['它斜斜地沉，落在路中間。', '你眨了一下眼。它端端正正疊在第八包上面。'] }], after: [{ k: 'talk', rumor: 'rumor:wild.under-sweeper' }, { k: 'bond', who: 'person:n155', n: 2 }], next: null },
+      { id: 'sink', do: 'wait', at: 'place:span', n: 5, hint: '看著它到底。', say: [{ who: 'me', text: ['它斜斜地沉，落在路中間。', '你眨了一下眼。它端端正正疊在第九包上面。'] }], after: [{ k: 'talk', rumor: 'rumor:wild.under-sweeper' }, { k: 'bond', who: 'person:n155', n: 2 }], next: null },
       { id: 'ask', do: 'talk', at: 'person:n214', hint: '苔枝住河岸區。問問這包裡是什麼。', say: [{ text: ['哎呀，害你白跑。是門簾，照那扇門的尺寸做的。', '祖母說我們家在那裡，總要搬回去的。東西先到，人再到。'] }], after: [{ k: 'bond', who: 'person:n214', n: 3 }, { k: 'give', item: 'thing:raw.wheat-cloth', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 16 }] },
   { id: 'river.two-claims', kind: 'quest', name: '兩個人都說是他的', who: 'person:n72', from: '麥橋的孩子小時候掉進運河，被水推回岸邊。麥橋答應過河，等孩子長大就還它，存了半輩子，昨晚才丟下去，今早就被石鈴釣到。', links: ['quest:river.short-stool', 'quest:river.wheel-plank', 'place:town.wheel'],
     ask: ['我釣到一個錢袋！四十枚！', '兩個人說是他的。我只會審魚，你來審。'], why: '他其實想留著，越講越大聲是怕自己真的留著。', turn: '真正的主人說，錢袋沒有掉，是丟的。', snag: 'crowd', plight: 'guilty', board: 'place:town.board', drop: '那我先掛回魚鉤上，誰咬就是誰的。',
     beats: [
-      { id: 'one', do: 'talk', at: 'person:n437', hint: '第一個來認的是守衛茶遠。問他裡面有什麼。', say: [{ text: ['我的！棕色的！濕的！四十枚！', '……石鈴喊得那麼大聲，誰都知道四十枚。好啦，我鬧他的。'] }], next: 'two' },
+      { id: 'one', do: 'talk', at: 'person:n437', hint: '第一個來認的是守衛茶遠。問他裡面有什麼。', say: [{ text: ['我的！棕色的！濕的！四十枚！', '石鈴喊得那麼大聲，誰都知道四十枚。好啦，我鬧他的。'] }], next: 'two' },
       { id: 'two', do: 'talk', at: 'person:n226', hint: '第二個是麥橋。他站在最後面，一直沒有往前。', say: [{ text: ['是我的。可是，我沒有要拿回來。', '孩子小時候掉下去，河把他推上來。我說等他長大就還。', '他昨天成家了。'] }], next: 'judge' },
       { id: 'judge', do: 'choose', at: 'person:n72', hint: '石鈴把錢袋塞給你：「你說，給誰？」', next: [
         { id: 'river', pick: '「是河的。」', to: 'toss' },
@@ -95,7 +97,7 @@ export const quests: Quest[] = [
       { id: 'toss', do: 'try', how: 'raise', at: 'place:town.bridge3', hint: '到橋頭街的橋上，把錢袋舉高，放手。', say: [{ who: 'me', text: ['撲通。橋那一頭，麥橋朝水面點了一下頭。', '石鈴捂著眼睛，從指縫裡看。'] }], after: [{ k: 'bond', who: 'person:n226', n: 3 }], next: null },
     ], after: [{ k: 'pay', n: 4 }] },
   { id: 'river.fourth-bitter', kind: 'quest', name: '第四味', who: 'person:n12', from: '椿芽的第四味能讓苦留久一點，是為了記住一個搬走的人。她每次都故意白天去蜜階，鞋子被黏住就有理由回頭，這樣就不必決定要不要繼續記著。', links: ['quest:meadow.yellow-shoe', 'thing:bitter'],
-    ask: ['第四味用完了。要蜜階邊上的痂菇。', '晚一點再去，等它硬了。……早去的話，鞋子要算你的。'], why: '她怕採到了就得繼續記得，採不到就要開始忘記。', turn: '樹脂裡黏著三雙她的鞋，鞋尖都朝著回家的方向。', snag: 'shame', plight: 'grieving', board: 'place:b344', drop: '好。那這個月的苦，就短一點。',
+    ask: ['第四味用完了。要蜜階邊上的痂菇。', '晚一點再去，等它硬了。……早去的話，鞋子要算你的。'], why: '她怕採到了就得繼續記得，採不到就要開始忘記。', turn: '樹脂裡黏著三雙她的鞋，鞋尖都朝著回家的方向。', snag: 'shame', plight: 'grieving', board: 'place:b344', drop: '好。那這個輪月的苦，就短一點。',
     beats: [
       { id: 'crust', do: 'go', at: 'place:meadow.honey-crust', when: { hour: [20, 5] }, hint: '水門往西南，小路走到底就是蜜階。等它凝住再上去。', say: [{ who: 'me', text: ['腳下的殼裂了幾道細紋，沒有黏住你。', '整片階梯透著光，像裡面還留著一點白天。'] }], next: 'shoes' },
       { id: 'shoes', do: 'look', at: 'place:meadow.honey-crust', hint: '樹脂裡有東西。湊近看。', say: [{ who: 'me', text: ['三雙鞋，鞋底都沾著七種苦味門口的白粉。', '每一雙的鞋尖，都朝著回城的路。'] }], next: 'pick' },
@@ -105,15 +107,15 @@ export const quests: Quest[] = [
       { id: 'brew', do: 'give', at: 'person:n12', what: 'thing:raw.crust-cap', n: 2, hint: '把兩朵痂菇交給椿芽。', say: [{ text: ['放進去，苦就會留著。', '那個人的聲音我記不得了。喝到這個的時候，還有一點點。'] }], after: [{ k: 'bond', who: 'person:n12', n: 2 }, { k: 'stock', item: 'thing:bitter', n: 6 }], next: null },
       { id: 'half', do: 'give', at: 'person:n12', what: 'thing:raw.crust-cap', hint: '給她一朵，另一朵你收著。', say: [{ text: ['你看到了。……我都白天去。', '黏住了就可以回頭，回頭就不用選。', '一朵就好。苦短一點，也許嚐得出別的。'] }], after: [{ k: 'bond', who: 'person:n12', n: 4 }], next: null },
     ], after: [{ k: 'pay', n: 18 }] },
-  { id: 'river.wheel-plank', kind: 'quest', name: '修過了，別謝我', who: 'person:n124', from: '汲水輪十二個水斗都換過，十二個人修的。每個人都以為只有自己偷偷修過一片，也照著前一個人的字刻了同一句。', links: ['quest:river.two-claims', 'quest:river.three-forks', 'place:town.wheel'],
-    ask: ['輪子壞掉都是半夜有人修好！我要抓到他，跟他說謝謝！', '下雨天輪子轉最快，最容易壞。你跟我一起抓！'], why: '他想道謝，也想知道大人為什麼不承認。', turn: '十二片板子，十二種字跡，沒有一個人承認。', snag: 'missing', plight: 'child', board: 'place:town.wheel', drop: '那我自己抓！你走路小聲一點，不要把他嚇跑！',
+  { id: 'river.wheel-plank', kind: 'quest', name: '修過了，別謝我', who: 'person:n124', from: '汲水輪十二個水斗都換過。十一片是半夜來修的人換的；第七片是棉鐘自己釘的，因為弄壞它的就是他。輪子轉快了魚不上鉤，他下雨天往輪軸塞石頭，塞壞了，再趁黑補回去，照樣刻上那句話。', links: ['quest:river.two-claims', 'quest:river.three-forks', 'place:town.wheel'],
+    ask: ['輪子壞掉都是半夜有人修好！我要抓到他，跟他說謝謝！', '下雨天輪子轉最快，最容易壞。你跟我一起抓！'], why: '他想道謝，也想趁道謝的時候問人家收不收徒弟。', turn: '十二片裡有一片，是弄壞輪子的人自己釘的。', snag: 'rival', plight: 'child', board: 'place:town.wheel', drop: '那我自己抓！你走路小聲一點，不要把他嚇跑！',
     beats: [
-      { id: 'spin', do: 'look', at: 'place:town.wheel', when: { weather: ['rain'] }, hint: '下雨時去看汲水輪，數一數哪幾片是換過的。', say: [{ who: 'me', text: ['十二片，十二種木頭，十二種釘法。', '每一片都刻著「修過了，別謝我」。字跡全都不一樣。'] }], next: 'ask' },
-      { id: 'ask', do: 'talk', at: 'person:n136', hint: '棉鐘天天坐在輪子對面釣魚。問他看到誰。', say: [{ mood: 6, text: ['沒看到。', '第七片跟我沒關係。我那片釘子是歪的，在後面。'] }], next: 'loose' },
-      { id: 'loose', do: 'mend', at: 'place:town.wheel', what: 'thing:nails', hint: '有一片新的正在鬆。拿鐵釘釘回去。', say: [{ who: 'me', text: ['釘好了。你左看右看，橋上橋下沒有別人。', '雨好像小了一點。'] }], next: 'carve' },
-      { id: 'carve', do: 'choose', at: 'place:town.wheel', hint: '新板子是空白的。要刻什麼？', next: [
-        { id: 'same', pick: '「修過了，別謝我」', to: null, say: [{ text: ['又修好了！又沒有人看到！', '……你的手怎麼有木屑？'] }], after: [{ k: 'place', nook: 'nook:river.wheel-board', state: 'same' }, { k: 'bond', who: 'person:n136', n: 2 }] },
-        { id: 'thanks', pick: '「謝謝前面十二位」', to: null, say: [{ mood: 3, text: ['原來有十二個人！', '那我要烤十二個餅！……等一下，你是第十三個對不對！'] }], after: [{ k: 'place', nook: 'nook:river.wheel-board', state: 'thanks' }, { k: 'bond', who: 'person:n124', n: 3 }] } ] },
+      { id: 'spin', do: 'look', at: 'place:town.wheel', when: { weather: ['rain'] }, hint: '下雨時去看汲水輪，數一數哪幾片是換過的。', say: [{ who: 'me', text: ['十二片都刻著「修過了，別謝我」。第七片最新，釘子還亮著。', '輪軸裡卡著一顆圓石頭，中間有洞，是釣魚的人壓線用的。'] }], next: 'ask' },
+      { id: 'ask', do: 'talk', at: 'person:n136', hint: '棉鐘天天坐在輪子對面釣魚。問他看到誰。', say: [{ mood: 6, text: ['沒看到。', '輪子轉那麼快，魚全跑到上游去。我是說，塞石頭的人也有他的道理。', '壞了不是有修嗎。修得比原來還牢。'] }], next: 'loose' },
+      { id: 'loose', do: 'mend', at: 'place:town.wheel', what: 'thing:nails', hint: '把石頭挖出來，鬆掉的水斗拿鐵釘釘回去。', say: [{ who: 'me', text: ['石頭一拿掉，輪子轟地轉起來，濺了你一臉水。', '對岸的浮標全部亂晃。有人嘆了一口氣。'] }], next: 'rule' },
+      { id: 'rule', do: 'choose', at: 'place:town.wheel', hint: '棉鐘提著空魚簍走過來。孩子在輪子底下拍手。石頭在你手上。', next: [
+        { id: 'free', pick: '石頭丟進河裡，讓輪子愛轉多快就多快', to: null, say: [{ mood: 2, text: ['好快！比上次還快！', '是不是你半夜來修的？你收不收徒弟？'] }, { who: 'person:n136', mood: 6, text: ['十一紋的老位子。', '好，我搬去上游。那邊沒有輪子，也沒有魚。'] }], after: [{ k: 'place', nook: 'nook:river.wheel-board', state: 'free' }, { k: 'bond', who: 'person:n124', n: 2 }, { k: 'bond', who: 'person:n136', n: -3 }] },
+        { id: 'rest', pick: '跟棉鐘說好：下雨天下午停一次，平常不准碰', to: null, say: [{ who: 'person:n136', text: ['一個下午。夠了，夠釣兩尾。一尾算你的。'] }, { mood: 6, text: ['可是下雨天它轉得最好看！', '你們大人都講好了，才來跟我講。'] }], after: [{ k: 'place', nook: 'nook:river.wheel-board', state: 'rest' }, { k: 'bond', who: 'person:n136', n: 2 }, { k: 'bond', who: 'person:n124', n: -2 }, { k: 'give', item: 'thing:driedfish', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 4 }] },
   { id: 'river.eight-leaves', kind: 'quest', name: '八枚買一張臉', who: 'person:n97', from: '鏡水記得前一天。椿雨有一天坐在岸邊，想著乾脆不要回城了，想了一整天才起來。倒影記住的是那一天，從此一直坐在那裡，沒有跟他走。', links: ['quest:river.third-cap', 'legend:a.mirror-hand', 'thing:raw.shadow-root'],
     ask: ['收購：你在鏡水裡的臉，一張八枚。', '站著讓水照一下就好。照到幾個，回來告訴我。'], why: '他自己的倒影不見了，他想知道是水壞了，還是他壞了。', turn: '椿雨不見的倒影，一直坐在岸邊的水裡。', snag: 'memory', plight: 'leaving', board: 'place:town.board', drop: '沒關係。……別在那裡丟石頭就好。',
@@ -141,5 +143,5 @@ export const nooks: Nook[] = [
   { id: 'river.third-step', set: 'mushrooms', fits: ['water', 'shore'], zone: ['marsh'], rare: 3, from: '蕈盤步道旁的水邊，霧影每天下水的地方。', links: ['quest:river.third-cap', 'person:n241', 'place:river.cap-walk'],
     verbs: [{ label: '看水邊的鞋子', say: ['一雙鞋好好擺在傘底下，襪子摺在裡面。', '人在水裡，只露出頭頂。你假裝沒看見。'] }], states: { tied: { verbs: [{ label: '看水邊的鞋子', say: ['鞋子還在，是乾的。', '旁邊多了一雙比較小的，也是乾的。'] }] } } },
   { id: 'river.wheel-board', set: 'notice', fits: ['water', 'wall'], zone: ['河岸區'], rare: 3, from: '汲水輪換下來的舊板子，釘在河邊的牆上。', links: ['quest:river.wheel-plank', 'person:n124', 'place:town.wheel'],
-    verbs: [{ label: '讀舊水斗的板子', say: ['「修過了，別謝我。」', '底下一個孩子的字：「偏要。」'] }], states: { same: { verbs: [{ label: '讀舊水斗的板子', say: ['「修過了，別謝我。」', '底下的字越寫越大：「我會抓到你的！」'] }] }, thanks: { verbs: [{ label: '讀舊水斗的板子', say: ['釘子上掛著十三個餅，用線串著。', '少了三個。有一個被咬了一口又掛回去。'] }] } } },
+    verbs: [{ label: '讀舊水斗的板子', say: ['「修過了，別謝我。」', '底下一個孩子的字：「偏要。」'] }], states: { free: { verbs: [{ label: '讀舊水斗的板子', say: ['「修過了，別謝我。」底下是孩子的字：「收徒弟嗎？」', '再底下釘著一枚魚鉤，鉤尖朝裡。沒有字。'] }] }, rest: { verbs: [{ label: '讀舊水斗的板子', say: ['「下雨天，下午停。」旁邊畫了一張哭臉。', '哭臉被雨淋糊了，有人又描了一次，描得更大。'] }] } } },
 ];

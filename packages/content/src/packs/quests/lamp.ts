@@ -2,15 +2,15 @@ import type { Quest } from '../kit.ts';
 
 /** 委託・燈堂坡。編號以 `lamp.` 開頭。這一冊的氣味：規矩很多，每一條底下都壓著一件不好意思說的事。 */
 export const quests: Quest[] = [
-  { id: 'lamp.say-a-name', kind: 'quest', name: '唸一個名字', who: 'person:n51', from: '來點燈的人要唸一個名字。登環者醒來以後不記得任何人，輪到自己就卡住，櫟枝每天看著他們排在最後一排，讓別人先。', links: ['quest:lamp.silent-round', 'place:town.chapel', 'quest:gate.warm-seat', 'rumor:city.borrowed-name'],
-    ask: ['你手空著？來，幫我點一盞。', '規矩就一條，點的時候唸一個名字，要唸出聲。', '誰的都可以。慢慢想，後面沒有人催你。'], why: '他小時候怕黑，有人替他點過一盞，他到現在不知道那個人是誰。', turn: '堂裡站著一整排登環者，沒有一個想得起來該唸誰。', snag: 'memory', plight: 'lonely', drop: '沒關係，這盞我先擺著。它不會走。',
+  { id: 'lamp.say-a-name', kind: 'quest', name: '唸一個名字', who: 'person:n51', from: '來點燈的人要唸一個名字。燈原本是點給回不來的人的，櫟枝心軟，說誰的都可以；管規矩的木雨不同意，每晚站在柱子後面聽。廣場上新醒的那批人不記得任何人，輪到自己就卡住。', links: ['quest:lamp.silent-round', 'place:town.chapel', 'quest:gate.warm-seat', 'rumor:city.borrowed-name', 'quest:lamp.same-slip'],
+    ask: ['你手空著？來，幫我點一盞。', '規矩就一條，點的時候唸一個名字，要唸出聲。', '誰的都可以。慢慢想，後面沒有人催你。'], why: '他小時候怕黑，有人替他點過一盞，他到現在不知道那個人是誰。', turn: '櫟枝說誰的都可以，管規矩的人卻不這麼想：這裡的燈，是點給回不來的人的。', snag: 'rule', plight: 'lonely', drop: '沒關係，這盞我先擺著。它不會走。',
     beats: [
       { id: 'up', do: 'go', at: 'place:town.chapel', hint: '沿著燈堂坡道走到頂，進燈堂。', say: [{ mood: 1, text: ['左手擋風，右手拿火。燙到就說一聲，沒有人會笑。'] }], next: 'quiet' },
-      { id: 'quiet', do: 'try', how: 'hush', at: 'place:town.chapel', hint: '堂裡有人在唸名字。先安靜站一會兒。', say: [{ who: 'me', text: ['前面的人唸得很輕。每唸一個，火苗就直一下。', '最後一排都是帶劍的。大家低著頭，都在讓別人先。'] }, { mood: 5, text: ['你們都這樣。醒來的時候，身邊一個人都沒有。'] }], next: 'name' },
-      { id: 'name', do: 'choose', at: 'place:town.chapel', hint: '輪到你了。要唸誰？', next: [
+      { id: 'quiet', do: 'try', how: 'hush', at: 'place:town.chapel', hint: '堂裡有人在唸名字。先安靜站一會兒。', say: [{ who: 'me', text: ['前面的人唸得很輕。每唸一個，火苗就直一下。', '最後一排都跟你一樣，那天在廣場醒來的。大家低著頭，都在讓別人先。'] }, { who: 'person:n307', mood: 6, text: ['唸就唸，不要讓來讓去。蠟在燒。'] }], next: 'name' },
+      { id: 'name', do: 'choose', at: 'place:town.chapel', hint: '輪到你了。唸木雨的話，他就站在你後面。要唸誰？', next: [
         { id: 'self', pick: '唸你自己的名字', to: null, say: [{ mood: 1, text: ['好聽。再大聲一點也可以。', '以後你出城，這盞我幫你看著。', '它亮著，就表示這裡有人知道你出去了。'] }], after: [{ k: 'bond', who: 'person:n51', n: 2 }] },
         { id: 'hesui', pick: '唸石碑上的「禾穗」', to: null, say: [{ mood: 3, text: ['餘燈的奶奶？她孫女從來不上來，說忙。', '四十六紋前他們進塔，門關上，就沒有人開得了。', '現在門自己開了。嗯，今天她有人唸了。'] }], after: [{ k: 'bond', who: 'person:heling', n: 2 }] },
-        { id: 'blank', pick: '張開嘴，停在那裡，留一個空的', to: null, say: [{ mood: 3, text: ['唸空的？這個沒有人唸過。', '你等等。剛剛你停下來，後面有人替你把氣嘆完了。', '別回頭。他想走，就讓他先走。'] }], after: [{ k: 'bond', who: 'person:n51', n: 1 }, { k: 'talk', rumor: 'rumor:city.borrowed-name' }] } ] },
+        { id: 'alive', pick: '唸剛剛罵人的那一位：「木雨」', to: null, say: [{ who: 'person:n307', mood: 6, text: ['你唸誰？', '燈是點給回不來的人的。我人就站在這裡。', '好，很好。你的名字我記住了。'] }, { mood: 4, text: ['我是說過誰的都可以。', '他說，不包括他。'] }], after: [{ k: 'bond', who: 'person:n307', n: -3 }, { k: 'bond', who: 'person:n51', n: 1 }] } ] },
     ], after: [{ k: 'give', item: 'thing:candle', n: 1 }] },
   { id: 'lamp.hundredth-step', kind: 'quest', name: '第一百階', who: 'person:n265', from: '百階連燈堂的門檻算進去才是一百。豆鹽以前天天進去唸太太的名字，最近有幾天走到門口想不起來，不好意思進去，於是改口說只有九十九。', links: ['quest:plaza.waiting-for-mother', 'place:lane.hundred-steps', 'nook:city.last-step', 'quest:lamp.say-a-name'],
     ask: ['百階只有九十九階！我數過六次，六次喔！', '豆鹽爺爺以前說一百，現在也說九十九了。', '他是不是在哄我？你去數！數完來跟我講！'], why: '他跟豆鹽賭過一包栗子。贏得太容易，他覺得怪怪的。', turn: '最後一階在燈堂的門裡面，而老人家這陣子不敢進門。', snag: 'rule', plight: 'child', drop: '你不數，那就是九十九！我宣布的！',
@@ -22,18 +22,18 @@ export const quests: Quest[] = [
         { id: 'in', pick: '扶他走完最後一階', to: null, say: [{ who: 'person:n454', mood: 3, text: ['等一下，等一下，別說話。腳踩到了。', '椿白。椿白！我就說嘛，她還在！', '原來是記在腳底，難怪我躺著想不起來！'] }], after: [{ k: 'bond', who: 'person:n454', n: 3 }] },
         { id: 'out', pick: '把她那盞燈端出來，放在第九十九階', to: null, say: [{ who: 'person:n454', mood: 1, text: ['燈也可以出門啊？那我坐這裡陪她，風還比較好。', '想起來了，我就說給她聽。想不起來，就聊別的。'] }, { mood: 6, text: ['那到底是幾階？我的栗子呢？'] }], after: [{ k: 'place', nook: 'nook:city.last-step', state: 'lamp' }, { k: 'bond', who: 'person:n265', n: 1 }] } ] },
     ], after: [{ k: 'give', item: 'thing:nuts', n: 2 }] },
-  { id: 'lamp.same-slip', kind: 'quest', name: '用了九天的紙', who: 'person:n35', from: '松朮跟栗丘是隔壁鄰居，九紋前為了一堵矮牆吵架，再也沒有說話。松朮怕哪天來不及講，就先替栗丘點燈，又不好意思唸出聲，寫在紙上，一張用到快破。', links: ['quest:lamp.ring-came-back', 'thing:keep.name-slip', 'person:n146', 'quest:lamp.hundredth-step'],
-    ask: ['唸不出口的人，可以寫在紙上，壓在燈下。', '有一張紙，用了九天。摺的地方快斷了。', '可以幫我看看，是誰嗎？我想換一張新的給他。'], why: '他不敢當面遞一張新的紙，怕對方以為自己被看見了。', turn: '紙上那個名字的主人，正好好地坐在隔壁門口。', snag: 'silence', plight: 'curious', drop: '嗯。那我放一疊新的在旁邊，當作忘了收。',
+  { id: 'lamp.same-slip', kind: 'quest', name: '用了九天的紙', who: 'person:n35', from: '松朮跟栗丘是隔壁鄰居，九紋前為了一堵矮牆吵架，再也沒有說話。燈堂的燈是點給回不來的人的，松朮就每晚替好端端的栗丘點一盞，存心咒他；他的說法是，栗丘講過這輩子不再踏進他家門，那不就是回不來了。', links: ['quest:lamp.ring-came-back', 'thing:keep.name-slip', 'person:n146', 'quest:lamp.hundredth-step'],
+    ask: ['唸不出口的人，可以寫在紙上，壓在燈下。', '有一張紙，用了九天。摺的地方快斷了。', '可以幫我看看，是誰嗎？我想換一張新的給他。'], why: '他以為那是一個很傷心的人，不敢當面遞一張新的紙。', turn: '紙上那個名字的主人好好的，坐在隔壁剝豆子。點燈的人是在咒他。', snag: 'rule', plight: 'curious', drop: '嗯。那我放一疊新的在旁邊，當作忘了收。',
     beats: [
-      { id: 'hide', do: 'guard', at: 'place:town.chapel', n: 12, when: { hour: [18, 23] }, hint: '入夜後在燈堂的柱子旁邊等。', say: [{ who: 'me', text: ['一個老人家走進來，先看左邊，再看右邊。', '他從袖子裡抽出一張紙，壓好，點燈，又把紙摺回去。'] }], next: 'read' },
+      { id: 'hide', do: 'guard', at: 'place:town.chapel', n: 12, when: { hour: [18, 23] }, hint: '入夜後在燈堂的柱子旁邊等。', say: [{ who: 'me', text: ['一個老人家走進來，先看左邊，再看右邊。', '他從袖子裡抽出一張紙，用力壓好，點燈，哼了一聲。'] }], next: 'read' },
       { id: 'read', do: 'look', at: 'place:town.chapel', hint: '他彎腰撿柺杖，紙露出一角。', say: [{ who: 'me', text: ['「栗丘。」', '你剛剛上坡，栗丘就坐在自家門口剝豆子，還罵你踩到豆莢。'] }], next: 'him' },
-      { id: 'him', do: 'talk', at: 'person:n370', hint: '跟著那位老人家，他叫松朮。', say: [{ who: 'person:n370', mood: 6, text: ['跟什麼跟。我點我的，礙著誰了？', '他欠我一句話，九紋了。我也欠他一句，差不多大。', '人在，話沒了。點一盞，怎麼了？'] }], next: 'way' },
-      { id: 'way', do: 'choose', at: 'place:lane.lamp-rise', hint: '坡道上，兩家只隔一堵矮牆。', next: [
-        { id: 'keeper', pick: '照實告訴棉窗', to: null, say: [{ mood: 0, text: ['規矩說，燈是點給回不來的人。', '可是沒有寫，是人回不來，還是話回不來。', '我讓他點。新的紙，我放在他常站的那邊。'] }], after: [{ k: 'bond', who: 'person:n35', n: 2 }, { k: 'bond', who: 'person:n370', n: 1 }] },
-        { id: 'door', pick: '向松朮要來那張紙，塞進栗丘的門縫', to: null, say: [{ who: 'person:n146', mood: 6, text: ['誰塞的？這麼醜的字，全坡只有一個人寫得出來！', '把我寫成「果丘」。九紋了，還是多一撇少一點。', '叫他自己來改。門我先不閂。'] }], after: [{ k: 'bond', who: 'person:n146', n: 3 }] } ] },
+      { id: 'him', do: 'talk', at: 'person:n370', hint: '跟著那位老人家，他叫松朮。', say: [{ who: 'person:n370', mood: 6, text: ['人回不來了才有燈。你們自己的規矩，對不對？', '他九紋前說，這輩子不會再踏進我家門。那不就是回不來了。', '我天天點。點到他自己上來罵我為止。'] }], next: 'way' },
+      { id: 'way', do: 'choose', at: 'place:lane.lamp-rise', hint: '坡道上，兩家只隔一堵矮牆。燈還在堂裡燒。', next: [
+        { id: 'keeper', pick: '回燈堂，照規矩把那盞燈吹熄', to: null, say: [{ who: 'person:n370', mood: 6, text: ['你吹的？我點了九天，你一口氣就吹了。', '行。明天我換一張新的紙，字寫大一點。'] }, { mood: 0, text: ['我還以為他很傷心。', '沒有人能跟他說不准生氣。紙，我還是放著。'] }], after: [{ k: 'bond', who: 'person:n35', n: 2 }, { k: 'bond', who: 'person:n370', n: -3 }] },
+        { id: 'door', pick: '把那張紙塞進栗丘的門縫', to: null, say: [{ who: 'person:n146', mood: 6, text: ['誰塞的？這麼醜的字，全坡只有一個人寫得出來！', '把我寫成「果丘」！咒人還寫錯字！', '叫他自己來改。門我先不閂。'] }], after: [{ k: 'bond', who: 'person:n146', n: 3 }, { k: 'bond', who: 'person:n370', n: -1 }] } ] },
     ], after: [{ k: 'pay', n: 7 }] },
   { id: 'lamp.silent-round', kind: 'quest', name: '九盞不說話', who: 'person:n211', from: '走燈不准說話這條規矩，是很久以前一個走燈的人自己加的。那晚他一路跟朋友聊天，走過一個在哭的孩子旁邊，沒有聽見。規矩傳下來，只剩「不准說話」，沒有人記得是為了聽。', links: ['quest:lamp.three-fake-secrets', 'gear:wear.chapel-white', 'place:lane.stone-steps', 'quest:lamp.rule-forty-two'],
-    ask: ['今晚少一個走燈的。你，手穩不穩？', '九盞，照順序。路上不准說話，一個字都不行。', '說了，從第一盞重來。我重來過四次。'], why: '他年年守這條規矩，從來沒有人告訴過他是為了什麼。', turn: '不准說話的規矩，是為了讓走燈的人聽見路上的哭聲。', snag: 'rule', plight: 'stubborn', drop: '那我一個人走。九盞而已。腳又不是紙做的。',
+    ask: ['今晚少一個走燈的。你，手穩不穩？', '九盞，照順序。路上不准說話，一個字都不行。', '說了，從第一盞重來。我重來過四次。'], why: '他每一紋都守這條規矩，從來沒有人告訴過他是為了什麼。', turn: '不准說話的規矩，是為了讓走燈的人聽見路上的哭聲。', snag: 'rule', plight: 'stubborn', drop: '那我一個人走。九盞而已。腳又不是紙做的。',
     beats: [
       { id: 'start', do: 'try', how: 'hush', at: 'place:town.chapel', when: { hour: [19, 24] }, hint: '入夜後到燈堂，接過火種，把嘴閉上。', say: [{ who: 'me', text: ['苔穗點點頭，把火種交給你。從這裡開始，一個字都不行。'] }], next: 'fourth' },
       { id: 'fourth', do: 'go', at: 'place:lane.stone-steps', when: { hour: [19, 3] }, hint: '沿石階巷往下，點到第四盞。', say: [{ who: 'me', text: ['第四盞亮了。轉角有人在吸鼻子，很小聲。', '平常你一定走過去了。'] }, { who: 'person:n192', mood: 5, text: ['你是燈堂的人嗎？我鞋子掉了一隻。', '我家，是哪一邊？'] }], next: 'say' },
@@ -69,7 +69,7 @@ export const quests: Quest[] = [
       { id: 'hold', do: 'guard', at: 'place:town.chapel', n: 10, when: { hour: [21, 3] }, hint: '凝時用手按住那扇窗，看會怎樣。', say: [{ who: 'me', text: ['北邊傳來很長的一聲，像一個很大的東西在吸氣。', '窗在你手底下發抖。堂裡所有的火都倒向北邊，越來越細。', '剩下一線的時候，你放手了。窗一開，火全站了起來。'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:n83', hint: '銅枝在樓梯底下，手抓著欄杆。', next: [
         { id: 'bell', pick: '在窗邊掛個小鈴，告訴他響的時候護住火', to: null, say: [{ mood: 3, text: ['所以，不是有人要進來。是燈要喘氣。', '響的時候，我就去站中間那排。那排最小。', '謝謝你沒有說是風。我其實知道那不是風。'] }], after: [{ k: 'place', nook: 'nook:city.chapel-window', state: 'belled' }, { k: 'bond', who: 'person:n83', n: 2 }] },
-        { id: 'wind', pick: '說是風，然後把木楔收走', to: null, say: [{ mood: 1, text: ['是風。好。', '那我今天就睡得著了。', '木楔，你不還我嗎？喔。好，那我不墊了。'] }], after: [{ k: 'bond', who: 'person:n83', n: 1 }, { k: 'give', item: 'thing:tool.cart-wedge', n: 1 }, { k: 'talk', rumor: 'rumor:city.window-breath' }] } ] },
+        { id: 'unlatch', pick: '把窗閂整根拆掉，這扇窗以後都不關', to: null, say: [{ mood: 6, text: ['拆掉了？那它以後連關都不能關了。', '燈是不會熄了。可是值夜的人會冷。我就坐在底下。', '他們要是問誰拆的，我會說是你。'] }], after: [{ k: 'bond', who: 'person:n83', n: -2 }, { k: 'give', item: 'thing:tool.cart-wedge', n: 1 }, { k: 'talk', rumor: 'rumor:city.window-breath' }] } ] },
     ], after: [{ k: 'pay', n: 8 }] },
   { id: 'lamp.ring-came-back', kind: 'quest', name: '井裡的戒指', who: 'person:n86', need: [{ has: 'gear:charms.two-names' }], from: '二十紋前棉灰把刻著自己名字的戒指丟進街角的水井。水井底下通到根底的湖。隔壁的櫟燈常常一個人往地底跑，在湖邊撿到它，認得是誰的，就在旁邊刻上自己的名字，又放回原處，因為他不知道該怎麼開口。他窗台上那朵低光菇就是那次帶回來的。', links: ['person:n34', 'thing:raw.low-light', 'place:lake'],
     ask: ['你手上那個，可以轉過來一點嗎？', '沒事。我看錯了。', '……你說，在哪裡撿到的？'], why: '他認得那道磨平的刻痕，不認得旁邊那道新的。', turn: '丟進城裡水井的戒指，在地底的湖邊被人找到，多刻了一個名字。', snag: 'water', plight: 'in-love', drop: '嗯。老人家眼睛花。你走好。',
@@ -78,7 +78,7 @@ export const quests: Quest[] = [
       { id: 'well', do: 'look', at: 'place:town.well', hint: '你是在地底的湖邊撿到它的。去水井旁邊看看。', say: [{ who: 'me', text: ['丟一顆小石子下去。你數到三十，還是沒有水聲。', '再聽久一點，底下有風，帶著湖邊那種涼味。'] }], next: 'sill' },
       { id: 'sill', do: 'look', at: 'place:lane.lamp-rise', hint: '新刻的那個字是「燈」，最後一筆往上勾。坡上誰這樣寫字？', say: [{ who: 'me', text: ['棉灰隔壁的門牌，「燈」字最後一筆翹得老高。櫟燈家。', '窗台上擺著一朵低光菇。那種菇只長在地底的湖邊。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: { near: 'place:lane.lamp-rise', r: 45 }, hint: '櫟燈在屋裡哼歌，棉灰在隔壁等你。', next: [
-        { id: 'ask', pick: '拿著戒指去敲櫟燈的門', to: 'neighbor' }, { id: 'give', pick: '把戒指還給棉灰，說字是誰寫的自己看', to: 'hand' } ] },
+        { id: 'ask', pick: '拿著戒指去敲櫟燈的門', to: 'neighbor' }, { id: 'give', pick: '把戒指還給棉灰', to: 'hand' } ] },
       { id: 'neighbor', do: 'talk', at: 'person:n34', hint: '問櫟燈，那朵菇是哪裡來的。', say: [{ who: 'person:n34', mood: 4, text: ['風吹來的！菇嘛，都是風吹……', '好啦。我撿到的時候，想說刻一個字，放回去，就算講過了。', '誰曉得會有人再撿一次！你還他了沒有？先別還！'] }], after: [{ k: 'bond', who: 'person:n34', n: 3 }, { k: 'give', item: 'thing:raw.low-light', n: 1 }], next: null },
       { id: 'hand', do: 'give', at: 'person:n86', what: 'gear:charms.two-names', hint: '把戒指交給棉灰。', say: [{ mood: 7, text: ['這個勾，往上翹的。', '他寫門牌也這樣。每一紋都跟他說，太翹了。', '你先別走。幫我看一下，我頭髮有沒有亂。'] }], after: [{ k: 'bond', who: 'person:n86', n: 4 }, { k: 'give', item: 'thing:food.hesui-leaf', n: 1 }], next: null },
     ], after: [{ k: 'talk', rumor: 'rumor:city.well-hum' }] },

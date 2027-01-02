@@ -117,20 +117,20 @@ export const legends: Legend[] = [
       { id: 'ask', do: 'talk', at: 'person:heling', hint: '禾鈴從樓梯上看著你。去跟她說，你沒有碰。', say: [{ mood: 1, text: ['謝了。那幾個人臉皮很薄，壺要是空了，會以為被發現。', '它只空過一次，就是第九夜。', '奶奶說，那晚來送油的人喝了一碗湯，還說後面有人。'] }], after: [{ k: 'bond', who: 'person:heling', n: 3 }], next: null },
     ], after: [{ k: 'talk', rumor: 'rumor:city.oil-jug' }] },
 
-  { id: 'a.thirteenth', kind: 'legend', name: '第十三根', who: 'person:n4', from: '舊環是遠征隊出發前的訓練場。圈上十二根石柱，每根靠三個人，一共三十六個；正中間那根是給數人的那個人靠的。靠著它數，只數得到十二，走出圈子才看得到十三。沿著圈站，會把背後那根漏掉；連倒在地上的也算，就會更多。坐在中間數人的是木川，石縫裡留著他的魚鱗。', links: ['place:circle', 'place:camp2', 'thing:raw.pillar-ivy', 'letter:wild.pillar-sketch', 'rumor:wild.pillar-count'], why: '霧尾賣的書上寫二十四。那個數字是他自己填的。',
+  { id: 'a.thirteenth', kind: 'legend', name: '第十三根', who: 'person:n4', from: '舊環是遠征隊出發前的訓練場。圈上十二根石柱，十一根各靠三個人，剩下一根只靠兩個，一共三十五個；正中間那根是給數人的那個人靠的，加起來三十六。少掉的那塊肩膀本來是他的，他坐去中間了。靠著它數，只數得到十二，走出圈子才看得到十三。沿著圈站，會把背後那根漏掉；連倒在地上的也算，就會更多。坐在中間數人的是木川，石縫裡留著他的魚鱗。', links: ['place:circle', 'place:camp2', 'thing:raw.pillar-ivy', 'letter:wild.pillar-sketch', 'rumor:wild.pillar-count'], why: '霧尾賣的書上寫二十四。那個數字是他自己填的。',
     says: [
       { by: 'person:muchuan', text: ['舊環？十二根。', '我靠著石頭，坐著數過幾百遍。比數魚還熟。'], truth: 'half', clash: 'pillars' },
       { by: 'person:yadou', text: ['十三根！有一根會躲到你背後！', '你一轉身，它就又躲！'], truth: 'yes', clash: 'pillars' },
       { by: 'person:n42', text: ['十一根吧。我站著沒動，畫了一下午。', '後來想到，我自己好像也靠著什麼。'], truth: 'half' },
       { by: 'person:n4', text: ['書上是二十四。', '你看，印得這麼清楚，墨也很黑。'], truth: 'no', clash: 'pillars' },
-    ], proof: 'thing:keep.pillars-eleven', turns: [0, 2, 3], opens: { ask: '十二根石頭，每根三個人，都靠好了。坐在中間數人的那一個，後來有沒有跟著走？', ref: 'legend:a.last-slot' },
+    ], proof: 'thing:keep.pillars-eleven', turns: [0, 2, 3], opens: { ask: '圈上少了一塊肩膀，中間多了一個坐著的人。出發那天，他有沒有站回去？', ref: 'legend:a.last-slot' },
     beats: [
       { id: 'eleven', do: 'take', what: 'thing:keep.pillars-eleven', at: 'place:town.board', hint: '餘燈街角的布告欄，最底層壓著一張石柱的圖，邊角都黃了。', say: [{ who: 'me', text: ['十一根，每根都標了高矮。', '底下有人用別的筆寫：「畫錯了啦。」再底下：「你才畫錯。」'] }], next: 'fourteen' },
       { id: 'fourteen', do: 'take', what: 'thing:keep.pillars-fourteen', at: 'place:camp2', hint: '舊環營地的人也輪流畫過。去看看他們畫了幾根。', say: [{ who: 'me', text: ['這張有十四根。你把兩張疊起來對。', '多出來的那幾根裡，有一根畫得特別長，是躺著的。'] }], next: 'inside' },
       { id: 'inside', do: 'try', how: 'point', at: { near: 'place:circle', r: 8 }, hint: '走到舊環正中間，背靠著石柱，一根一根指著數站著的。', say: [{ who: 'me', text: ['十、十一、十二。繞了一圈，一根不多。', '背後的石頭有點暖，靠著很舒服。'] }], next: 'outside' },
       { id: 'outside', do: 'try', how: 'point', at: { near: 'place:circle', r: 48 }, hint: '現在走到圈子外面，回頭再數一次。', say: [{ who: 'me', text: ['十一、十二、十三。', '你又數了一次，才伸手去拍自己背上的灰。剛剛靠著的那一根，你沒有算。'] }], next: 'shoulder' },
-      { id: 'shoulder', do: 'search', at: { near: 'place:circle', r: 36 }, hint: '圈上的石柱都有磨亮的地方。沿著圈子摸一遍。', say: [{ who: 'me', text: ['每一根都有三塊，高的、中的、矮的，剛好是三個人的肩膀。', '十二根都一樣。你在心裡乘了一下。'] }], next: 'middle' },
-      { id: 'middle', do: 'look', at: { near: 'place:circle', r: 8 }, hint: '再回去看中間那一根。它也有磨亮的地方嗎？', say: [{ who: 'me', text: ['只有一塊，很低，坐著的人才靠得到。', '石縫裡卡著幾片乾掉的魚鱗。這裡離水很遠。'] }], next: 'tell' },
+      { id: 'shoulder', do: 'search', at: { near: 'place:circle', r: 36 }, hint: '圈上的石柱都有磨亮的地方。沿著圈子摸一遍。', say: [{ who: 'me', text: ['一根有三塊，高的、中的、矮的，剛好三個人的肩膀。', '十一根都這樣。最靠近門的那根只有兩塊，第三塊的地方還是粗的。', '十一乘三，再加二。你數到三十五，卡住了。'] }], next: 'middle' },
+      { id: 'middle', do: 'look', at: { near: 'place:circle', r: 8 }, hint: '石碑上是三十六個名字。再回去看中間那一根，少的那塊會不會在那裡？', say: [{ who: 'me', text: ['有，只有一塊，很低，坐著的人才靠得到。三十六。', '石縫裡卡著幾片乾掉的魚鱗。這裡離水很遠。'] }], next: 'tell' },
       { id: 'tell', do: 'choose', at: 'person:n4', hint: '霧尾拿著筆，在二十四旁邊留了位置。', next: [
         { id: 'answer', pick: '「靠著數是十二，走出來是十三。」', to: null, say: [{ mood: 3, text: ['所以每個人都沒數錯，只是都忘了說自己站在哪裡。', '這句我要寫大一點。'] }], after: [{ k: 'bond', who: 'person:n4', n: 2 }, { k: 'give', item: 'thing:keep.blank-leaf', n: 2 }] },
         { id: 'who', pick: '「二十四是誰數的？」', to: null, say: [{ mood: 7, text: ['我填的。那一行原本空著，我每天經過它，很難受。', '你拿去，這把尺你比較用得到。我以後只量，不填。'] }], after: [{ k: 'give', item: 'thing:tool.feather-rule', n: 1 }, { k: 'bond', who: 'person:n9', n: 1 }] },

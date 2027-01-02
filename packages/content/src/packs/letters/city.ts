@@ -53,7 +53,7 @@ export const letters: Letter[] = [
   // ---- 廣場
   { id: 'city.quarrel-script', title: '吵架的稿子', sort: 'list', by: 'person:n19', at: 'place:town.stalls', text: ['杉圓：你的根薯是石頭！　杉遠：你的蔥是草！（停一下，等人圍過來）', '杉圓：我早就想搬走了！　杉遠：你搬啊！', '（旁邊換了一種筆跡）這句不要。昨天講完你收攤的時候都沒跟我說話。', '（底下又是原來的字）好。改成「我早就想把你的蔥丟了」。', '（再底下，沒有署名）你是不是真的問過路。'], from: '杉遠寫、杉圓改。最後那一行沒有人回。稿子隔天照演。', links: ['person:n20', 'quest:plaza.staged-quarrel', 'rumor:city.frost-stall'] },
   { id: 'city.wall-marks', title: '量身高的牆', sort: 'carving', by: 'person:yadou', at: 'place:town.square', text: ['左邊一排寫「我」，右邊一排畫著小鐘。每一格旁邊都有日期，寫得歪歪的。', '「我贏。我贏。我贏。平手。我贏。」', '然後一格很高很高的鐘，旁邊寫：「好多人躺在地上的那天。不算！！」', '底下大人的筆跡：「算的。陶窗。」'], from: '芽豆刻的。陶窗買菜經過，忍不住加了一筆。', links: ['person:n8', 'thing:keep.growth-stick', 'legend:b.tall-bell'] },
-  { id: 'city.size-book', title: '兩尺半的尺寸簿', sort: 'list', by: 'person:n8', at: 'place:b235', text: ['登環者三十四位，量完了！手好痠！', '怪事：他們醒來身上那件裡衣，三十四件，領口都是回針縫，收線收在左邊。', '這樣收線的只有我祖母！她教過我，我嫌醜，沒有學！', '祖母說過她年輕時接過一筆大的，三十六件，趕了九個晚上。問她給誰，她說：「出遠門的。」'], from: '陶窗寫到這裡停筆，去翻祖母的針線盒，裡面還有一件沒有人來拿的。三十六減三十四，還有一件，陶窗沒有想到要問。', links: ['person:n8', 'legend:a.last-slot', 'letter:city.packing-list'] },
+  { id: 'city.size-book', title: '兩尺半的尺寸簿', sort: 'list', by: 'person:n8', at: 'place:b235', text: ['廣場醒來的三十四位，量完了！手好痠！', '怪事：他們醒來身上那件裡衣，三十四件，領口都是回針縫，收線收在左邊。', '這樣收線的只有我祖母！她教過我，我嫌醜，沒有學！', '祖母說過她年輕時接過一筆大的，三十六件，趕了九個晚上。問她給誰，她說：「出遠門的。」'], from: '陶窗寫到這裡停筆，去翻祖母的針線盒，裡面還有一件沒有人來拿的。三十六減三十四，還有一件，陶窗沒有想到要問。', links: ['person:n8', 'legend:a.last-slot', 'letter:city.packing-list'] },
 
   // ---- 告示板：四樣不見的東西
   { id: 'city.lost-hat', title: '尋物・草帽（第四次）', sort: 'notice', by: 'person:zhudan', at: 'place:town.board', text: ['帽子又不見了！！上次那張請撕掉，那頂找到了！！這是新的不見！！', '特徵：有我的味道！！', '拾獲者：請不要再幫我換帽帶！！我已經有四種結，我自己解不開！！'], from: '竹擔邊跑邊寫的，紙上有半個鞋印。', links: ['quest:gate.hat-knot', 'rumor:city.hat-post', 'letter:city.lost-long-thing'] },
@@ -83,6 +83,6 @@ export const letters: Letter[] = [
 
   // ---- 不敢交的三封
   { id: 'city.quit-long', title: '揉過又攤平的信（一）', sort: 'letter', by: 'person:n465', at: 'place:lane.lamp-rise', text: ['苔影：', '我想了很久，想了三個輪月，想離開隊伍。不是你們不好，你們都很好，你上次還把毯子給我。', '是我每次站在前面的時候，手會抖，我怕有一天抖在不該抖的時候。我怕你們因為我，所以我想', '（寫到這裡，墨點了很大一個黑點）'], from: '第一稿。苔燈寫了一整晚。', links: ['person:n465', 'person:n81', 'letter:city.quit-short'] },
-  { id: 'city.quit-short', title: '揉過又攤平的信（二）', sort: 'letter', by: 'person:n465', at: 'place:town.square', text: ['苔影：', '我想離開隊伍。謝謝毯子。', '（背面）苔影昨天問我草原的事可不可以講給大家聽。我說好。他講的時候我坐最後一排，他講得比我勇敢。'], from: '第二稿。背面那幾句是寫給自己的。', links: ['quest:plaza.borrowed-story', 'person:n81', 'letter:city.quit-last'] },
+  { id: 'city.quit-short', title: '揉過又攤平的信（二）', sort: 'letter', by: 'person:n465', at: 'place:town.square', text: ['苔影：', '我想離開隊伍。謝謝毯子。', '（背面）昨天我開口請苔影替我講草原的事，我自己講手會抖。他講的時候我坐最後一排，他講得比我勇敢。'], from: '第二稿。背面那幾句是寫給自己的。', links: ['quest:plaza.borrowed-story', 'person:n81', 'letter:city.quit-last'] },
   { id: 'city.quit-last', title: '揉過又攤平的信（三）', sort: 'letter', by: 'person:n465', at: 'place:inn', text: ['苔影：', '我想', '（以下換成別的筆跡）想什麼？想吃什麼？寫快一點我要點菜了。湯兩碗，餅四塊，還有呢？', '（又換回來）蛋。'], from: '第三稿寫到一半被苔影看到，以為是菜單。苔燈沒有解釋。隊伍現在還是同一隊。', links: ['quest:forest.late-echo', 'place:inn', 'letter:city.quit-long'] },
 ];
