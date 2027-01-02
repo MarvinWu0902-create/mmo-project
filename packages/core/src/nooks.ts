@@ -1,6 +1,6 @@
 import { into } from './boxes.ts';
 import type { City } from './city.ts';
-import type { Fit, Nook, SetId } from './daily/types.ts';
+import type { Fit, Nook, SetId, Thing } from './daily/types.ts';
 import { HILL, SQUARE, STREETS, zoneAt } from './land.ts';
 import { WILDS, type Wilds } from './lands.ts';
 import { Rng } from './rng.ts';
@@ -154,3 +154,18 @@ export const outdoors = (city: City): { x: number; z: number }[] => [...PLACES, 
 export const outwards = (gates: readonly { x: number; z: number; out: [number, number] }[]): P2[][] => gates.flatMap((g) => [-50, -25, 0, 25, 50].map((d): P2[] => { const a = Math.atan2(g.out[0], g.out[1]) + (d * Math.PI) / 180, l: P2[] = []; for (let k = 10; k < 345; k += 2) { const x = g.x + Math.sin(a) * k, z = g.z + Math.cos(a) * k; if (Math.hypot(x - RING.x, z - RING.z) > RING.r - 40) break; if (beyond(x, z) > 3) l.push([x, z]); } return l; }));
 /** 地貌的強度，給畫面決定地上要不要沾草。 */
 export const mossy = (x: number, z: number): number => { const b = biome(x, z); return Math.max(b.forest, b.marsh); };
+
+// ---------------------------------------------------------------- 可採的東西
+/** 長出來的一株。key 就是帳房認得的編號：`thing:raw.x@3`。 */
+export interface Sprout { key: string; ref: `thing:${string}`; x: number; y: number; z: number; yaw: number; s: number; tint: number; wild: boolean }
+/** 依「長在哪片地、什麼地方」把可採的東西種下去。採掉的隔天再長，位置不變。 */
+export function sprout(city: City, things: readonly Thing[], slots: readonly Slot[], taken: readonly Laid[] = []): Sprout[] {
+  const out: Sprout[] = [], grid = new Map<string, { x: number; z: number }[]>(), cell = (x: number, z: number): string => `${Math.floor(x / 6)},${Math.floor(z / 6)}`, add = (p: { x: number; z: number }): void => { const k = cell(p.x, p.z); (grid.get(k) ?? grid.set(k, []).get(k)!).push(p); }, clear = (p: Slot): boolean => { for (let a = -6; a <= 6; a += 6) for (let b = -6; b <= 6; b += 6) if (grid.get(cell(p.x + a, p.z + b))?.some((o) => far(o, p) < 2.6)) return false; return true; };
+  for (const t of taken) add(t);
+  for (const t of [...things].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const g = t.grow; if (!g) continue; const n = name(t.id) % 997, list = slots.filter((s) => g.zone.includes(s.zone) && g.fits.includes(s.fit)).map((s) => [hash(n, Math.round(s.x * 3 + s.z * 11)), s] as const).sort((a, b) => a[0] - b[0]), mine: Sprout[] = [];
+    for (const [q, s] of list) { const most = s.wild ? 18 : 4; if (mine.length >= 20 || mine.filter((o) => o.wild === s.wild).length >= most || mine.some((o) => far(o, s) < (s.wild ? 30 : 45)) || !clear(s)) continue; add(s); mine.push({ key: `thing:${t.id}@${mine.length}`, ref: `thing:${t.id}`, x: s.x, y: s.y, z: s.z, yaw: q * 6.28, s: 0.85 + q * 0.4, tint: q, wild: s.wild }); }
+    out.push(...mine);
+  }
+  return out;
+}

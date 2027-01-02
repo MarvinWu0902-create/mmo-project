@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { beyond, buildCity, Company, openDay, populate, ROSTER, TEAMS, Town, trips, yardOf, type Stroll, type Template, type TownMap } from '@hengmu/core';
+import { beyond, buildCity, Company, openDay, populate, posted, ROSTER, TEAMS, torn, Town, trips, yardOf, type Stroll, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown, parts = json('city') as Record<string, Template>;
 const city = buildCity(json('street') as TownMap, parts), people = populate(city, 495), who = new Map(people.map((p) => [p.id, p])); openDay(city, parts, people, null, 1);
@@ -39,4 +39,13 @@ test('同行：跟著你的腳印走，不穿牆；叫他等就停，爬牆之�
   t.player.pos = [-60, city.map.land!(-60, -34), -34]; for (let k = 0; k < 30 * 9; k++) { t.step(1 / 30, { ...IDLE, z: 0.5, yaw: Math.PI / 2 }); c.step(1 / 30); } for (const m of c.mates) expect(Math.hypot(m.r.pos[0] - t.player.pos[0], m.r.pos[2] - t.player.pos[2])).toBeLessThan(9);
   c.shuns.set('n33', [{ x: t.player.pos[0], z: t.player.pos[2], r: 12 }]); c.said.length = 0; for (let k = 0; k < 60; k++) c.step(1 / 30); expect(c.said.filter((q) => q.id === 'n33' && q.k === 'refuse')).toHaveLength(1);
   c.leave('n33'); c.leave('n193'); expect(a.cast).toBeNull(); for (let k = 0; k < 200; k++) a.step(0.2); expect(a.path.length + (a.act === 'walk' ? 0 : 1)).toBeGreaterThan(0);
+});
+test('布告欄：同一天固定，隔天換幾張，別人接走的會消失，永遠留著幾張', () => {
+  const ids = Array.from({ length: 50 }, (_, i) => `quest:x.${i}`); let changed = 0, all = new Set<string>();
+  for (let d = 1; d < 40; d++) {
+    const a = posted(ids, d, 7), b = posted(ids, d, 17), c = posted(ids, d + 1, 7); expect(posted([...ids], d, 7)).toEqual(a); expect(a.length, `第 ${d} 天`).toBeGreaterThanOrEqual(4); expect(a.length).toBeLessThanOrEqual(12); expect(b.length).toBeGreaterThanOrEqual(3);
+    const gone = torn(ids, d).map((q) => q.id); expect(a.filter((q) => !b.includes(q)).sort()).toEqual([...gone].sort()); for (const id of a) all.add(id);
+    if (c.some((q) => !a.includes(q)) && a.some((q) => c.includes(q))) changed++;
+  }
+  expect(changed).toBeGreaterThan(30); expect(all.size).toBeGreaterThan(40); expect(posted(['quest:a'], 3, 12)).toEqual(['quest:a']); expect(posted([], 3, 12)).toEqual([]);
 });

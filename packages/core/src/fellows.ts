@@ -9,10 +9,10 @@ import { GATES } from './wild.ts';
 
 /** 別的登環者：二十四個人跟你過一樣的日子。六支小隊輪流出城，六個獨行的守著城裡的幾個地方。 */
 export type Role = 'shield' | 'blade' | 'rope' | 'bow' | 'scout' | 'mender';
-export interface Slot24 { body: string; /** 第幾支隊，獨行的是 null。 */ team: number | null; role: Role; /** 身上看得出來的舊傷，以及灰塵有多重（0–1）。 */ hurt: 'arm' | 'leg' | 'head' | null; dust: number }
-const R = (body: string, team: number | null, role: Role, hurt: Slot24['hurt'] = null, dust = 0.3): Slot24 => ({ body, team, role, hurt, dust });
+export interface FellowKit { body: string; /** 第幾支隊，獨行的是 null。 */ team: number | null; role: Role; /** 身上看得出來的舊傷，以及灰塵有多重（0–1）。 */ hurt: 'arm' | 'leg' | 'head' | null; dust: number }
+const R = (body: string, team: number | null, role: Role, hurt: FellowKit['hurt'] = null, dust = 0.3): FellowKit => ({ body, team, role, hurt, dust });
 /** 誰。由過多的守衛、送貨員、漁夫、石匠轉任；名字、住處、朋友都不變，所以舊存檔認識的人還是同一個人。 */
-export const ROSTER: readonly Slot24[] = [
+export const ROSTER: readonly FellowKit[] = [
   R('n193', 0, 'rope', null, 0.4), R('n26', 0, 'shield', 'arm'), R('n36', 0, 'scout'),
   R('n53', 1, 'blade'), R('n254', 1, 'shield', null, 0.6), R('n107', 1, 'mender'),
   R('n106', 2, 'blade', 'head', 0.7), R('n142', 2, 'rope'), R('n45', 2, 'bow'),

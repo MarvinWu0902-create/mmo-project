@@ -1,14 +1,15 @@
-import { ASLEEP, atDoor, DOOR_NOTES, GOODS, gratitude, MANNER_NOTES, OUT, react, REFUSE, remind, STALL_SAY, stallGoods, thanks, THROUGH, UPSTAIRS, VACANT } from '@hengmu/content';
+import { ASLEEP, atDoor, DOOR_NOTES, gratitude, MANNER_NOTES, OUT, react, REFUSE, remind, STALL_SAY, stallGoods, thanks, THROUGH, UPSTAIRS, VACANT } from '@hengmu/content';
 import { into, Manners, type Citizen, type City, type Home, type Resident, type Room, type Town, type Word } from '@hengmu/core';
 import * as THREE from 'three';
 import { shape } from './gear.ts';
+import { label, type Purse } from './purse.ts';
 
 /** 畫面這一側要幫忙做的事。 */
 export interface Host {
-  town: Town; city: City; who: ReadonlyMap<string, Citizen>; root: THREE.Object3D; purse: { coins: number; bag: Record<string, number>; bond: Record<string, number>; met: Record<string, number> };
+  town: Town; city: City; who: ReadonlyMap<string, Citizen>; root: THREE.Object3D; purse: Purse; /** 攤子上的貨，從帳房的架子來。 */ wares(ids: readonly string[], again: (say: string) => void): HTMLElement[];
   note(text: string): void; /** 浮在他頭上的一句話。 */ bubble(id: string, text: string): void; voice(id: string, gain: number): void; mood(id: string, m: number): void; /** 正在跟誰說話。 */ talking(): string | null; talk(id: string, mood: number, text: string[]): void;
   rap(at: THREE.Vector3, run: () => void): void; hear(n: string, g: number, at: THREE.Vector3, rate?: number): void; keep(): void; /** 被請到門外。 */ oust(at: [number, number], yaw: number): void; chance(): number;
-  sheet(title: string, rows: { label: string; note: string; right: string; go: (() => void) | null }[], head: string[]): () => void;
+  sheet(title: string, rows: HTMLElement[], head: string[]): () => void;
 }
 type Add = (id: string, use: string, pos: THREE.Vector3, go: () => void, range?: number, label?: string) => void;
 const CROSS = { bump: 6, tail: 7, close: 7, table: 6, eat: 1, intrude: 6, sword: 3, ward: 6, seat: 7, rain: 7, share: 1 } as const, KEY = 'hengmu-town-social', v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -41,18 +42,18 @@ export class Social {
     const c = h.who.get(w.who), sore = !['share', 'rain', 'eat'].includes(w.kind);
     if (w.up) h.note(`${UPSTAIRS}「${text}」`); else { h.bubble(w.who, text); h.mood(w.who, CROSS[w.kind]); } h.voice(w.who, w.up ? 0.5 : w.level === 3 ? 1.1 : 0.9);
     // 太過分會傷交情；共用一把傘會熟一點
-    if (c && sore && w.level === 3 && w.kind !== 'ward') h.purse.bond[c.id] = Math.max(0, (h.purse.bond[c.id] ?? 0) - 1);
-    if (c && w.kind === 'share' && this.manners.level(c.id, 'share') === 1) { h.purse.bond[c.id] = (h.purse.bond[c.id] ?? 0) + 1; h.note(MANNER_NOTES.shared); }
-    if (w.kind === 'eat' && w.level === 2 && h.purse.coins >= 2) { h.purse.coins -= 2; h.hear('coin', 0.8, v(...r.pos)); h.note(MANNER_NOTES.paid); }
+    if (c && sore && w.level === 3 && w.kind !== 'ward') h.purse.warm(c.id, -1);
+    if (c && w.kind === 'share' && this.manners.level(c.id, 'share') === 1) { h.purse.warm(c.id, 1); h.note(MANNER_NOTES.shared); }
+    if (w.kind === 'eat' && w.level === 2 && h.purse.coins >= 2) { h.purse.spend(2, h.purse.odd('taste')); h.hear('coin', 0.8, v(...r.pos)); h.note(MANNER_NOTES.paid); }
     if (w.kind === 'intrude' && w.level === 3) this.oust(h.town.room);
     this.save(); h.keep();
   }
   private oust(room: Room | null): void { if (!room) return; const [x, z] = this.h.town.ground.map.nodes[`d${room.id}`]!, a = Math.atan2(room.turn[3], room.turn[2]); this.h.oust([x + Math.sin(a) * 0.5, z + Math.cos(a) * 0.5], a + Math.PI); this.h.note(MANNER_NOTES.ousted); }
 
   /** 見面時先提起的舊事：你做過的冒失事，或你送過的東西。 */
-  memory(c: Citizen): string | null { const k = this.manners.recall(c.id); if (k) { this.save(); return remind(c.trait, k); } const g = this.manners.thanked(c.id); if (!g) return null; this.save(); return gratitude(c.trait, GOODS.find((q) => q.id === g)?.name ?? '東西'); }
+  memory(c: Citizen): string | null { const k = this.manners.recall(c.id); if (k) { this.save(); return remind(c.trait, k); } const g = this.manners.thanked(c.id); if (!g) return null; this.save(); return gratitude(c.trait, label(this.h.purse.port.book, g).name); }
   /** 收禮的反應；交情在這裡一併加上。 */
-  gift(c: Citizen, good: string): string[] { const b = this.h.purse.bond[c.id] ?? 0, t = thanks(c, { good, ...this.manners.give(c.id, good), bond: b }); this.h.purse.bond[c.id] = b + t.bond; this.save(); return t.text; }
+  gift(c: Citizen, item: string): string[] { const good = item.includes('.') ? item : item.replace(/^thing:/, ''), b = this.h.purse.bond[c.id] ?? 0, t = thanks(c, { good, ...this.manners.give(c.id, good), bond: b }); this.h.purse.warm(c.id, t.bond - 1); this.save(); return t.text; }
   refuses(c: Citizen): boolean { if (!this.manners.barred(c.id)) return false; this.h.bubble(c.id, REFUSE[c.trait]); this.h.voice(c.id, 0.9); return true; }
   /** 搖醒睡著的人。 */
   rouse(r: Resident): void { const n = this.h.town.ground.map.nodes[r.task.at]!; this.manners.tell(r.id, 'intrude'); r.wake(r.task.at, n, 12); }
@@ -75,18 +76,18 @@ export class Social {
     const spot = into({ ...q, s: 1 }, q.spec.door, q.spec.d / 2 + 0.22), out = into({ ...q, s: 1 }, q.spec.door, q.spec.d / 2 + 4), [x, z] = into({ ...q, s: 1 }, q.spec.door, q.spec.d / 2 + 0.07);
     const invite = a.state === 'up' && a.times === 1 && c.job !== 'child' && (bond >= 3 || (c.trait === 'warm' ? 0.3 : c.trait === 'grumpy' ? 0.03 : 0.1) > h.chance());
     r.answer(spot, out, 60); this.guest = { r, t: 0 }; this.opened.position.set(x, q.y + 0.1, z); this.opened.rotation.y = (q.yaw * Math.PI) / 180; this.opened.visible = true; h.hear('door-open', 0.9, v(x, q.y + 1, z));
-    if (a.state === 'asleep') { this.manners.tell(c.id, 'intrude'); this.manners.said.length = 0; h.purse.bond[c.id] = Math.max(0, bond - 1); } else if (a.times === 1) h.purse.bond[c.id] = bond + 1;
-    h.purse.met[c.id] = (h.purse.met[c.id] ?? 0) + 1; h.talk(c.id, a.state === 'asleep' || a.times > 2 ? 6 : invite ? 2 : { warm: 1, grumpy: 6, shy: 7, chatty: 2, dreamy: 0 }[c.trait], atDoor(c.trait, h.town.hour, a.times, Number(c.id.slice(1)) + h.town.day, invite, c.job === 'child'));
-    if (invite) { const bread = Number(c.id.slice(1)) % 2 === 0; if (bread) h.purse.bag.ration = (h.purse.bag.ration ?? 0) + 1; setTimeout(() => h.note(bread ? DOOR_NOTES.bread : DOOR_NOTES.soup), 2600); }
+    if (a.state === 'asleep') { this.manners.tell(c.id, 'intrude'); this.manners.said.length = 0; h.purse.warm(c.id, -1); } else if (a.times === 1) h.purse.warm(c.id, 1);
+    h.purse.meet(c.id); h.talk(c.id, a.state === 'asleep' || a.times > 2 ? 6 : invite ? 2 : { warm: 1, grumpy: 6, shy: 7, chatty: 2, dreamy: 0 }[c.trait], atDoor(c.trait, h.town.hour, a.times, Number(c.id.slice(1)) + h.town.day, invite, c.job === 'child'));
+    if (invite) { const bread = Number(c.id.slice(1)) % 2 === 0; if (bread) h.purse.gain('ration', 1, h.purse.odd(`door-${c.id}`), `person:${c.id}`); setTimeout(() => h.note(bread ? DOOR_NOTES.bread : DOOR_NOTES.soup), 2600); }
     this.save(); h.keep();
   }
   /** 攤子：老闆在就能買。 */
   private trade(i: number): void {
     const h = this.h, s = this.stalls[i]!, c = s.seller, r = c && h.town.residents.find((q) => q.id === c.id);
     if (!c || !r || r.act !== 'tend' || Math.hypot(r.pos[0] - s.at.x, r.pos[2] - s.at.z) > 3) { h.note(h.town.hour > 17 || h.town.hour < 6 ? '收攤了，貨用布蓋著。早上再來。' : '老闆走開了一下，秤還在晃。'); return; }
-    if (this.refuses(c)) return; h.voice(c.id, 0.8); h.purse.met[c.id] = (h.purse.met[c.id] ?? 0) + 1;
+    if (this.refuses(c)) return; h.voice(c.id, 0.8); h.purse.meet(c.id);
     const draw = (line: string): void => {
-      const shut = h.sheet(`${c.name}的攤子`, stallGoods(i, h.town.day).map((g) => ({ label: g.name, note: g.note, right: `${g.price}`, go: h.purse.coins >= g.price ? () => { h.purse.coins -= g.price; h.purse.bag[g.id] = (h.purse.bag[g.id] ?? 0) + 1; h.hear('coin', 0.9, s.at); h.keep(); shut(); draw(['包好了，拿穩。', '還要別的嗎？', '謝謝，慢走。'][h.purse.coins % 3]!); } : null })), [`${c.name}：「${line}」`, `身上有 ${h.purse.coins} 枚銅葉`]);
+      const shut: () => void = h.sheet(`${c.name}的攤子`, h.wares(stallGoods(i, h.town.day).map((g) => `thing:${g.id}`), (say) => { shut(); draw(say); }), [`${c.name}：「${line}」`, `身上有 ${h.purse.coins} 枚銅葉`]);
     };
     draw(STALL_SAY[(i + h.town.day) % STALL_SAY.length]!);
   }

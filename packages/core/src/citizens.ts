@@ -1,7 +1,7 @@
 import type { City, Home } from './city.ts';
 import { Rng } from './rng.ts';
 import { feastOf } from './day.ts';
-import { coachDay, COACH, enlist, fellowDay, type Slot24, yardOf } from './fellows.ts';
+import { coachDay, COACH, enlist, fellowDay, type FellowKit, yardOf } from './fellows.ts';
 import { settleIn } from './household.ts';
 import { LISTED, listed } from './roster.ts';
 import { nooks, routine } from './routine.ts';
@@ -19,7 +19,7 @@ export interface Citizen {
   /** 住在一起的人、朋友，以及個性。 */
   kin: string[]; friend: string; trait: 'warm' | 'grumpy' | 'shy' | 'chatty' | 'dreamy'; voice: number; keeper?: string;
   /** 二十四位登環者之一。 */
-  fellow?: Slot24;
+  fellow?: FellowKit;
 }
 const LOOK: Record<Job, string[]> = { baker: ['heling', 'muchuan'], smith: ['shiqiu'], herbalist: ['youan'], tailor: ['heling', 'dengsui', 'shizhu'], scholar: ['shizhu'], guard: ['azhen', 'azhen', 'shiqiu', 'zhudan', 'heling', 'shizhu'], carrier: ['zhudan'], fisher: ['muchuan'], lampkeeper: ['dengsui'], gardener: ['youan', 'zhudan'], vendor: ['heling', 'zhudan', 'youan', 'muchuan'], mason: ['shiqiu', 'zhudan'], child: ['yadou'], climber: ['climber'], elder: ['shizhu', 'dengsui', 'muchuan'] };
 const TALL: Record<string, number> = { heling: 1.66, climber: 1.74, shiqiu: 1.82, azhen: 1.76, youan: 1.58, shizhu: 1.72, muchuan: 1.7, dengsui: 1.64, zhudan: 1.78, yadou: 1.16 };
