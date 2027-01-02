@@ -16,6 +16,7 @@ const CSS = `
 #wheel small { font: 600 12px/1 "Noto Sans TC", sans-serif; color: var(--soft); }
 #wheel > p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 92px; text-align: center; font: 700 14px/1.35 "LXGW WenKai TC", "Kaiti TC", serif; overflow-wrap: anywhere; }
 #wheel > div { position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0; display: flex; gap: 8px; } #wheel > div button { all: unset; cursor: pointer; white-space: nowrap; padding: 5px 13px 6px; border-radius: 12px; background: #33202bd9; color: #fff8e6; font: 600 calc(14px * var(--t))/1.4 "Noto Sans TC", sans-serif; }
+@media (max-height: 480px) { #wheel { top: 42%; scale: .82; } }
 #hail { display: none; position: absolute; top: max(12px, env(safe-area-inset-top)); right: calc(170px + max(14px, env(safe-area-inset-right))); pointer-events: auto; text-shadow: none; touch-action: none; } .touch.town:not(.armed) #hail { display: block; }
 #myName { width: 100%; min-height: 48px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fffaf0; color: var(--ink); font: 700 20px/1.4 "LXGW WenKai TC", "Kaiti TC", serif; user-select: text; -webkit-user-select: text; }
 #nameSay { min-height: 1.5em; color: var(--soft); } #nameSay.no { color: #a8321f; }`;
