@@ -206,9 +206,9 @@ addEventListener('keydown', (e) => {
   if (a === 'map') { e.preventDefault(); if (place !== 'town') return; if (sheetOn === 'map') shutSheet(); else { face.deck.closeAll(true); host.chart(); } return; }
   if (a === 'free' && sheetOn) { shutSheet(); return; } if (on && !GROUPS[2]![1].includes(a)) return;
   if (a === 'chat' && town && $('say').hidden === false) return;
-  if (face.press(a)) { e.preventDefault(); if (a === 'chat') input.clear(); if (a === 'emote') input.steer = face.hud.spinning ? (x, y) => face!.hud.steer(x, y) : null; }
+  if (face.press(a, e.timeStamp)) { e.preventDefault(); if (a === 'chat') input.clear(); if (a === 'emote') input.steer = face.hud.spinning ? (x, y) => face!.hud.steer(x, y) : null; }
 });
-addEventListener('keyup', (e) => { if (input.steer && e.code === set.keys.emote) { face?.hud.spin(false); if (!face?.hud.spinning) input.steer = null; } });
+addEventListener('keyup', (e) => { if (input.steer && e.code === set.keys.emote) { face?.hud.spin(false, e.timeStamp); if (!face?.hud.spinning) input.steer = null; } });
 // 轉盤留著的時候，左鍵是選定，不是動手
 addEventListener('mousedown', (e) => { if (!face?.hud.spinning) return; e.stopImmediatePropagation(); e.preventDefault(); face.hud.finish(); input.steer = null; }, true);
 

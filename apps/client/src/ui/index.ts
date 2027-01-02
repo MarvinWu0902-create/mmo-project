@@ -26,11 +26,11 @@ export class Face {
   /** 設定改了。 */
   changed(): void { this.hud.keys(); this.deck.tags(); this.deck.refresh(); }
   /** 按下一個動作。回傳 true 表示這一下是給介面的。 */
-  press(a: Action): boolean {
+  press(a: Action, at = performance.now()): boolean {
     if ((ORDER as string[]).includes(a)) { const near = a === 'trade' ? this.host.near?.() : null; this.deck.toggle(a as PageId, near?.shop ? { at: near.shop } : near?.bench ? { bench: near.bench } : {}); return true; }
     switch (a) {
       case 'free': if (this.deck.any) this.deck.closeAll(); else this.deck.open(this.deck.memo.last); return true;
-      case 'chat': this.hud.write(); return true; case 'emote': this.hud.spin(true); return true;
+      case 'chat': this.hud.write(); return true; case 'emote': this.hud.spin(true, at); return true;
       case 'item5': case 'item6': case 'item7': case 'item8': this.item(Number(a[4]) - 5); return true;
       case 'art1': case 'art2': case 'art3': case 'art4': if (!this.host.now().armed) this.hint(this.host.now().outside ? `劍還在鞘裡。按 ${keyName(this.set.keys.draw)} 拔劍。` : '城裡不拔劍。出了城門，劍技才用得上。'); return false;
       case 'dodge': if (!this.host.now().armed && this.set.keys.jump !== this.set.keys.dodge && this.set.keys.dodge !== 'Space') this.hint('收著劍的時候，用走的就好。拔了劍才會閃。'); return false;
