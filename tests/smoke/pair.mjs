@@ -58,7 +58,9 @@ try {
   await sees(a, "s.about === '附近有 1 位登環者' && q && q.far < 5", 'A 看到 B'); await sees(b, "s.about === '附近有 1 位登環者' && q && q.far < 5", 'B 看到 A');
   assert.equal((await peek(a)).list[0].name, '逐風客'); assert.equal((await peek(b)).list[0].name, '阿苔'); await sees(a, 'q.tag && q.close', '名字牌');
   const gap = async () => { const s = (await peek(a)).list[0].pos, q = await me(b); return Math.hypot(s[0] - q[0], s[1] - q[1], s[2] - q[2]); };
-  await wait(800); const still = await gap(); assert.ok(still < 0.5, `站著時差了 ${still}`);
+  // 兩頁共用兩顆核心、每秒只畫幾格，所以等它追上，再量停下來之後差多少
+  const settle = async (what) => { let d = await gap(); for (let i = 0; i < 40 && d >= 0.5; i++) { await wait(500); d = await gap(); } assert.ok(d < 0.5, `${what}差了 ${d}`); await wait(500); return gap(); };
+  const still = await settle('站著時');
   // 招呼：按 T 再按數字
   const greet = async (n) => { await b.waitForFunction('!game.town.busy'); await b.keyboard.press('KeyT'); await b.waitForFunction("!document.getElementById('wheel').hidden"); await b.keyboard.press(`Digit${n}`); };
   await greet(1); await sees(a, "q.call === 'wave'", '揮手'); await a.setViewportSize({ width: 1600, height: 900 }); await wait(1200); await greet(1); await sees(a, "q.call === 'wave'", '揮手'); await wait(300); await a.screenshot({ path: `${shots}/${link}-a-wave.png` }); await a.setViewportSize({ width: 480, height: 270 });
@@ -67,7 +69,7 @@ try {
   // 走、跑、蹲
   const go = async (keys, test, what) => { for (const k of keys) await b.keyboard.down(k); await sees(a, test, what); for (const k of keys) await b.keyboard.up(k); };
   await place(b, [44, 0, 12.1], 1.5708); await sees(a, 'q.far > 12 && q.speed === 0', 'B 走遠'); await go(['KeyW'], "q.speed > 0.8 && q.mode === 'walk'", '走路'); await go(['KeyW', 'ShiftLeft'], "q.speed > 1.2 && q.mode === 'walk'", '跑步'); await go(['KeyC'], "q.mode === 'crouch'", '蹲下');
-  await place(b, [34.2, 0, 12.1], 1.5708); await sees(a, 'q.far < 5 && !q.hide', 'B 回來'); await wait(1000); const after = await gap(); assert.ok(after < 0.5, `停下後差了 ${after}`);
+  await place(b, [34.2, 0, 12.1], 1.5708); await sees(a, 'q.far < 5 && !q.hide', 'B 回來'); const after = await settle('停下後');
   await greet(3); await sees(a, "q.mode === 'sit'", '坐下'); await wait(1200); await big(a, `${link}-a-sit`);
   // 轉盤與名字
   await a.setViewportSize({ width: 1600, height: 900 }); await a.keyboard.press('KeyT'); await a.waitForFunction("!document.getElementById('wheel').hidden"); await wait(1500); await a.screenshot({ path: `${shots}/${link}-wheel.png` });
