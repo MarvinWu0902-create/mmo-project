@@ -1,4 +1,4 @@
-import type { Beat, Book, Echo, Entry, Kind, Need, Pack, Ref, Shelf } from './types.ts';
+import type { Book, Entry, Kind, Pack, Ref, Shelf } from './types.ts';
 
 /** 分冊裡的欄位名 → 種類。 */
 export const FIELDS = { places: 'place', nooks: 'nook', people: 'person', fellows: 'fellow', orders: 'order', titles: 'title', things: 'thing', gear: 'gear', recipes: 'recipe', quests: 'quest', stories: 'story', legends: 'legend', rumors: 'rumor', letters: 'letter', foes: 'foe', arts: 'art', tunes: 'tune', scenes: 'scene', roads: 'road' } as const satisfies Record<keyof Pack, Kind>;
@@ -20,18 +20,22 @@ export function textsIn(v: unknown, key = '', out: { key: string; text: string }
 }
 
 export function makeBook(packs: readonly Pack[]): Book {
-  const map = new Map<string, Entry>(), lists = new Map<Kind, Entry[]>(), outs = new Map<string, Ref[]>(), ins = new Map<string, Ref[]>(), none: readonly Ref[] = [];
+  const map = new Map<string, Entry>(), lists = new Map<Kind, Entry[]>(), outs = new Map<string, Ref[]>(), ins = new Map<string, Ref[]>(), none: readonly Ref[] = [], shut = new Set<string>();
+  const opens = (v: unknown): void => { if (Array.isArray(v)) v.forEach(opens); else if (v && typeof v === 'object') { const o = v as { k?: unknown; ref?: unknown }; if (o.k === 'open' && typeof o.ref === 'string') shut.add(o.ref); Object.values(v).forEach(opens); } };
   for (const p of packs) for (const [f, kind] of Object.entries(FIELDS)) for (const e of (p[f as keyof Pack] ?? []) as Entry[]) { const r = `${kind}:${e.id}`; if (map.has(r)) throw new Error(`編號重複：${r}`); map.set(r, e); const l = lists.get(kind); if (l) l.push(e); else lists.set(kind, [e]); }
-  for (const [r, e] of map) { const l = [...refsIn(e)].filter((q) => q !== r); outs.set(r, l); for (const q of l) { const b = ins.get(q); if (b) b.push(r as Ref); else ins.set(q, [r as Ref]); } }
+  for (const [r, e] of map) { opens(e); const l = [...refsIn(e)].filter((q) => q !== r); outs.set(r, l); for (const q of l) { const b = ins.get(q); if (b) b.push(r as Ref); else ins.set(q, [r as Ref]); } }
   const book: Book = {
     get: <K extends Kind>(ref: `${K}:${string}`) => map.get(ref) as Shelf[K] | undefined,
     all: <K extends Kind>(kind: K) => (lists.get(kind) ?? []) as Shelf[K][],
     has: (ref) => map.has(ref) || CROWD.test(ref),
     spot(ref) { const k = kindOf(ref); if (k === 'place') { const p = map.get(ref) as Shelf['place'] | undefined; return p ? { at: [p.x, p.z], r: p.r } : null; } if (k === 'foe') { const f = map.get(ref) as Shelf['foe'] | undefined; return f ? book.spot(f.at) : null; } return null; },
-    into: (ref) => ins.get(ref) ?? none, out: (ref) => outs.get(ref) ?? none,
+    gated: (ref) => shut.has(ref), into: (ref) => ins.get(ref) ?? none, out: (ref) => outs.get(ref) ?? none,
   };
   return book;
 }
 /** 居民編號（town.residents 的 id）→ 內容裡的那個人；沒有專屬內容就是 `person:n37`。 */
 export function personOf(book: Book, body: string): Ref { const p = book.all('person').find((q) => q.body === body && q.id !== body) ?? book.all('fellow').find((q) => q.body === body); return p ? (`${book.has(`person:${p.id}`) ? 'person' : 'fellow'}:${p.id}` as Ref) : `person:${body}`; }
-export type { Beat, Echo, Need };
+/** 這個人的身體編號；地點、小物沒有身體，直接用引用去問。 */
+export function bodyOf(book: Book, ref: Ref): string { const k = kindOf(ref); if (k === 'person') return book.get(ref as `person:${string}`)?.body ?? idOf(ref); if (k === 'fellow') return book.get(ref as `fellow:${string}`)?.body ?? ref; return ref; }
+/** 同一個人只有一份交情：不論從 `person:west.ropewright` 還是 `person:n46` 提到他，都記在身體那個編號上。 */
+export const soul = (book: Book, ref: Ref): Ref => (kindOf(ref) === 'person' ? `person:${bodyOf(book, ref)}` : ref);
