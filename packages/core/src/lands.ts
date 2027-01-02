@@ -65,7 +65,7 @@ export const CARDS: Record<Wilds, LandCard> = {
   },
   ruin: {
     id: 'ruin', name: LANDS.ruin, promise: '不是我們蓋的。',
-    ground: { flat: [['#8f9894', '#7a8482'], ['#74866e', '#647660'], ['#a0a098', '#888c88']], steep: ['#70747a', '#565a62', '#8a9088'], wet: '#5a605a' },
+    ground: { flat: [['#a0aab0', '#88929a'], ['#8a9688', '#768478'], ['#b0b0ae', '#96999a']], steep: ['#70747a', '#565a62', '#8a9088'], wet: '#5a605a' },
     lawn: ['#8a9a72', '#6f8266', 0.16], trees: [['husk', 1]], wood: 0.07,
     rock: { form: 'block', hue: ['#a8aca6', '#8c9290'] }, flora: ['seam', 'bellfruit', 'rubble', 'creeper'],
     sound: { bed: 'bed-ruin', level: 0.5, rest: [4, 12], step: { name: 'tick', gain: 0.35, rate: 0.9 }, near: [{ name: 'tick', gain: 1.5, rate: [0.8, 1.2], y: 2, n: [3, 7], gap: 620 }, { name: 'bell', gain: 1, rate: [0.5, 0.6], y: 3 }, { name: 'grit', gain: 1.1, rate: [0.8, 1.1], y: 1 }], rain: [{ name: 'tick', gain: 1.1, rate: [1.5, 2], y: 0, n: [3, 6], gap: 260 }, { name: 'bell', gain: 0.7, rate: [0.42, 0.5], y: 3 }] },
