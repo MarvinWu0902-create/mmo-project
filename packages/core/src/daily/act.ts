@@ -64,6 +64,11 @@ export function witness(s: Daily, w: Witness, c: Ctx): Result {
     case 'down': if (held) t.moves.push({ thing: 'leaf', n: held, from: `hold:${w.who}`, to: 'world:lost' }); if (leaf > 1) t.moves.push({ thing: 'leaf', n: Math.floor(leaf / 2), from: bagOf(w.who), to: `hold:${w.who}` }); break;
     case 'back': if (!held) no = 'not-here'; else t.moves.push({ thing: 'leaf', n: held, from: `hold:${w.who}`, to: bagOf(w.who) }); break;
     case 'bond': befriend(t, w.ref, n); break;
+    case 'called': {
+      const q = c.book.get(w.ref as `title:${string}`), has = t.me.titles.includes(w.ref), gone = !!q?.lost?.length && meets(s, w.who, q.lost, c); if (!q || kindOf(w.ref) !== 'title') { no = 'bad-ref'; break; }
+      const far = reach(c, q.who); if (far) { no = far; break; } if (has ? !gone : gone || !q.need?.length || !meets(s, w.who, q.need, c)) { no = 'not-yet'; break; }
+      t.then.push(() => { t.me.titles = has ? t.me.titles.filter((r) => r !== w.ref) : [...t.me.titles, w.ref]; }); say(t, { k: 'title', ref: w.ref, on: !has }); break;
+    }
     case 'fray': no = SLOTS.includes(w.pick as Slot) && n > 0 ? wearDown(t, w.pick as Slot, n) : 'bad-pick'; break;
   }
   if (no) return { ok: false, why: no }; const r = close(t, w.id); if (r.ok) s.past[key] = c.clock.day; return r;

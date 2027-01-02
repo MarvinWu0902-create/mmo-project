@@ -1,4 +1,4 @@
-import type { Citizen, daily, FellowKit, Role } from '@hengmu/core';
+import type { Citizen, FellowKit, Role } from '@hengmu/core';
 import * as THREE from 'three';
 import { shape } from './gear.ts';
 import { mix, type Mason, type V } from './masonry.ts';
@@ -40,19 +40,3 @@ export function rig(c: Citizen, kit: FellowKit, q: Frame): void {
 /** 遠處的人影背上也要看得到行頭：背包、露出來的劍柄、繩圈。一批畫完。 */
 export const FAR = (): THREE.BufferGeometry => (shape((m) => { m.box(0, 1.16, -0.2, 0.27, 0.36, 0.15, '#9a7a5a', 0, 'blrt'); m.at(0, 1.4, -0.2, () => m.lathe([[0.001, -0.17], [0.06, -0.17], [0.06, 0.17], [0.001, 0.17]], '#ffffff', 7), 0, 0, Math.PI / 2); m.box(0.2, 0.72, -0.08, 0.03, 0.6, 0.05, '#4a3428', 0, 'flrbt'); m.box(0.2, 1.06, 0.07, 0.03, 0.14, 0.03, '#c9a24a', 0, 'flrbt'); m.lathe([[0.13, 1.36], [0.1, 1.45]], '#ffffff', 8); }, 2, false).children[0] as THREE.Mesh).geometry;
 
-/** 還沒有人替他寫台詞之前，先照他在隊裡的位置說話。寫手交稿後這些就不會再出現。 */
-type Say = Partial<Record<daily.FellowMoment, [number, ...string[]][]>>;
-const SAY: Record<Role, Say> = {
-  shield: { hail: [[0, '別摸那面盾。', '昨天那一下還燙著。'], [1, '你走路會踩實。', '這樣的人，後面的人才安心。']], ready: [[1, '我走前面。你跟著我的影子就好。']], road: [[0, '風從右邊來。等一下換我走右邊。'], [1, '這條路我扛著人走過一次，比看起來長。']], rest: [[1, '坐吧。我先站一會兒。']], home: [[2, '進城了。盾可以放下來了。']], refuse: [[6, '那裡不行。我答應過一個人。']], fight: [[4, '躲我後面！']], hurt: [[5, '盾歪了，不是我。']], swap: [[4, '換我擋！']] },
-  blade: { hail: [[6, '要比劍，去操練場。', '要聊天，等我把這塊擦完。'], [0, '劍不怕用，怕的是濕著收回去。']], ready: [[2, '走。坐著的時候，手會忘記。']], road: [[0, '你聽，草裡面安靜的那一塊，就是有東西。'], [1, '我以前走路都看腳，後來才學會看別人的腳。']], rest: [[0, '磨一下就好。你先喝水。']], home: [[1, '全都回來了。今天算贏。']], refuse: [[6, '那條路我走過。一次就夠了。']], fight: [[4, '左邊那隻給我。']], hurt: [[5, '淺的。下次不會了。']], swap: [[4, '換我！你退半步。']] },
-  rope: { hail: [[1, '站好，你的背帶扭了一圈。', '好了。'], [0, '繩子要自己打過，才知道信不信得過。']], ready: [[1, '繩子夠長。人也夠。走。']], road: [[0, '踩根的那一邊，草會滑。'], [1, '我在這棵樹上綁過一條，還在呢。']], rest: [[0, '我把繩子重新盤一次。你睡你的。']], home: [[2, '一條都沒剪，一個都沒少。']], refuse: [[7, '那裡沒有地方可以綁。']], fight: [[4, '別讓牠繞到後面！']], hurt: [[5, '手還能握。沒事。']], swap: [[4, '我拉住牠，你喘口氣！']] },
-  bow: { hail: [[0, '小聲點。', '……算了，鳥已經飛了。'], [1, '你眼睛往上看。', '新來的人都只看前面。']], ready: [[1, '我走最後。看得比較遠。']], road: [[0, '遠處那道煙，是早上那一隊的。'], [3, '那塊石頭昨天不在那裡。']], rest: [[0, '我上去看一眼。你們別把火弄太大。']], home: [[1, '城燈亮了。看得見就走得到。']], refuse: [[6, '那裡看不見天。我不進去。']], fight: [[4, '蹲下！']], hurt: [[5, '弦斷了，人沒斷。']], swap: [[4, '我引開牠，快！']] },
-  scout: { hail: [[2, '你也沒走過那邊吧？', '我也沒有。真好。'], [0, '地圖上這塊空白，是我留的。', '等我親眼看過再畫。']], ready: [[2, '好。先說好，我會亂跑。']], road: [[3, '等等，這裡多了一條岔路。'], [1, '我數過，從門口到這裡是四百一十步。你呢？']], rest: [[0, '我把剛才那段畫下來，很快。']], home: [[2, '又多畫了一指寬。']], refuse: [[7, '那裡我畫過。畫到一半，紙就濕了。']], fight: [[4, '牠們從兩邊來！']], hurt: [[5, '鞋子破了而已。']], swap: [[4, '換我跑，你別動！']] },
-  mender: { hail: [[1, '手給我看看。', '……沒事，只是水泡。'], [0, '這罐是苦的，那罐更苦。', '都有用。']], ready: [[1, '布夠，藥也夠。別逼我全用完。']], road: [[0, '這種葉子嚼一嚼，傷口就不燙。'], [1, '你喘的時候先吐氣，再吸氣。']], rest: [[1, '腳抬高一點。對，就這樣。']], home: [[2, '今天一條布都沒用到。請你喝湯。']], refuse: [[5, '我在那裡少帶過一條布。']], fight: [[4, '受傷的先退！']], hurt: [[5, '我自己來，我知道在哪。']], swap: [[4, '換我。你坐下，馬上。']] },
-};
-/** 名單上還沒有稿子的人，補上一份底稿，帳房與同伴頁才認得他們。 */
-export function drafts(people: readonly Citizen[], written: readonly daily.Fellow[]): daily.Fellow[] {
-  const style = { shield: 'guard', blade: 'flank', rope: 'guard', bow: 'lure', scout: 'lure', mender: 'calm' } as const, aim: Record<Role, string> = { shield: '讓走在後面的人不用回頭。', blade: '把一招練到不用想。', rope: '出去幾個，就帶幾個回來。', bow: '看見別人看不見的那一點。', scout: '把地圖上的空白填掉一塊。', mender: '哪一天背包裡的布完全用不到。' };
-  const all = ['hail', 'ready', 'road', 'fight', 'hurt', 'swap', 'rest', 'home', 'refuse'] as const;
-  return people.filter((c) => c.fellow && !written.some((f) => f.body === c.id)).map((c): daily.Fellow => { const s = SAY[c.fellow!.role], n = Number(c.id.slice(1)); return { id: `draft.${c.id}`, body: c.id, name: c.name, aim: aim[c.fellow!.role], wont: '', shuns: [], style: style[c.fellow!.role], kit: [], day: [], from: '名冊上的登環者，還沒有人替他寫稿', links: [], lines: Object.fromEntries(all.map((k) => { const l = (s[k] ?? []).map(([mood, ...text]): daily.Line => ({ mood: mood as daily.Face, text })); return [k, l.length > 1 && n % 2 ? [...l].reverse() : l]; })) as daily.Fellow['lines'] }; });
-}

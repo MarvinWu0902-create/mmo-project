@@ -1,6 +1,6 @@
 import { into } from './boxes.ts';
 import type { City } from './city.ts';
-import type { Fit, Nook, SetId, Thing } from './daily/types.ts';
+import type { Fit, Letter, Nook, SetId, Thing } from './daily/types.ts';
 import { HILL, SQUARE, STREETS, zoneAt } from './land.ts';
 import { WILDS, type Wilds } from './lands.ts';
 import { Rng } from './rng.ts';
@@ -22,7 +22,7 @@ export const HUNG: ReadonlySet<SetId> = new Set<SetId>(['sill-letter', 'notice',
 /** 要多大的空間（半徑）。 */
 const WIDE: Partial<Record<SetId, number>> = { cart: 0.75, boat: 1.1, campfire: 0.6, bones: 0.6, stump: 0.5, chair: 0.4, signpost: 0.35, cairn: 0.45 };
 /** 同一種東西最近隔多遠；同一組模型隔多遠；任兩件隔多遠（城裡、野外）。 */
-export const APART = { same: 200, set: 26, town: 5.5, wild: 24 };
+export const APART = { same: 200, set: 26, town: 5.5, wild: 17 };
 /** 城裡身邊幾公尺算「旁邊」；野外走路時的「旁邊」。 */
 export const NEAR = { town: 8, wild: 20 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -60,8 +60,9 @@ export function townSlots(city: City, ground = new Ground(city.map)): Slot[] {
     const a = (p.yaw * Math.PI) / 180, beside = (fit: Fit, r: number, n = 3): void => { for (let k = 0; k < n; k++) { const q = a + Math.PI / 2 + (k * 2 * Math.PI) / n, x = p.x + Math.sin(q) * r, z = p.z + Math.cos(q) * r; put(fit, x, z, q); } };
     if (p.kind === 'bench') beside('bench', 1.15, 2); else if (p.kind === 'well' || p.kind === 'fountain') beside('well', p.kind === 'well' ? 1.35 : 2.9, 4); else if (['tree', 'maple', 'willow', 'birch', 'blossom', 'pine', 'poplar'].includes(p.kind) && city.curb(p.x, p.z) < 6) beside('tree', 0.35 + 0.55 * p.s, 2); else if (p.kind === 'stall') beside('wall', 1.9, 2); else if (p.kind === 'arch') beside('wall', 1.9, 4);
   }
-  for (const b of city.banks) { const a = Math.atan2(b.face[0] - b.stand[0], b.face[1] - b.stand[1]); put('water', b.stand[0] + Math.sin(a) * 0.35, b.stand[1] + Math.cos(a) * 0.35, a + Math.PI); }
-  for (const q of map.spots) if (q.use === 'bridge') for (const s of [-1, 1]) { const x = q.pos[0] + s * 7.6, z = q.pos[2]; put('bridge', x, z, s > 0 ? -Math.PI / 2 : Math.PI / 2); }
+  // 河岸與橋頭：貼著石欄內側，刻字的掛在欄上
+  for (const b of city.banks) { const a = Math.atan2(b.face[0] - b.stand[0], b.face[1] - b.stand[1]); for (const e of [-1.1, 0, 1.1]) for (const d of [0, -0.3]) put('water', b.stand[0] + Math.sin(a) * d + Math.cos(a) * e, b.stand[1] + Math.cos(a) * d - Math.sin(a) * e, a + Math.PI, [b.stand[0] + Math.sin(a) * 0.36 + Math.cos(a) * e, b.stand[1] + Math.cos(a) * 0.36 - Math.sin(a) * e]); }
+  for (const q of map.spots) if (q.use === 'bridge') for (const s of [-1, 1]) for (const d of [6.7, 7.2, 7.8]) for (const e of [0.25, -0.25, 0.7]) put('bridge', q.pos[0] + s * d, q.pos[2] + Math.sign(q.yaw ? -1 : 1) * e, s > 0 ? -Math.PI / 2 : Math.PI / 2);
   for (const s of STREETS) { const steps = s.name === '百階' || s.name === '石階巷'; s.line.forEach(([x, z], i) => { const q = s.line[i + 1]; if (!q) return; const l = Math.hypot(q[0] - x, q[1] - z) || 1, nx = (q[1] - z) / l, nz = -(q[0] - x) / l; for (const e of [-1, 1]) for (const o of [0.15, -0.35]) put(steps ? 'stairs' : 'path', x + nx * e * (s.w / 2 + o), z + nz * e * (s.w / 2 + o), Math.atan2(-nx * e, -nz * e)); }); }
   for (const c of [SQUARE, { ...HILL, r: 13 }]) for (let k = 0; k < 40; k++) { const a = k * 2.4, d = c.r * Math.sqrt((k + 0.5) / 40), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Object.entries(map.nodes).every(([n, p]) => !/^(p|chapel|hall)/.test(n) || Math.hypot(p[0] - x, p[1] - z) > 1.9)) put('path', x, z, Math.atan2(c.x - x, c.z - z)); }
   return out;
@@ -87,6 +88,8 @@ export function wildSlots(camps: readonly { x: number; z: number }[]): Slot[] {
     const x = (i + 0.15 + 0.7 * hash(i, j)) * C, z = (j + 0.15 + 0.7 * hash(j + 99, i)) * C, g = slope(x, z), y = wild(x, z), a = hash(i + 5, j + 7) * 6.28; if (Math.hypot(x - RING.x, z - RING.z) > RING.r - 34) continue;
     if (y < WATER + 1.1) put('shore', x, z, a); else if (g > 0.2) { const edge = [3, 5].some((d) => slope(x + Math.sin(a) * d, z + Math.cos(a) * d) > 0.9); put(edge ? 'cliff' : 'slope', x, z, a); } else put('clearing', x, z, a);
   }
+  // 根底：地在很深的地方，抬頭是城的背面
+  for (let x = 1335; x < 1670; x += 15) for (let z = -160; z < 165; z += 15) { const u = x + hash(x, z) * 9, w = z + hash(z, x) * 9, y = wild(u, w); if (Math.hypot(u - 1500, w) > 165 || y < WATER + 0.15 || slope(u, w) > 0.5 || Math.abs(stand(u, w, y + 0.3) - y) > 0.12) continue; out.push({ x: u, y, z: w, yaw: hash(x, w) * 6.28, fit: y < WATER + 1.4 ? 'shore' : hash(w, u) > 0.5 ? 'root' : 'rock', zone: 'deep', wild: true }); }
   return out;
 }
 
@@ -113,7 +116,7 @@ const takes = (n: Nook, s: Slot, ground: Ground | null): boolean => {
 /** 一種東西最多擺幾個：常見的靠距離限制，少見的兩個，有祕密的只有一個。 */
 const MANY = { 1: 99, 2: 2, 3: 1 } as const;
 /** 把所有小角落擺進世界。先讓每一種都有一個家，再用常見的把空白補起來。 */
-export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[]; wild?: Slot[]; ground?: Ground } = {}): Laid[] {
+export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[]; wild?: Slot[]; ground?: Ground; /** 這件東西跟哪些地方有關；有寫就擺在那附近。 */ near?: (n: Nook) => readonly { x: number; z: number }[] } = {}): Laid[] {
   const out: Laid[] = [], ground = opts.ground ?? new Ground(city.map); if (!nooks.length) return out;
   const order = [...nooks].sort((a, b) => a.fits.length * a.zone.length - b.fits.length * b.zone.length || (a.id < b.id ? -1 : 1)), seed = (id: string, s: Slot) => hash(name(id) % 9973, Math.round(s.x * 7 + s.z * 13));
   const run = (slots: Slot[], mine: readonly Nook[], points: P2[], known: { x: number; z: number }[], r: number, gap: number, g: Ground | null, enough: number): void => {
@@ -126,8 +129,11 @@ export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[
     const clear = (s: Slot): boolean => here.every((o) => far(o, s) >= gap), may = (n: Nook, s: Slot): boolean => fine(out, n, s) && fine(here, n, s) && takes(n, s, g);
     const place = (n: Nook, i: number): void => { const s = slots[i]!, k = count.get(n.id) ?? 0, q = seed(n.id, s); count.set(n.id, k + 1); here.push({ ...s, key: `${n.id}#${k}`, id: n.id, set: n.set, s: 0.94 + 0.14 * q, tint: q, hung: hung(n, s), yaw: s.yaw + (s.wall ? 0 : (q - 0.5) * 0.7) }); light(see[i]!); };
     const best = (n: Nook): number => { let at = -1, top = -1; slots.forEach((s, i) => { if (!n.fits.includes(s.fit) || !clear(s)) return; const v = Math.min(gain(i), 9) + 3 * seed(n.id, s); if (v > top && may(n, s)) { top = v; at = i; } }); return at; };
+    // 說好在哪裡的，先擺到那附近；有動過手腳的（states）與有祕密的先挑
+    const tie = (n: Nook): readonly { x: number; z: number }[] => opts.near?.(n) ?? [], rank = (n: Nook): number => (n.states ? 0 : 1) + (n.rare === 3 ? 0 : 1);
+    for (const n of order.filter((q) => mine.includes(q) && tie(q).length).sort((a, b) => rank(a) - rank(b))) { const to = tie(n); let at = -1, top = 60; slots.forEach((s, i) => { if (!n.fits.includes(s.fit) || !n.zone.includes(s.zone)) return; const d = Math.min(...to.map((p) => far(p, s))) + 2 * seed(n.id, s); if (d < top && here.every((o) => far(o, s) >= Math.min(gap, 2.2)) && may(n, s)) { top = d; at = i; } }); if (at >= 0) place(n, at); }
     // 少見的、只住在一兩區的先挑；常見的留著補空白
-    const picky = (n: Nook): boolean => n.rare > 1 || n.zone.length < 3; for (const n of order) if (mine.includes(n) && picky(n)) { const i = best(n); if (i >= 0) place(n, i); }
+    const picky = (n: Nook): boolean => n.rare > 1 || n.zone.length < 3; for (const n of order) if (mine.includes(n) && picky(n) && !count.get(n.id)) { const i = best(n); if (i >= 0) place(n, i); }
     // 空白從補得最多的地方開始。邊上先用已經擺過的那幾種，把沒用過的留給中間：中間擺了一個，兩百公尺內就不能再有第二個
     const common = mine.filter((n) => MANY[n.rare] > 1), dead = new Set<number>(), jig = slots.map((s) => seed('fill', s) * 1.5), cap = (n: Nook): number => count.get(n.id) ?? 0;
     // 城小，同一種放在中間就只放得下一個：先替每一種挑一組彼此夠遠、補得最多的位置
@@ -143,7 +149,7 @@ export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[
     for (const n of order) if (mine.includes(n) && !cap(n)) { const i = best(n); if (i >= 0) place(n, i); }
     out.push(...here);
   };
-  const isLand = (z: string): boolean => (WILDS as readonly string[]).includes(z), town = nooks.filter((n) => n.zone.some((z) => !isLand(z))), open = nooks.filter((n) => n.zone.some(isLand));
+  const isLand = (z: string): boolean => z === 'deep' || (WILDS as readonly string[]).includes(z), town = nooks.filter((n) => n.zone.some((z) => !isLand(z))), open = nooks.filter((n) => n.zone.some(isLand));
   if (town.length) run(opts.town ?? townSlots(city, ground), town, strides().flat(), already(city), NEAR.town, APART.town, ground, 0.95);
   if (open.length) { const slots = opts.wild ?? wildSlots(city.outland.camps), grid: P2[] = []; for (let x = -330; x < 540; x += 7) for (let z = -470; z < 400; z += 7) if (beyond(x, z) > 7 && Math.hypot(x - RING.x, z - RING.z) < RING.r - 30 && wild(x, z) > WATER - 0.5 && !hushed(x, z)) grid.push([x, z]); run(slots, open, grid, outdoors(city), NEAR.wild, APART.wild, null, 0.95); }
   return out;
@@ -166,6 +172,24 @@ export function sprout(city: City, things: readonly Thing[], slots: readonly Slo
     const g = t.grow; if (!g) continue; const n = name(t.id) % 997, list = slots.filter((s) => g.zone.includes(s.zone) && g.fits.includes(s.fit)).map((s) => [hash(n, Math.round(s.x * 3 + s.z * 11)), s] as const).sort((a, b) => a[0] - b[0]), mine: Sprout[] = [];
     for (const [q, s] of list) { const most = s.wild ? 18 : 4; if (mine.length >= 20 || mine.filter((o) => o.wild === s.wild).length >= most || mine.some((o) => far(o, s) < (s.wild ? 30 : 45)) || !clear(s)) continue; add(s); mine.push({ key: `thing:${t.id}@${mine.length}`, ref: `thing:${t.id}`, x: s.x, y: s.y, z: s.z, yaw: q * 6.28, s: 0.85 + q * 0.4, tint: q, wild: s.wild }); }
     out.push(...mine);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- 書信
+/** 一張擺在原地的紙、刻文或日誌。 */
+export interface Sheet { key: `letter:${string}`; sort: Letter['sort']; x: number; y: number; z: number; yaw: number; wall?: P2; hung: boolean; tint: number }
+/** 餘燈裡擺得下紙的桌面：大廳兩張桌子、樓上的書桌。 */
+const TABLES: [number, number, number, number][] = [[-2.84, 1.11, 1.6, 0.4], [2.62, 1.11, 2.42, -0.5], [2.98, 1.11, 2.02, 2.2], [-3.1, 4.32, 3.48, 3.0], [-2.16, 1.11, 2.3, 2.6]];
+/** 把書信放到它該在的地方，走到就看得見。洞裡、塔裡與昨日街不放模型（那裡的高度由別的規則管）。 */
+export function mail(city: City, letters: readonly Letter[], spot: (ref: Letter['at']) => { at: readonly [number, number]; r: number } | null, slots: readonly Slot[], ground: Ground, taken: readonly { x: number; z: number }[] = []): Sheet[] {
+  const out: Sheet[] = [], used: { x: number; z: number }[] = [...taken]; let table = 0;
+  for (const l of letters) {
+    const p = spot(l.at); if (!p || p.at[0] > 1200) continue; const [px, pz] = p.at, tint = hash(name(l.id) % 997, 5), flat = l.sort === 'letter' || l.sort === 'diary';
+    if (l.at === 'place:inn') { const t = TABLES[table++ % TABLES.length]!; out.push({ key: `letter:${l.id}`, sort: l.sort, x: t[0], y: t[1], z: t[2], yaw: t[3], hung: false, tint }); continue; }
+    let best: Slot | null = null, top = 1e9; for (const s of slots) { const d = Math.hypot(s.x - px, s.z - pz); if (d > p.r - 0.8 || used.some((o) => far(o, s) < 1.15)) continue; const v = d + (s.wall && !flat ? -4 : 0) + 2 * hash(name(l.id) % 997, Math.round(s.x * 5 + s.z)); if (v < top) { top = v; best = s; } }
+    if (!best) for (let k = 0; k < 60 && !best; k++) { const a = k * 2.4 + tint * 6, d = 0.9 + Math.sqrt(k) * 0.42; if (d > p.r - 0.5) break; const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d, y = Math.max(city.map.land!(x, z), 0), [u, w] = ground.push(x, z, y, 1.4, 0.24); if (Math.hypot(u - x, w - z) < 0.03 && !used.some((o) => far(o, { x, z }) < 1.15)) best = { x, y, z, yaw: a, fit: 'path', zone: '', wild: false }; }
+    if (!best) continue; used.push(best); out.push({ key: `letter:${l.id}`, sort: l.sort, x: best.x, y: best.y, z: best.z, yaw: best.yaw, ...(best.wall ? { wall: best.wall } : {}), hung: !!best.wall && !flat, tint });
   }
   return out;
 }

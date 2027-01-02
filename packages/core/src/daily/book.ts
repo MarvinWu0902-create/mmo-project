@@ -38,4 +38,4 @@ export function personOf(book: Book, body: string): Ref { const p = book.all('pe
 /** 這個人的身體編號；地點、小物沒有身體，直接用引用去問。 */
 export function bodyOf(book: Book, ref: Ref): string { const k = kindOf(ref); if (k === 'person') return book.get(ref as `person:${string}`)?.body ?? idOf(ref); if (k === 'fellow') return book.get(ref as `fellow:${string}`)?.body ?? ref; return ref; }
 /** 同一個人只有一份交情：不論從 `person:west.ropewright` 還是 `person:n46` 提到他，都記在身體那個編號上。 */
-export const soul = (book: Book, ref: Ref): Ref => (kindOf(ref) === 'person' ? `person:${bodyOf(book, ref)}` : ref);
+export const soul = (book: Book, ref: Ref): Ref => { const k = kindOf(ref), b = k === 'person' || k === 'fellow' ? bodyOf(book, ref) : ref; return b === ref ? ref : `person:${b}`; };

@@ -10,7 +10,7 @@ import { row, text } from './trade.ts';
 export interface Camp24 { port: Counter; who: ReadonlyMap<string, Citizen>; camera: THREE.Camera; /** 現在能不能冒出名牌（看紙、拔劍、畫面關著時不行）。 */ quiet(): boolean; bubble(id: string, text: string): void; voice(r: Resident): void; note(t: string): void; sheet(title: string, nodes: HTMLElement[]): () => void; wave(id: string): void; low: boolean; /** 手上正在跟誰說話。 */ busy(): string | null; /** 誰頭上正冒著話。 */ saying(): string | null; prowl: Prowl; scene: THREE.Scene; /** 近處那個人的身體；太遠就沒有。 */ body(id: string): THREE.Object3D | null }
 /** 城裡城外的登環者：名牌、邀人同行、路上的閒話。名牌一律寫「居民」，不讓人誤會是別的玩家。 */
 export class FellowView implements Part {
-  readonly company: Company; private readonly tags: { box: HTMLElement; name: HTMLElement; note: HTMLElement }[] = []; private readonly of = new Map<string, daily.Ref>(); private readonly line = new Map<string, number>(); private back = false; private gap = 8;
+  readonly company: Company; private readonly tags: { box: HTMLElement; name: HTMLElement; note: HTMLElement }[] = []; private readonly of = new Map<string, daily.Ref>(); private back = false; private gap = 8;
   constructor(private readonly town: Town, private readonly h: Camp24) {
     this.company = new Company(town); const { book } = h.port;
     for (const f of book.all('fellow')) if (f.body && h.who.has(f.body)) { this.of.set(f.body, `fellow:${f.id}`); const no = f.shuns.flatMap((r) => { const s = book.spot(r); return s ? [{ x: s.at[0], z: s.at[1], r: s.r + 6 }] : []; }); if (no.length) this.company.shuns.set(f.body, no); }
@@ -48,7 +48,7 @@ export class FellowView implements Part {
     const f = this.fellow(m.id); if (!f) return; let shut = (): void => {}; const act = (label: string, say: string, go: () => void): HTMLElement => row(label, say, '', () => { shut(); go(); });
     shut = this.h.sheet(f.name, [text(`「${this.pick(m.id, 'rest')}」`), m.mode === 'wait' ? act('一起走', '他把背帶拉緊。', () => this.company.halt(m.id, false)) : act('在這裡等我', '他會在原地，直到你回來。', () => this.company.halt(m.id, true)), act('今天先到這裡', `${f.name}會自己走回去。`, () => { this.h.port.now({ k: 'party', ref: this.of.get(m.id)!, pick: 'leave' }); this.h.note(`${f.name}朝你揮揮手，走了。`); })]);
   }
-  private pick(id: string, k: daily.FellowMoment): string { const l = this.fellow(id)?.lines[k] ?? []; if (!l.length) return '……'; const key = `${id}${k}`, n = this.line.get(key) ?? 0; this.line.set(key, n + 1); return l[n % l.length]!.text.join(' '); }
+  private pick(id: string, k: daily.FellowMoment): string { const f = this.fellow(id), l = this.h.port.choose(`${id}${k}`, f?.lines[k]) ?? (k === 'hail' ? null : this.h.port.choose(`${id}hail`, f?.lines.hail)); return l?.text.join(' ') ?? '……'; }
   /** 隨口接一句。 */
   chat(id: string): string { return this.pick(id, 'hail'); }
   /** 血與狀態，給同伴框用。 */

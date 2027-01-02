@@ -148,14 +148,14 @@ export class Rite implements Part {
   get sink(): number { return this.dawn ? 0.62 * (1 - THREE.MathUtils.smoothstep(this.clock, 1.6, 3.4)) : 0; }
   private tell(k: string, run: () => void): void { if (this.told.has(k)) return; this.told.add(k); run(); }
   private morning(dt: number, s: Moment): void {
-    if (!this.dawn) return; const c = (this.clock += dt), t = s.town, up = s.at.y > 2.5, inn = t.room?.id === 'inn', by = (id: string): Resident | undefined => t.residents.find((q) => q.id === id), talk = (id: string, q: string, g = 0.9): void => { const r = by(id); if (r && !r.away) { this.h.bubble(id, q); this.h.voice(r, g); } };
+    if (!this.dawn) return; const c = (this.clock += dt), t = s.town, inn = t.room?.id === 'inn', up = inn && s.at.y > 2.5, by = (id: string): Resident | undefined => t.residents.find((q) => q.id === id), talk = (id: string, q: string, g = 0.9): void => { const r = by(id); if (r && !r.away) { this.h.bubble(id, q); this.h.voice(r, g); } };
     const sit = t.residents.filter((r) => ROSTER.some((q) => q.body === r.id) && !r.away && t.roomAt(r.pos[0], r.pos[2], r.pos[1])?.id === 'inn' && r.pos[1] < 2);
     if (up && c > 3.2) this.tell('less', () => { if (sit[0]) this.h.voice(sit[0], 0.5); this.h.note('樓下有人說：「又少一個。」說話聲停了一下，才又接下去。', 2); });
     if (up && c > 24) this.tell('book', () => this.h.note('床頭那本舊日誌攤開著，停在某一頁。'));
     if (!up && inn) { this.tell('down', () => { this.clock = 100; }); if (c > 101.2 && sit[0]) this.tell('n1', () => talk(sit[0]!.id, '我昨天數，是十三根。')); if (c > 104.6 && sit[1]) this.tell('n2', () => talk(sit[1]!.id, '你喝多了。一直都是十二。')); if (c > 108 && sit[2]) this.tell('n3', () => talk(sit[2]!.id, '你們數的時候，是面對著它，還是背對著？'));
       const h = by('heling'); if (h && Math.hypot(h.pos[0] - s.at.x, h.pos[2] - s.at.z) < 4.6) this.tell('soup', () => { talk('heling', '醒啦？過來，湯還熱著。', 1); h.hail = 200; }); }
     if (this.told.has('fed') && inn && c > this.fedAt + 7) this.tell('seat', () => talk('heling', '欸，你先別走。窗邊那個位子，有人坐了。', 1));
-    if (!up && !t.indoors && !t.outside) { this.tell('call', () => { const r = t.residents.filter((q) => ROSTER.some((o) => o.body === q.id) && !q.away && !t.roomAt(q.pos[0], q.pos[2], q.pos[1]) && Math.hypot(q.pos[0] - s.at.x, q.pos[2] - s.at.z) < 16).sort((a, b) => Math.hypot(a.pos[0] - s.at.x, a.pos[2] - s.at.z) - Math.hypot(b.pos[0] - s.at.x, b.pos[2] - s.at.z))[0]; if (r) { this.h.wave(r.id); talk(r.id, '欸，新來的！板子上有一張是寫給你的。', 1.2); } });
+    if (!t.indoors && Math.hypot(s.at.x, s.at.z - 8) < 20) { this.tell('call', () => { const r = t.residents.filter((q) => ROSTER.some((o) => o.body === q.id) && !q.away && !t.roomAt(q.pos[0], q.pos[2], q.pos[1]) && Math.hypot(q.pos[0] - s.at.x, q.pos[2] - s.at.z) < 16).sort((a, b) => Math.hypot(a.pos[0] - s.at.x, a.pos[2] - s.at.z) - Math.hypot(b.pos[0] - s.at.x, b.pos[2] - s.at.z))[0]; if (r) { this.h.wave(r.id); talk(r.id, '欸，新來的！板子上有一張是寫給你的。', 1.2); } });
       const g = this.kid; if (g && c > 110 && Math.hypot(g.pos[0] - s.at.x, g.pos[2] - s.at.z) < 9) this.tell('read', () => { this.h.wave('yadou'); talk('yadou', '喂！你會認字對不對！', 1.3); }); }
     // 接下了、時候過了、或你走遠了，她就去玩了
     if (this.kid && Math.hypot(this.kid.pos[0] - s.at.x, this.kid.pos[2] - s.at.z) > 7 && (t.hour > 11 || t.hour < 6 || t.outside)) { this.kid.release(t.nearNode); this.kid = null; }

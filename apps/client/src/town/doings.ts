@@ -8,7 +8,7 @@ import type { Reach } from './nookview.ts';
 /** 委託、傳說與有名有姓的人，要跟街角借的手。 */
 export interface Stagehand {
   purse: Purse; /** 第幾天、幾點、天氣。 */ clock(): daily.Ctx['clock']; at(): V3; where(key: string): V3 | null; /** 眼前一步的地方。 */ front(): THREE.Vector3; ground(x: number, z: number): number;
-  note(t: string): void; page(title: string, text: string[]): void; sheet(title: string, nodes: HTMLElement[]): () => void; open(page: 'trade' | 'quests', arg: { at?: daily.Ref; board?: daily.Ref }): boolean;
+  job(id: string): string; note(t: string): void; page(title: string, text: string[]): void; sheet(title: string, nodes: HTMLElement[]): () => void; open(page: 'trade' | 'quests', arg: { at?: daily.Ref; board?: daily.Ref }): boolean;
   /** 讓他開口；done 是聽完之後。 */ speak(id: string, mood: number, text: string[], done?: () => void): boolean; near(id: string): Resident | null; tap(at: THREE.Vector3, low: boolean, run: () => void): void; chime(): void; /** 說完話之後，多一個可以做的事。 */ offer(id: string, label: string, go: () => void): void;
 }
 /** 醒來那天就貼著、一直留到你去接的那一張：沒有人會替你補自己的名字。 */
@@ -51,7 +51,7 @@ export class Doings {
       if (who) pos.set(who.pos[0], who.pos[1] + 1.2, who.pos[2]);
       out.push({ id: `beat:${ref}`, pos, range: spot ? 4 : 9, label, go: () => { if (b.do === 'try' && b.how) { this.send({ k: 'emote', ref, pick: b.how }); return; } if (Array.isArray(b.next)) { this.choose(ref, l, b); return; } this.h.tap(pos, true, () => { this.send({ k: 'beat', ref }); }); } });
     }
-    for (const q of this.book.all('letter')) { const r = `letter:${q.id}` as const; if (r in this.port.view().did || !daily.inTime(q.when, c)) continue; const place = daily.kindOf(q.at) === 'place' ? this.book.get(q.at as `place:${string}`) : undefined, s = place ? [place.x, this.h.ground(place.x, place.z) + 1, place.z] as V3 : this.h.where(q.at); if (!s || Math.hypot(s[0] - p[0], s[2] - p[2]) > (place ? Math.min(6, place.r) : 3.2)) continue; out.push({ id: r, pos: place ? this.h.front() : new THREE.Vector3(...s), range: place ? 9 : 3.6, label: { letter: '讀那封信', carving: '看刻的字', notice: '讀那張紙', diary: '翻那本日誌', list: '看那張單子' }[q.sort], go: () => this.h.tap(this.h.front(), false, () => { if (this.send({ k: 'pick', ref: r })) this.h.page(q.title, q.text); }) }); }
+    for (const q of this.book.all('letter')) { const r = `letter:${q.id}` as const; if (r in this.port.view().did || !daily.inTime(q.when, c)) continue; const s = this.h.where(r), place = s ? undefined : this.book.get(q.at as `place:${string}`), far = s ? 3.4 : place ? Math.min(6, place.r) : 0, o = s ?? (place ? [place.x, p[1], place.z] as V3 : null); if (!o || Math.hypot(o[0] - p[0], o[2] - p[2]) > far || (s && Math.abs(s[1] - p[1]) > 2.6)) continue; out.push({ id: r, pos: s ? new THREE.Vector3(...s) : this.h.front(), range: s ? 3.8 : 9, label: { letter: '讀那封信', carving: '看刻的字', notice: '讀那張紙', diary: '翻那本日誌', list: '看那張單子' }[q.sort], go: () => this.h.tap(this.h.front(), false, () => { if (this.send({ k: 'pick', ref: r })) this.h.page(q.title, q.text); }) }); }
     return out;
   }
   private choose(ref: daily.Ref, l: daily.Thread, b: daily.Beat): void {
@@ -64,6 +64,7 @@ export class Doings {
   says(id: string, met: number): Fresh | null {
     const c = this.ctx(), me = (r: daily.Ref): boolean => this.body(r) === id;
     for (const { ref, l, b, at } of this.beats()) { if (typeof at !== 'string' || !me(at)) continue; if (!daily.inTime(b.when, c)) continue; if (Array.isArray(b.next)) { this.choose(ref, l, b); return { mood: 0, text: [] }; } if (['fight', 'spare', 'make', 'wait', 'guard'].includes(b.do)) continue; if (this.send({ k: 'beat', ref })) return { mood: 0, text: [] }; return null; }
+    const name = this.called(id); if (name) return { mood: 2, text: name };
     const view = this.port.view(), ask = view.open.map((q) => q).filter((q) => !q.board).map((q) => this.book.get(q.ref as `quest:${string}`)).find((q) => q && q.kind === 'quest' && me(q.who));
     if (ask && !this.heard.has(ask.id)) { this.heard.add(ask.id); return { mood: 6, text: ask.ask, done: () => this.h.offer(id, '答應他', () => { this.send({ k: 'accept', ref: `quest:${ask.id}` }); }) }; }
     // 故事沒有寫在紙上：他一開口，第一章就開始了
@@ -71,10 +72,34 @@ export class Doings {
     const craft = [...this.book.all('art').map((q) => [`art:${q.id}` as daily.Ref, q.name, q.teacher, q.need, q.say] as const), ...this.book.all('recipe').map((q) => [`recipe:${q.id}` as daily.Ref, q.name, q.teacher, q.need, q.craft] as const)].find(([r, , t, need]) => me(t) && !(r in view.did) && this.port.meets(need) && !this.port.book.gated(r)); if (craft && met % 2 === 1 && craft[4]) return { mood: 0, text: [craft[4]], done: () => this.h.offer(id, `請教${craft[1]}`, () => { if (this.send({ k: 'accept', ref: craft[0] })) { this.h.chime(); this.h.note(`學會了「${craft[1]}」。`); } }) };
     for (const q of this.book.all('legend')) { const i = q.says.findIndex((s) => me(s.by)), r = `legend:${q.id}` as const; if (i < 0 || view.legends.some((g) => g.ref === r && g.says[i]?.text)) continue; if ((q.when && !ready(q.when, c.clock)) || !this.port.meets(q.need)) continue; return { mood: 0, text: q.says[i]!.text, done: () => { this.port.tell({ id: `ever:heard:${q.id}:${i}`, k: 'heard', ref: r, n: i }); } }; }
     const p = this.book.all('person').find((q) => q.body === id && q.lines.hail.length), f = this.book.all('fellow').find((q) => q.body === id), bond = view.bond[`person:${id}`] ?? 0;
-    const pick = (l: readonly daily.Line[] | undefined): Fresh | null => { const ok = (l ?? []).filter((q) => daily.inTime(q.when, c) && this.port.meets(q.need)); const q = ok[met % Math.max(1, ok.length)]; return q ? { mood: q.mood ?? 0, text: q.text } : null; };
-    if (p) return (met === 0 ? pick(p.lines.hail) : (c.clock.weather === 'rain' && met % 2 ? pick(p.lines.rain) : null) ?? ((c.clock.hour >= 20 || c.clock.hour < 5) && met % 2 ? pick(p.lines.night) : null) ?? (bond >= 6 && met % 5 === 4 ? pick(p.lines.secret) : null) ?? (bond >= 3 ? pick(p.lines.close) : null) ?? pick(p.lines.again)) ?? pick(p.lines.hail);
-    return f ? pick(met % 3 === 2 ? f.lines.rest : f.lines.hail) : null;
+    const talk = this.talked.get(id) ?? 0; this.talked.set(id, talk + 1); const rumor = talk % 3 === 1 ? this.rumor(id) : null; if (rumor) return rumor;
+    const pick = (k: string, l: readonly daily.Line[] | undefined): Fresh | null => { const q = this.port.choose(`${id}${k}`, l); return q ? { mood: q.mood ?? 0, text: q.text } : null; };
+    if (p) { const l = p.lines, close = (): Fresh | null => (bond >= 3 ? pick('close', l.close) : null), dark = c.clock.hour >= 20 || c.clock.hour < 5; return (met === 0 ? pick('hail', l.hail) : (c.clock.weather === 'rain' && talk % 2 === 0 ? pick('rain', l.rain) : null) ?? (dark && talk % 2 === 0 ? pick('night', l.night) : null) ?? (bond >= 6 && talk % 4 === 3 ? pick('secret', l.secret) ?? close() : null) ?? close() ?? pick('again', l.again)) ?? pick('hail', l.hail); }
+    return f ? pick('hail', f.lines.hail) : rumor;
   }
+  private readonly talked = new Map<string, number>();
+  // ---- 街上聽得到的：風聲、組織的人、哼歌 ----
+  /** 這個人知道、你還沒聽過的一則風聲。傳了兩天以上的，會說成走了樣的版本。 */
+  rumor(id: string): Fresh | null {
+    const job = this.h.job(id), c = this.ctx(), did = this.port.view().did, list = this.book.all('rumor').filter((q) => !(`rumor:${q.id}` in did) && q.by.some((w) => (w.includes(':') ? this.body(w as daily.Ref) === id : w === job)) && daily.inTime(q.when, c) && this.port.meets(q.need) && !this.book.gated(`rumor:${q.id}`)); if (!list.length) return null;
+    const own = list.filter((q) => q.by.some((w) => w.includes(':'))), q = (own.length ? own : list)[(Number(id.slice(1)) * 7 + c.clock.day) % (own.length || list.length)]!, since = this.port.view().talk[`rumor:${q.id}`], text = since !== undefined && daily.twisted(since, c.clock.day) && q.told?.length ? q.told : q.say; return { mood: 0, text, done: () => { this.port.tell({ id: `ever:rumor:${q.id}`, k: 'heard', ref: `rumor:${q.id}` }); } };
+  }
+  /** 街上飄過來的一段話：三個人裡有一個在傳風聲，也有組織裡的人在聊自己的事。回傳誰說、說什麼。 */
+  street(near: readonly string[], seat: readonly number[]): { id: string; text: string[]; heard?: () => void } | null {
+    if (!near.length) return null; const n = ++this.turn9, orders = this.book.all('order').filter((o) => { const s = this.book.spot(o.seat); return o.lines.some((l) => l.who && near.includes(this.body(l.who as daily.Ref) ?? '')) || (!!s && Math.hypot(s.at[0] - seat[0]!, s.at[1] - seat[2]!) < s.r + 10); });
+    if (n % 2 && orders.length) { const o = orders[n % orders.length]!, mine = o.lines.filter((l) => l.who && near.includes(this.body(l.who as daily.Ref) ?? '')), l = this.port.choose(`order${o.id}`, mine); if (l) return { id: this.body(l.who as daily.Ref)!, text: l.text }; }
+    for (let k = 0; k < near.length; k++) { const id = near[(n + k) % near.length]!, r = this.rumor(id); if (r) return { id, text: r.text, heard: r.done! }; } return null;
+  }
+  private turn9 = 0;
+  /** 有人在哼的那一段。 */
+  tune(id: string): daily.Tune | null { const c = this.ctx(); return this.book.all('tune').find((q) => this.body(q.by) === id && daily.inTime(q.when, c)) ?? null; }
+  /** 見到會替你取名字的人：叫出來，或不再那樣叫。 */
+  called(id: string): string[] | null {
+    const v = this.port.view(); for (const t of this.book.all('title')) { if (this.body(t.who) !== id) continue; const r = `title:${t.id}` as daily.Ref, has = v.titles.includes(r); if (has && !t.lost?.length) continue; if (!has && !t.need?.length) continue; const q = this.port.tell({ id: this.h.purse.odd(`title-${t.id}`), k: 'called', ref: r }); if (q.ok && !has) return [t.say]; }
+    return null;
+  }
+  /** 已經有稱號的，偶爾照著叫。 */
+  nick(id: string): string | null { const t = this.port.view().titles.map((r) => this.book.get(r as `title:${string}`)).find((q) => q && this.body(q.who) === id); return t?.say ?? null; }
   private readonly heard = new Set<string>();
 
   // ---- 發生了什麼 ----
@@ -86,7 +111,7 @@ export class Doings {
     if (f.k === 'on' && thread) { this.h.chime(); const b = daily.beatOf(thread, f.beat); if (b) this.h.note(b.hint); }
     else if (f.k === 'off' && thread && 'drop' in thread) this.h.note(`${this.name(thread.who)}：「${(thread as daily.Quest).drop}」`);
     else if (f.k === 'beat' && thread) { const b = daily.beatOf(thread, f.beat)!, o = Array.isArray(b.next) ? b.next.find((q) => q.id === f.pick) : undefined; this.lines(b.say, thread.who); this.lines(o?.say, thread.who); const n = f.next ? daily.beatOf(thread, f.next) : undefined; if (n) this.h.note(n.hint); }
-    else if (f.k === 'end') this.h.chime();
+    else if (f.k === 'end') this.h.chime(); else if (f.k === 'title') this.h.note(f.on ? `從今天起，有人叫你「${this.book.get(f.ref as `title:${string}`)?.name ?? ''}」。` : '那個稱呼，好像沒有人再叫了。');
     else if (f.k === 'count' && f.until !== undefined && f.n === 0) this.h.note('先在這裡待著，不要走開。');
   }
 }

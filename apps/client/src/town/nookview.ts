@@ -1,9 +1,9 @@
-import { APART, arrange, daily, Ground, ready, sprout, townSlots, wildSlots, type City, type Laid, type Sprout, type V3 } from '@hengmu/core';
+import { arrange, daily, Ground, mail, ready, sprout, townSlots, wildSlots, type City, type Laid, type Sheet, type Sprout, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import { many } from '../look.ts';
 import { Rng } from '@hengmu/core';
 import { Mason } from './masonry.ts';
-import { GROWN, growth, MODELS } from './nookmodels.ts';
+import { GROWN, growth, MODELS, PAPERS } from './nookmodels.ts';
 import type { Moment, Part } from './parts.ts';
 import type { Purse } from './purse.ts';
 import { WHY } from '../daily/port.ts';
@@ -16,6 +16,7 @@ const CAP = 150;
 /** 掛在牆上的，原點離地多高。 */
 const HANG = 1.15;
 export interface Reach { id: string; pos: THREE.Vector3; label: string; range: number; go(): void }
+type Any = Laid | Sprout | Sheet;
 interface Kit { toon: THREE.BufferGeometry | null; glow: THREE.BufferGeometry | null; ink: THREE.BufferGeometry | null; high: number }
 
 /** 把同一個位置的面法線平均，線條描在轉角才不會裂開。 */
@@ -36,14 +37,14 @@ function brush(): THREE.ShaderMaterial {
 
 /** 街上與野外的小東西：模型、墨線、動詞。位置由規則決定，這裡只負責畫與伸手。 */
 export class NookView implements Part {
-  laid: Laid[] = []; grown: Sprout[] = []; private book!: daily.Book;
+  laid: Laid[] = []; grown: Sprout[] = []; sheets: Sheet[] = []; private book!: daily.Book;
   private readonly kits = new Map<string, Kit>(); private readonly ids = new Map<string, [number, number]>(); private readonly toon: THREE.BatchedMesh; private readonly line: THREE.BatchedMesh; private readonly glow: THREE.BatchedMesh;
   private readonly strokes: { m: THREE.Mesh; of: string; k: number }[] = []; private readonly soft = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-  private near: { q: Laid | Sprout; d: number }[] = []; private t = 0; private readonly cut = new Map<string, number>(); private readonly turn = new Map<string, number>(); private day = 0;
+  private near: { q: Any; d: number }[] = []; private t = 0; private readonly cut = new Map<string, number>(); private readonly turn = new Map<string, number>(); private day = 0;
   /** 另外要描墨線的東西：布告欄、杯子、琴。 */
   things: () => THREE.Object3D[] = () => [];
   constructor(private readonly root: THREE.Object3D, private readonly city: City, private readonly purse: Purse, private readonly say: { lines(text: readonly string[]): void; page(title: string, text: string[]): void; tap(at: THREE.Vector3, low: boolean, run: () => void): void; no(text: string): void }, private readonly low: boolean) {
-    const names: [string, (m: Mason) => void][] = [...Object.entries(MODELS), ...Object.entries(GROWN).map(([k, f]): [string, (m: Mason) => void] => [`grow:${k}`, f])];
+    const names: [string, (m: Mason) => void][] = [...Object.entries(MODELS), ...Object.entries(GROWN).map(([k, f]): [string, (m: Mason) => void] => [`grow:${k}`, f]), ...Object.entries(PAPERS).map(([k, f]): [string, (m: Mason) => void] => [`page:${k}`, f])];
     names.forEach(([k, make], i) => { const m = new Mason(new Rng(300 + i * 17), true); make(m); const toon = m.geometry('toon'), glow = m.geometry('glow'); toon?.computeBoundingBox(); this.kits.set(k, { toon, glow, ink: toon && soften(toon), high: toon ? (toon.boundingBox!.min.y + toon.boundingBox!.max.y) / 2 : 0.2 }); });
     const batch = (pick: (k: Kit) => THREE.BufferGeometry | null, mat: THREE.Material, at: 0 | 1): THREE.BatchedMesh => {
       const l = [...this.kits].flatMap(([k, q]) => (pick(q) ? [[k, pick(q)!] as const] : [])), b = new THREE.BatchedMesh(CAP, l.reduce((a, [, g]) => a + g.getAttribute('position').count, 0), l.reduce((a, [, g]) => a + g.index!.count, 0), mat); b.frustumCulled = false; b.perObjectFrustumCulled = true; b.sortObjects = false;
@@ -56,18 +57,19 @@ export class NookView implements Part {
   /** 擺上去。資料從內容來；開發時可以直接給別的。 */
   lay(book: daily.Book, nooks: readonly daily.Nook[] = book.all('nook')): void {
     this.book = nooks === book.all('nook') ? book : { ...book, get: ((r: string) => nooks.find((n) => `nook:${n.id}` === r) ?? book.get(r as never)) as daily.Book['get'] };
-    const ground = new Ground(this.city.map), town = townSlots(this.city, ground), wild = wildSlots(this.city.outland.camps); this.laid = arrange(this.city, nooks, { ground, town, wild }); this.grown = sprout(this.city, book.all('thing'), [...town, ...wild], this.laid); this.t = 0; void APART;
+    const ground = new Ground(this.city.map), town = townSlots(this.city, ground), wild = wildSlots(this.city.outland.camps); const spot = (r: daily.Ref) => book.spot(r); this.laid = arrange(this.city, nooks, { ground, town, wild, near: (n) => n.links.flatMap((r) => { const p = r.startsWith('place:') ? spot(r) : null; return p && p.at[0] < 1200 ? [{ x: p.at[0], z: p.at[1] }] : []; }) }); this.grown = sprout(this.city, book.all('thing'), [...town, ...wild], this.laid); this.sheets = mail(this.city, book.all('letter').filter((l) => !l.at.startsWith('nook:')), spot, [...town, ...wild], ground, this.laid); this.t = 0;
   }
   /** 帳房問「它在哪裡」：同一種有好幾個時，回離你最近的。 */
   where(key: string, from: V3): V3 | null {
     if (key.startsWith('thing:')) { const g = this.grown.find((q) => q.key === key); return g ? [g.x, g.y, g.z] : null; }
+    if (key.startsWith('letter:')) { const g = this.sheets.find((q) => q.key === key), l = g ? undefined : this.book.get(key as `letter:${string}`); return g ? [g.wall && g.hung ? g.wall[0] : g.x, g.y + (g.hung ? HANG : 0.1), g.wall && g.hung ? g.wall[1] : g.z] : l?.at.startsWith('nook:') ? this.where(l.at, from) : null; }
     let best: Laid | null = null, d = 1e9; for (const q of this.laid) if (`nook:${q.id}` === key) { const e = Math.hypot(q.x - from[0], q.z - from[2]); if (e < d) { d = e; best = q; } } return best ? [best.x, best.y, best.z] : null;
   }
   private nook(id: string): daily.Nook | undefined { return this.book.get(`nook:${id}`); }
   /** 被餘波改過的樣子。 */
   private face(q: Laid): { set: daily.SetId; verbs: daily.NookVerb[] } { const n = this.nook(q.id)!, s = n.states?.[this.purse.port.view().nooks[`nook:${q.id}`] ?? '']; return { set: s?.set ?? n.set, verbs: s?.verbs ?? n.verbs }; }
-  private matrix(q: Laid | Sprout, out: THREE.Matrix4): THREE.Matrix4 { const hung = 'hung' in q && q.hung, w = hung ? q.wall! : null; return out.compose(v(w ? w[0] : q.x, q.y + (hung ? HANG : 0), w ? w[1] : q.z), new THREE.Quaternion().setFromAxisAngle(UP, q.yaw), v(q.s, q.s, q.s)); }
-  private look(q: Laid | Sprout): string { if ('set' in q) return this.face(q).set; const e = this.book.get(q.ref); return `grow:${growth(e?.icon ?? 'sprig')}`; }
+  private matrix(q: Any, out: THREE.Matrix4): THREE.Matrix4 { const hung = 'hung' in q && q.hung, w = hung ? q.wall! : null; return out.compose(v(w ? w[0] : q.x, q.y + (hung ? HANG : 0), w ? w[1] : q.z), new THREE.Quaternion().setFromAxisAngle(UP, q.yaw), 's' in q ? v(q.s, q.s, q.s) : v(1, 1, 1)); }
+  private look(q: Any): string { if ('sort' in q) return `page:${q.sort}`; if ('set' in q) return this.face(q).set; const e = this.book.get(q.ref); return `grow:${growth(e?.icon ?? 'sprig')}`; }
 
   update(dt: number, s: Moment): void {
     if (s.town.day !== this.day) { this.day = s.town.day; this.cut.clear(); this.turn.clear(); }
@@ -84,7 +86,7 @@ export class NookView implements Part {
     }
   }
   private show(eye: THREE.Vector3): void {
-    const far = this.low ? 28 : SEEN.model, list: { q: Laid | Sprout; d: number }[] = []; for (const q of this.laid) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d < far * (q.wild ? 1.25 : 1)) list.push({ q, d }); } for (const q of this.grown) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d < far && !this.cut.has(q.key)) list.push({ q, d }); }
+    const far = this.low ? 28 : SEEN.model, list: { q: Any; d: number }[] = []; for (const q of this.sheets) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d < far * 0.7) list.push({ q, d }); } for (const q of this.laid) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d < far * (q.wild ? 1.25 : 1)) list.push({ q, d }); } for (const q of this.grown) { const d = Math.hypot(q.x - eye.x, q.z - eye.z); if (d < far && !this.cut.has(q.key)) list.push({ q, d }); }
     list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, CAP); this.near = list; const m = new THREE.Matrix4(), c = new THREE.Color(); let g = 0;
     list.forEach(({ q }, n) => { const k = this.look(q), [a, b] = this.ids.get(k)!; this.matrix(q, m); for (const o of [this.toon, this.line]) { o.setGeometryIdAt(n, a); o.setMatrixAt(n, m); o.setVisibleAt(n, true); } const h = q.tint; c.setRGB(0.9 + 0.16 * h, 0.9 + 0.14 * ((h * 7.3) % 1), 0.86 + 0.18 * ((h * 3.7) % 1)); this.toon.setColorAt(n, c); if (b >= 0) { this.glow.setGeometryIdAt(g, b); this.glow.setMatrixAt(g, m); this.glow.setVisibleAt(g++, true); } });
     for (let n = list.length; n < CAP; n++) { this.toon.setVisibleAt(n, false); this.line.setVisibleAt(n, false); } for (let n = g; n < CAP; n++) this.glow.setVisibleAt(n, false); this.toon.visible = list.length > 0; this.line.visible = list.length > 0 && !this.low; this.glow.visible = g > 0;
@@ -93,7 +95,7 @@ export class NookView implements Part {
   reach(at: THREE.Vector3): Reach[] {
     const out: Reach[] = [], clock = { day: this.day, hour: 0, weather: 'clear' as const };
     for (const { q } of this.near) {
-      if (Math.hypot(q.x - at.x, q.z - at.z) > SEEN.hand + 0.3 || Math.abs(q.y - at.y) > 2.2 || this.cut.has(q.key)) continue; const pos = v('hung' in q && q.hung ? q.wall![0] : q.x, q.y + ('hung' in q && q.hung ? HANG + 0.1 : 0.3), 'hung' in q && q.hung ? q.wall![1] : q.z);
+      if ('sort' in q) continue; if (Math.hypot(q.x - at.x, q.z - at.z) > SEEN.hand + 0.3 || Math.abs(q.y - at.y) > 2.2 || this.cut.has(q.key)) continue; const pos = v('hung' in q && q.hung ? q.wall![0] : q.x, q.y + ('hung' in q && q.hung ? HANG + 0.1 : 0.3), 'hung' in q && q.hung ? q.wall![1] : q.z);
       if ('set' in q) { const n = this.nook(q.id)!, { verbs } = this.face(q), ref = `nook:${q.id}` as const, i = (this.turn.get(ref) ?? 0) % verbs.length; if (n.when && !ready(n.when, { ...clock, hour: this.hour(), weather: this.sky() })) continue; out.push({ id: q.key, pos, range: SEEN.hand + 0.9, label: verbs[i]!.label, go: () => this.act(ref, i, verbs, pos, q.hung) }); }
       else { const e = this.book.get(q.ref); if (e) out.push({ id: q.key, pos, range: SEEN.hand + 0.6, label: `${e.grow?.by === 'net' ? '撈' : e.grow?.by === 'knife' ? '割' : '採'}${e.name}`, go: () => this.say.tap(pos, true, () => { const r = this.purse.port.now({ k: 'pick', ref: q.ref, to: q.key }); if (!r.ok) { this.say.no(WHY[r.why]); if (r.why === 'today') this.lose(q.key); return; } this.lose(q.key); const got = r.facts.flatMap((f) => (f.k === 'moves' ? f.moves : []))[0]; if (got) { const it = this.book.get(got.thing as `thing:${string}`); this.say.lines([`${it?.name ?? e.name}${got.n > 1 ? `，${got.n} 份` : ''}。${it?.say ?? ''}`]); } }) }); }
     }
