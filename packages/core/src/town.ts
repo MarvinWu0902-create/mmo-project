@@ -234,13 +234,23 @@ export class Resident {
     this.pos = [x, town.ground.height(x, z, 0.4), z];
   }
   /** 被路上的事叫走：站在某處做某個動作，或直接走向某一點。 */
-  cast: { goal: [number, number]; act: Doing; face: [number, number] | null; pace: number } | null = null;
+  private spun: number | null = null;
+  cast: { goal: [number, number]; act: Doing; face: [number, number] | null; pace: number; /** 在馱山獸身上的位置。 */ ride?: [number, number] } | null = null;
   borrow(at: [number, number], act: Doing, face: [number, number]): void {
     this.part(); if (this.seat !== null) { const s = this.town.seats[this.seat]!; if (s.by === this.id) s.by = null; this.seat = null; }
     this.path = []; this.from = []; this.claim = null; this.asked = 0; this.owed = 0; this.task = { at: this.node, act, time: 9e9 }; this.act = act; this.pos = [at[0], stand(at[0], at[1], 400), at[1]]; this.cast = { goal: at, act, face, pace: 0 };
   }
   release(near: (x: number, z: number) => string): void { if (!this.cast) return; this.cast = null; this.node = near(this.pos[0], this.pos[2]); this.plan = -1; this.choose(); }
   private play(dt: number): void {
+    const ride = this.cast!.ride;
+    if (ride) {
+      // 跟著馱山獸走；一天裡會換位置、換事情做
+      const t = this.town, hour = t.hour, k = Math.floor((hour * 1.5) % 5), spot = ([[-1.6, 1.6], [0.4, 5.6], [-3.9, -1.4], [3.4, -2.2], [-0.4, -5]] as const)[k]!, dx = spot[0] - ride[0], dz = spot[1] - ride[1], l = Math.hypot(dx, dz), go = l > 0.12 && this.asked <= 0 ? Math.min(0.9, l * 2) : 0;
+      if (go) { ride[0] += (dx / l) * go * dt; ride[1] += (dz / l) * go * dt; }
+      const p = fromTitan(t.titan, [ride[0], 40, ride[1]]), y = titanTop(t.titan, p[0], p[2], 400), me = t.player.pos; this.t += dt; this.speed = go; this.pos = [p[0], y, p[2]]; this.yaw += t.titan.yaw - (this.spun ?? t.titan.yaw); this.spun = t.titan.yaw;
+      this.act = go ? 'walk' : this.asked > 0 ? 'chat' : (['idle', 'look', 'sweep', 'crouch', 'stretch'] as const)[k]!;
+      this.face(go ? t.titan.yaw + Math.atan2(dx, dz) : this.asked > 0 || Math.hypot(me[0] - p[0], me[2] - p[2]) < 4 ? Math.atan2(me[0] - p[0], me[2] - p[2]) : t.titan.yaw + k, dt, 4); return;
+    }
     const c = this.cast!, gx = c.goal[0] - this.pos[0], gz = c.goal[1] - this.pos[2], g = Math.hypot(gx, gz); this.t += dt;
     const want = c.pace > 0 && g > 0.25 ? Math.min(c.pace, g * 3) : 0; this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (want > 0) {
@@ -614,6 +624,10 @@ export class Town {
 
   /** 拔劍之後，玩家的移動交給戰鬥規則。 */
   held = false;
+  /** 住在馱山獸背上的人。 */
+  keeper: Resident | null = null;
+  /** 請一位居民搬到馱山獸背上。 */
+  lodge(r: Resident): void { const p = fromTitan(this.titan, [-1.6, 20, 1.6]); r.borrow([p[0], p[2]], 'idle', [p[0], p[2] + 1]); r.cast!.ride = [-1.6, 1.6]; this.keeper = r; }
   /** 正在橫越野外的樹脂雲，以及玩家身處其中的程度。 */
   storm: Storm = stormAt(1, 0); squall = 0;
   /** 這一步穿過風井時的移動量，畫面要跟著平移。 */

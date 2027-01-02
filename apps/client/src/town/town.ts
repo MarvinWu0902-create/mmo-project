@@ -1,4 +1,4 @@
-import { LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { KEEPER, LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
 import { PARRY, Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -14,6 +14,7 @@ import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Outing } from './outing.ts';
 import { Lawn } from './lawn.ts';
+import { SongView } from './songview.ts';
 import { StormView } from './stormview.ts';
 import { DeepView } from './deepview.ts';
 import { RoadView } from './roadview.ts';
@@ -144,8 +145,8 @@ export class TownView {
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
-    this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low); this.stormview = new StormView(this.root, low);
-    this.outing = new Outing({ blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
+    this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; { const r = this.town.residents.find((q) => this.who.get(q.id)?.job === 'climber'); if (r) this.town.lodge(r); } this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low); this.stormview = new StormView(this.root, low); this.songview = new SongView(this.root);
+    this.outing = new Outing({ chime: (n, k, q, p) => this.chime(n, k, q, p), rune: (c, i) => { if (i < 0) { this.songview.pulse(c); this.songview.sing(c, c.twist === 'mirror' ? [...c.order].reverse() : c.order, 0.72); } else this.songview.flash(c, i); }, blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
@@ -237,7 +238,7 @@ export class TownView {
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
-    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.under(g); if (!isDeep(this.eye.x)) this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open, this.happen); this.roadview.update(g, t, this.happen.now, this.eye); this.tide(g); this.compose(g); this.squall(g);
+    this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.under(g); if (!isDeep(this.eye.x)) this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open, this.happen); this.roadview.update(g, t, this.happen.now, this.eye); this.tide(g); this.compose(g); this.squall(g); this.songview.update(g, t, this.outing.songs, this.eye, (n, k, q, p) => this.chime(n, k, q, p));
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
     if ((off < 42) !== this.cornerNear) { this.cornerNear = off < 42; if (this.cornerNear) { for (const o of this.stowed) o.visible = true; this.stowed.length = 0; } else for (const [k, o] of Object.entries(this.props)) if (o.visible && !k.startsWith('held-')) { this.stowed.push(o); o.visible = false; } }
@@ -259,6 +260,8 @@ export class TownView {
     if (got) { this.purse.bag.dew = (this.purse.bag.dew ?? 0) + got; this.keep(); this.hear('spark', 0.7, this.eye, 1.5); this.mark('dew'); this.ui.note(`撿到凝露，現在有 ${this.purse.bag.dew} 顆。草藥舖會收。`); }
     if (t.squall > 0.5 && !this.soaked) { this.soaked = true; this.mark('squall'); this.ui.note('你走進了樹脂雲底下。崖壁會變滑，不過它走過的地方，會留下一些東西。'); } else if (t.squall < 0.02) this.soaked = false;
   }
+  /** 立石的聲音，從石頭所在的方向傳來。 */
+  private chime(voice: string, pitch: number, g: number, p: THREE.Vector3): void { this.hear(`note-${voice}`, g, p, 2 ** (pitch / 12)); }
   private drip = 0; private readonly score = new Score(Math.floor(Math.random() * 1e6)); private tune9: '街角' | '野外' | '戰鬥' = '街角';
   /** 城外的配樂自己作曲；城裡與戰鬥用原來的曲子。 */
   private compose(dt: number): void {
@@ -539,7 +542,7 @@ export class TownView {
     if (this.motion || this.chat) return;
     this.prowl.draw();
   }
-  private deep!: DeepView; private stormview!: StormView; private readonly dewGone = new Set<string>(); private soaked = false;
+  private deep!: DeepView; private stormview!: StormView; private songview!: SongView; private readonly dewGone = new Set<string>(); private soaked = false;
   happen!: Happen; private roadview!: RoadView; private readonly aided = new Set<string>(); private letters = 0;
   /** 路上的事有了動靜：變成聲音、一句話，或是一筆人情。 */
   private road(): void {
@@ -670,6 +673,7 @@ export class TownView {
     if (this.parcel && !this.parcel.room && this.parcel.to === id) { this.deliver(id); return; }
     const live = this.happen.now;
     if (c && live?.who === r && (live.stage === 'wait' || live.stage === 'busy') && ROAD[live.kind]!.ask.length) { this.chat = { id, talk: { mood: 6, text: live.kind === 'lost' ? [ROAD.lost!.word![this.words++ % ROAD.lost!.word!.length]!.replace(/[「」]/g, '')] : ROAD[live.kind]!.ask }, line: -1, t: 0 }; r.asked = 0.5; this.nextLine(); return; }
+    if (r === t.keeper) { this.chat = { id, talk: { mood: 1, text: KEEPER[(this.purse.met[id] ?? 0) % KEEPER.length]! }, line: -1, t: 0 }; this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep(); r.asked = 0.5; this.mark('keeper'); this.nextLine(); return; }
     if (c) {
       const way = this.outing.rumor(c.job, this.purse.met[id] ?? 0, Number(id.slice(1))), talk = way ? { mood: 0, text: way.say } : converse(c, this.scene(c), Number(id.slice(1)));
       if (way) this.telling = way;
