@@ -22,7 +22,9 @@
     "smoke:town": "node tests/smoke/town.mjs",
     "smoke:phone": "node tests/smoke/phone.mjs",
     "smoke:wild": "node tests/smoke/wild.mjs",
-    "film": "node tests/smoke/film.mjs"
+    "film": "node tests/smoke/film.mjs",
+    "studio:route": "node tests/studio/route.mjs",
+    "studio:compare": "node tests/studio/compare.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
