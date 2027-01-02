@@ -73,10 +73,11 @@ export function tick(s: Daily, who: string, c: Ctx): Result {
   const day = c.clock.day, me = selfOf(s, who); if (s.sold.day !== day) { s.sold = { day, n: {} }; for (const [k, d] of Object.entries(s.past)) if (d < day - MEMORY && !k.includes('|ever:')) delete s.past[k]; for (const [k, d] of Object.entries(me.once)) if (d < day && k.startsWith('d|')) delete me.once[k]; }
   const t = open(s, who, c, 'open'); drifting(t); if (!t.facts.length && !t.then.length) return { ok: true, facts: [] }; const f = t.facts.find((q) => 'ref' in q); if (f && 'ref' in f) t.why = f.ref; return close(t, `tick:${who}:${day}:${c.clock.hour.toFixed(4)}`);
 }
-/** 舊存檔第一次搬進來：銅葉與每一樣東西照原數記一筆「開帳」。已經有帳就不做。 */
-export function opening(s: Daily, who: string, c: Ctx, leaf: number, bag: Record<string, number>, bond: Record<string, number> = {}): Result {
+/** 舊存檔第一次搬進來：銅葉、掉在野外還沒撿的錢袋（held）與每一樣東西，照原數記一筆「開帳」。已經有帳就不做。 */
+export function opening(s: Daily, who: string, c: Ctx, leaf: number, bag: Record<string, number>, bond: Record<string, number> = {}, held = 0): Result {
   if (`${who}|ever:open` in s.past) return { ok: true, again: true, facts: [] }; const t = open(s, who, c, 'open'), whole = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
-  if (whole(leaf)) t.moves.push({ thing: 'leaf', n: whole(leaf), from: 'world:open', to: bagOf(who) }); for (const [k, n] of Object.entries(bag)) if (whole(n)) t.moves.push({ thing: (isRef(k) ? k : `thing:${k}`) as Item, n: whole(n), from: 'world:open', to: bagOf(who) });
+  if (whole(leaf)) t.moves.push({ thing: 'leaf', n: whole(leaf), from: 'world:open', to: bagOf(who) }); if (whole(held)) t.moves.push({ thing: 'leaf', n: whole(held), from: 'world:open', to: `hold:${who}` });
+  for (const [k, n] of Object.entries(bag)) if (whole(n)) t.moves.push({ thing: (isRef(k) ? k : `thing:${k}`) as Item, n: whole(n), from: 'world:open', to: bagOf(who) });
   const r = close(t, 'ever:open'); if (!r.ok) return r; for (const [k, n] of Object.entries(bond)) if (whole(n)) t.me.bond[isRef(k) ? k : `person:${k}`] = whole(n); s.past[`${who}|ever:open`] = c.clock.day; return r;
 }
 const isRef = (k: string): boolean => k.startsWith('thing:') || k.startsWith('gear:') || k.startsWith('person:');

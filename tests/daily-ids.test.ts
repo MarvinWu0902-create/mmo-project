@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { BASE, JOB_NAMES } from '@hengmu/content';
+import { BASE, JOB_NAMES, NAMES, PACKS } from '@hengmu/content';
 import { buildCity, LANDS, populate, STREETS, zoneAt, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown;
@@ -13,6 +13,8 @@ test('給寫手查的編號表跟真的蓋出來的城一致；更新用 npx vit
   for (const c of city.outland.camps) { const p = places.find((q) => q.name === c.name)!; expect(Math.hypot(p.x - c.x, p.z - c.z), c.name).toBeLessThan(p.r); }
   expect(places.filter((p) => p.id.startsWith('lane.')).map((p) => p.name)).toEqual(STREETS.map((s) => s.name)); expect(places.some((p) => p.id.includes('undefined'))).toBe(false);
   for (const p of BASE.people!) { const c = people.find((q) => q.id === p.body); if (c) expect([c.name, c.job], p.id).toEqual([p.name, p.job]); }
+  // 寫手寫的人，名字與工作要跟身體對得起來；一個身體只能有一份
+  const taken = new Map<string, string>(); for (const [file, pack] of Object.entries(PACKS)) for (const p of [...(pack.people ?? []), ...(pack.fellows ?? [])]) { if (!p.body) continue; const c = people.find((q) => q.id === p.body); expect(taken.get(p.body), `${file} 的 ${p.id} 跟別人用了同一個身體 ${p.body}`).toBeUndefined(); taken.set(p.body, p.id); if (!c) { expect(Object.keys(NAMES), `${file} 的 ${p.id}：沒有 ${p.body} 這個人`).toContain(p.body); continue; } expect(p.name, `${file} 的 ${p.id}：${p.body} 叫 ${c.name}`).toBe(c.name); expect('job' in p ? p.job : 'climber', `${file} 的 ${p.id} 的工作`).toBe(c.job); }
   const tip = { town: '街道、廣場、地標', house: '走得進去的家', shop: '店', gate: '城門', camp: '營地', wild: '野外', deep: '地穴與獨立區' };
   const text = ['# 可以引用的編號（自動產生，不要手改）', '', '更新：`npx vitest run tests/daily-ids.test.ts -u`。座標 -z 為北。', '', '## 區名與地的代號（小角落的 zone 用）', `- 城裡：${[...zones].join('、')}`, `- 城外：${Object.entries(LANDS).map(([k, l]) => `\`${k}\`${l}`).join('、')}`, '',
     ...Object.entries(tip).flatMap(([k, name]) => [`## 地方：${name}`, ...places.filter((p) => p.kind === k).map((p) => `- \`place:${p.id}\` ${p.name}${p.shop ? `（${p.shop}）` : ''}　${p.x}, ${p.z}`), '']),
