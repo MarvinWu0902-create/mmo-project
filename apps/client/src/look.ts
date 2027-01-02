@@ -23,6 +23,7 @@ export const air = {
   /** 室內的中心與朝向；範圍以房間自己的座標表示。 */
   turn: { value: new THREE.Vector4(0, 0, 1, 0) }, dim: { value: 0.5 },
   sky: { value: new THREE.Color('#ffffff') }, lamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, warm: { value: new THREE.Color('#ffb45a') },
+  /** 手上與身邊的東西在洞裡有多暗：顏色與強度。 */ shade: { value: new THREE.Vector4(1, 1, 1, 0) },
   /** 夜裡地上的琥珀脈有多亮；從髓道傳出來的那一圈走到多遠、多強。 */
   vein: { value: 0 }, /** 根底的五盞舊燈：位置與照亮的程度。 */ old: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }, /** 最近的一堆營火：xz 位置、高度、多亮。 */ fire: { value: new THREE.Vector4(0, 0, 0, 0) }, wave: { value: new THREE.Vector2(-1, 0) },
 };
@@ -77,10 +78,10 @@ export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
     s.uniforms.uFlash = flash;
     if (color) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${color}`);
     swaying(s);
-    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uTurn: air.turn, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm, uClock: air.time });
+    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uTurn: air.turn, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm, uClock: air.time, uShade: air.shade });
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${SWAY}\n${WHERE}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uTurn; uniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim, uClock; uniform vec4 uLamp[4]; varying vec3 vAt;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uTurn; uniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim, uClock; uniform vec4 uLamp[4]; uniform vec4 uShade; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
@@ -119,6 +120,9 @@ export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
         }
         #ifdef SKINNED_FILL
         outgoingLight += diffuseColor.rgb * 0.17 * (1.0 - 0.5 * uWet);
+        #endif
+        #ifndef GROTTO
+        outgoingLight = mix(outgoingLight, outgoingLight * uShade.rgb, uShade.w * (1.0 - smoothstep(1.6, 3.4, distance(vAt, cameraPosition))));
         #endif
         outgoingLight += (vec3(0.5, 0.2, 0.05) + outgoingLight * 0.9) * uFlash;
         #include <opaque_fragment>`);
@@ -294,8 +298,9 @@ export function earth(map: THREE.Texture, kind: THREE.Texture, size: THREE.Vecto
 const FADE = `uniform sampler2D gradientMap;
 vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) { float q = dot(normal, lightDirection) * 0.5 + 0.5, hard = textureLod(gradientMap, vec2(q, 0.0), 0.0).r, ramp = 0.41 + 0.26 * saturate((q - 0.125) * 4.0) + 0.22 * saturate((q - 0.375) * 4.0) + 0.11 * saturate((q - 0.625) * 4.0); return vec3(mix(hard, ramp, smoothstep(35.0, 110.0, distance(vAt, cameraPosition)))); }`;
 /** 野外的地面：顏色存在頂點上，這裡加上細節；陡的地方露出石化的木紋。 */
-export function ground(): THREE.MeshToonMaterial {
-  const m = toon(undefined, `{ vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float steep = 1.0 - smoothstep(0.58, 0.8, abs(fn.y)), d = distance(vAt, cameraPosition), close = 1.0 - smoothstep(20.0, 90.0, d);
+export function ground(inside = ''): THREE.MeshToonMaterial {
+  const m = toon(undefined, `${inside ? '' : 'for (int i = 0; i < 8; i++) if (distance(vAt.xz, uHole[i].xy) < uHole[i].z) discard;'}
+  { vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float steep = 1.0 - smoothstep(0.58, 0.8, abs(fn.y)), d = distance(vAt, cameraPosition), close = 1.0 - smoothstep(20.0, 90.0, d);
     float turf = (0.9 + 0.2 * soft(vAt.xz * 2.3)) * (0.94 + 0.12 * soft(vec2(vAt.x * 23.0 + 3.0 * soft(vAt.xz), vAt.z * 6.0)) * (1.0 - smoothstep(4.0, 22.0, d)));
     float wob = 1.6 * soft(vAt.xz * 0.12) + 0.5 * soft(vAt.xz * 0.9), ring = fract(vAt.y * 0.62 + wob), fine = fract(vAt.y * 3.1 + wob * 5.0 + 0.4 * soft(vAt.xz * 2.0));
     float grain = 0.82 + 0.22 * smoothstep(0.08, 0.3, ring) - 0.1 * close * (1.0 - smoothstep(0.06, 0.2, fine)) + 0.1 * soft(vec2(vAt.x + vAt.z, vAt.y * 4.0) * 1.3);
@@ -308,12 +313,51 @@ export function ground(): THREE.MeshToonMaterial {
       float px = 0.004 + d * 0.00022, thin = 1.0 - smoothstep(0.015 + d * 0.0015, 0.085 + d * 0.005, a), twig = (1.0 - smoothstep(0.006, 0.02 + px, b)) * 0.5 * (1.0 - smoothstep(30.0, 110.0, d));
       float beat = 0.3 + 0.7 * smoothstep(0.55, 1.0, sin(tower * 0.05 - uTime * 0.9)), ring = uWave.y * (1.0 - smoothstep(0.0, 26.0, abs(tower - uWave.x)));
       totalEmissiveRadiance += vec3(1.0, 0.56, 0.16) * (thin + twig) * uVein * (beat * 0.75 + ring * 3.2) + vec3(0.9, 0.5, 0.18) * ring * 0.09;
-    } }`);
+    } }${inside}`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uVein = air.vein; s.uniforms.uFire = air.fire; s.uniforms.uOld = air.old; s.uniforms.uWave = air.wave; s.uniforms.uTime = air.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hollow; varying float vHollow;').replace('#include <begin_vertex>', 'vHollow = hollow;\n#include <begin_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <gradientmap_pars_fragment>', FADE).replace('#include <common>', `#include <common>\nvarying float vHollow; uniform float uVein, uTime; uniform vec4 uFire; uniform vec4 uOld[5]; uniform vec2 uWave;\n${HASH}\n${SOFT}\n#define VEIN(p) ((soft((p) * 0.05) * 1.3 + soft((p) * 0.19) * 0.28) * 2.6 + (p).x * 0.006)`); };
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uVein = air.vein; s.uniforms.uFire = air.fire; s.uniforms.uOld = air.old; s.uniforms.uWave = air.wave; s.uniforms.uTime = air.time; s.uniforms.uHole = cave.hole; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hollow; varying float vHollow;').replace('#include <begin_vertex>', 'vHollow = hollow;\n#include <begin_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <gradientmap_pars_fragment>', FADE).replace('#include <common>', `#include <common>\nvarying float vHollow; uniform float uVein, uTime; uniform vec4 uFire; uniform vec4 uOld[5]; uniform vec4 uHole[8]; uniform vec2 uWave;\n${HASH}\n${SOFT}\n#define VEIN(p) ((soft((p) * 0.05) * 1.3 + soft((p) * 0.19) * 0.28) * 2.6 + (p).x * 0.006)`); };
   m.defines = { ...m.defines, PUDDLE: '', LOW: 'vHollow' }; m.customProgramCacheKey = () => 'wild';
   return m;
 }
+/** 山裡的洞：地形在這幾個圓裡讓位給洞自己的網格；眼睛適應黑暗的程度；洞裡的光現在多亮。 */
+export const cave = { hole: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -1, 0)) }, adapt: { value: 0 }, pulse: { value: 1 } };
+/** 洞裡的東西不吃太陽，只吃預先算好的天光（day）與附近的微光（lit）。 */
+function buried(m: THREE.MeshToonMaterial, key: string): THREE.MeshToonMaterial {
+  const inner = m.onBeforeCompile; m.defines = { ...m.defines, GROTTO: '' }; m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (s, r) => {
+    inner.call(m, s, r); s.uniforms.uAdapt = cave.adapt; s.uniforms.uPulse = cave.pulse;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 day; attribute vec3 lit; varying vec2 vDay; varying vec3 vLit;').replace('#include <begin_vertex>', 'vDay = day; vLit = lit;\n#include <begin_vertex>');
+    if (!s.vertexShader.includes('vDay = day')) s.vertexShader = s.vertexShader.replace('vec3 transformed = position;', 'vDay = day; vLit = lit;\nvec3 transformed = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAdapt, uPulse; varying vec2 vDay; varying vec3 vLit;')
+      .replace('#include <opaque_fragment>', `{ float sky = vDay.x * vDay.x; vec3 n9 = inverseTransformDirection(normalize(normal), viewMatrix); float fill = 0.62 + 0.38 * n9.y;
+        vec3 dim = outgoingLight * sky + diffuseColor.rgb * (vec3(0.2, 0.22, 0.27) * fill * mix(0.1, 1.0, uAdapt) + uSky * 0.55 * vDay.x * (1.0 - sky) * fill + vLit * uPulse); outgoingLight = mix(dim, outgoingLight, vDay.y); }
+        #include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * max(vDay.y, vDay.x * vDay.x));\n#endif');
+  };
+  return m;
+}
+/** 洞壁自己的花樣，一種洞一種。 */
+const WALL: Record<string, string> = {
+  // 濕的石頭：水痕往下流，深處的頂上有一點一點的冷光
+  lone: `{ float in9 = 1.0 - vDay.y; vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float wet = soft(vec2((vAt.x + vAt.z) * 1.6, vAt.y * 0.22)); diffuseColor.rgb *= mix(1.0, 0.72 + 0.5 * smoothstep(0.25, 0.75, wet), in9);
+    vec2 g = vec2(vAt.x + vAt.y * 0.3, vAt.z - vAt.y * 0.4) * 2.6; float id = hh(floor(g)); vec2 o = fract(g) - 0.5 - 0.3 * (vec2(hh(floor(g) + 3.0), hh(floor(g) + 9.0)) - 0.5); float speck = (1.0 - smoothstep(0.03, 0.075, length(o))) * step(0.8, id) * smoothstep(-0.2, -0.6, fn.y) * smoothstep(0.0, -4.0, vAt.y);
+    totalEmissiveRadiance += vec3(0.0); glint += vec3(0.45, 0.95, 1.0) * speck * in9 * (0.55 + 0.45 * sin(uTime * (0.6 + id) + id * 40.0)); }`,
+  // 風磨出來的層：一道一道，亮的那幾層有細沙的反光
+  throat: `{ float in9 = 1.0 - vDay.y, lay = vAt.y * 2.1 + 1.1 * soft(vAt.xz * 0.16) * 3.0; float line = smoothstep(0.0, 0.16, abs(fract(lay) - 0.5)), fine = 0.5 + 0.5 * sin(lay * 21.0); diffuseColor.rgb *= mix(1.0, (0.62 + 0.38 * line) * (0.94 + 0.08 * fine), in9); }`,
+  // 樹脂順著直溝往下淌，光一口氣一口氣往上走
+  tooth: `{ float in9 = 1.0 - vDay.y, ang = atan(vAt.z - 261.0, vAt.x - 251.0) * 7.0; float run = soft(vec2(ang * 1.5, vAt.y * 0.11)) * 0.7 + soft(vec2(ang * 4.1, vAt.y * 0.3 + 9.0)) * 0.3; vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float wall = smoothstep(0.8, 0.4, abs(fn.y));
+    float resin = smoothstep(0.66, 0.74, run) * wall * in9, core = smoothstep(0.72, 0.84, run) * wall * in9; float beat = 0.35 + 0.65 * smoothstep(0.2, 1.0, sin(vAt.y * 0.32 - uTime * 1.1)); diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.8 + 0.3 * soft(vec2(ang * 9.0, vAt.y * 0.6)), in9), vec3(0.62, 0.3, 0.07), resin); glint += vec3(1.0, 0.55, 0.14) * (resin * 0.16 + core * 0.55 * beat) * uPulse; }`,
+};
+/** 洞壁：洞外那一圈和野外的地面完全一樣，越往裡越是洞自己的石頭。 */
+export function grotto(kind: string): THREE.MeshToonMaterial {
+  const m = ground(WALL[kind]!), inner = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { vec3 glint = vec3(0.0);'); };
+  const b = buried(m, `grotto-${kind}`), last = b.onBeforeCompile;
+  b.onBeforeCompile = (s, r) => { last.call(b, s, r); s.fragmentShader = s.fragmentShader.replace('outgoingLight = mix(dim, outgoingLight, vDay.y);', 'outgoingLight = mix(dim, outgoingLight, vDay.y) + glint;'); };
+  return b;
+}
+/** 洞裡的擺設。 */
+export const furnishing = (): THREE.MeshToonMaterial => { const m = buried(toon(), 'furnishing'); m.side = THREE.DoubleSide; return m; };
 /** 運河水面：映出天色，帶著緩慢的波紋。 */
 export function water(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#4f8f90' });

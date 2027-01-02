@@ -92,6 +92,19 @@ export class Sound {
     s.out.gain.setTargetAtTime(1 - inside * (0.55 - gap * 0.3), t, 0.12); s.room.gain.setTargetAtTime(1 - (1 - inside) * (0.6 - gap * 0.35), t, 0.12);
     s.echo.gain.setTargetAtTime(0.1 + inside * 0.5, t, 0.2);
   }
+  private hall?: { send: GainNode; late: DelayNode; tone: BiquadFilterNode; back: GainNode };
+  private hallKind = '';
+  /** 山洞裡的回聲。k 為走進去多深；每個洞的尾巴不一樣：含聲洞慢半拍才還給你，風喉又短又亮，空牙悶悶地繞上去。 */
+  cavern(k: number, kind: string | null): void {
+    if (!this.ctx || (!this.hall && k <= 0)) return; const ctx = this.ctx, t = ctx.currentTime, s = this.buses();
+    if (!this.hall) {
+      const n = Math.floor(ctx.sampleRate * 2.2), ir = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let v = 0; for (let i = 0; i < n; i++) { v += (Math.random() * 2 - 1 - v) * (0.6 - (0.42 * i) / n); d[i] = v * Math.exp((-6.2 * i) / n) * Math.min(1, i / 500); } }
+      const send = new GainNode(ctx, { gain: 0 }), late = new DelayNode(ctx, { maxDelayTime: 1.5, delayTime: 0.05 }), tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3200, Q: 0.4 }), back = new GainNode(ctx, { gain: 0.2 });
+      s.out.connect(send).connect(late).connect(tone); tone.connect(back).connect(late); tone.connect(new ConvolverNode(ctx, { buffer: ir })).connect(this.master!); tone.connect(new GainNode(ctx, { gain: 0.35 })).connect(this.master!); this.hall = { send, late, tone, back };
+    }
+    const h = this.hall; h.send.gain.setTargetAtTime(k * 0.75, t, 0.25);
+    if (kind && kind !== this.hallKind) { this.hallKind = kind; const [d, f, b] = { lone: [0.62, 2600, 0.42], throat: [0.09, 5200, 0.3], tooth: [0.19, 1100, 0.48] }[kind] ?? [0.1, 3000, 0.2]; h.late.delayTime.setValueAtTime(d!, t); h.tone.frequency.setValueAtTime(f!, t); h.back.gain.setValueAtTime(b!, t); }
+  }
   /** 從某個位置發出的聲音。room 表示聲音來自室內。 */
   async at(name: string, gain: number, p: readonly number[], rate = 1, room = false): Promise<void> {
     const ctx = this.ready(), buffer = await this.load(name), s = this.buses();
@@ -100,9 +113,9 @@ export class Sound {
     src.start();
   }
   /** 持續的環境聲，回傳調整音量的函式。位置省略時四面八方都聽得到。 */
-  async ambient(name: string, seconds: number, room: boolean, p?: readonly number[]): Promise<(gain: number) => void> {
+  async ambient(name: string, seconds: number, room: boolean, p?: readonly number[], rate = 1): Promise<(gain: number) => void> {
     const ctx = this.ready(), buffer = await this.load(name), s = this.buses();
-    const src = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: PAD, loopEnd: PAD + seconds }), g = new GainNode(ctx, { gain: 0 });
+    const src = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: PAD, loopEnd: PAD + seconds, playbackRate: rate }), g = new GainNode(ctx, { gain: 0 });
     const end = room ? s.room : s.out;
     if (p) src.connect(g).connect(new PannerNode(ctx, { panningModel: 'equalpower', distanceModel: 'inverse', refDistance: 1.4, rolloffFactor: 1.4, positionX: p[0]!, positionY: p[1]!, positionZ: p[2]! })).connect(end);
     else src.connect(g).connect(end);

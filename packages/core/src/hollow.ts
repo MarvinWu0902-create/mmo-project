@@ -85,6 +85,8 @@ function place(c: Cut, x: number, z: number): typeof P {
   }
   P.d = m; P.f /= w; P.r /= w; P.h /= w; return P;
 }
+/** 這根直柱裡洞的最低與最高；畫面用來決定要算哪一段。 */
+export function spanAt(x: number, z: number, pad = 1.2): [number, number] | null { const l = at(x, z); if (!l) return null; let a = 1e9, b = -1e9; for (const c of l) { const { d, r, f, h } = place(c, x, z); if (d > r + pad) continue; a = Math.min(a, f); b = Math.max(b, f + (c.s.open ? 60 : h)); } return b > a ? [a, b] : null; }
 /** 附近有沒有洞。大部分的地方沒有，先問這個最便宜。 */
 export const hollowNear = (x: number, z: number): boolean => at(x, z) !== undefined;
 /** 到洞壁的距離：裡面為正、外面為負；附近沒有洞時是 -99。 */

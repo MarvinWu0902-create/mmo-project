@@ -17,6 +17,7 @@ export * from './town.ts';
 export * from './wild.ts';
 export * from './flock.ts';
 export * from './hollow.ts';
+export * from './when.ts';
 export * from './deep.ts';
 export * from './spire.ts';
 export * from './warden.ts';
