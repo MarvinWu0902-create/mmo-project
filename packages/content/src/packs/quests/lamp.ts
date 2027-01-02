@@ -63,7 +63,7 @@ export const quests: Quest[] = [
         { id: 'owner', pick: '先回頭問禾鈴', to: null, say: [{ who: 'person:heling', mood: 7, text: ['你刮我的壺？下次刮完順便洗一下。', '有人半夜來添，我知道啊。我每天早上看它滿了，就安心開店。', '我沒有去看過。看了，說不定他就不來了。'] }], after: [{ k: 'bond', who: 'person:heling', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 9 }] },
   { id: 'lamp.open-window', kind: 'quest', name: '自己開的窗', who: 'person:n83', from: '每到凝，塔那邊會有一次很深的吸氣，氣流把城裡的熱往北拉。燈堂最高的窗如果關著，整堂的火會被吸得貼到牆上；窗閂年久鬆了，會自己滑開，反而救了燈。', links: ['quest:lamp.under-the-white', 'legend:a.knock-back', 'thing:tool.cart-wedge', 'nook:city.chapel-window'],
-    ask: ['燈堂最高那扇窗，每天晚上會自己打開。', '我關了。我墊了木楔。隔天還是開的。', '你上去看的時候，可以順便說一聲，是風嗎？'], why: '輪到他值夜那天，他是唯一一個坐在窗子底下的人。', turn: '窗外沒有風。窗要是不開，整堂的燈會一起熄掉。', snag: 'height', plight: 'afraid', drop: '沒、沒關係。我值夜的時候，坐門邊就好。',
+    ask: ['燈堂最高那扇窗，每天晚上會自己打開。', '我關了。我墊了木楔。隔天還是開的。', '你上去看的時候，可以順便說一聲，是風嗎？'], why: '輪到他值夜那天，他是唯一一個坐在窗子底下的人。', turn: '窗外沒有風。窗要是不開，整堂的燈會一起熄掉。', snag: 'height', plight: 'afraid', drop: '那，我值夜的時候，坐門邊就好。',
     beats: [
       { id: 'up', do: 'look', at: 'place:town.chapel', hint: '爬上燈堂的高窗，先看看窗閂。', say: [{ who: 'me', text: ['木楔掉在窗台內側，上面有一道很新的壓痕。', '窗閂磨得發亮。它已經這樣滑開很多很多次了。'] }], next: 'hold' },
       { id: 'hold', do: 'guard', at: 'place:town.chapel', n: 10, when: { hour: [21, 3] }, hint: '凝時用手按住那扇窗，看會怎樣。', say: [{ who: 'me', text: ['北邊傳來很長的一聲，像一個很大的東西在吸氣。', '窗在你手底下發抖。堂裡所有的火都倒向北邊，越來越細。', '剩下一線的時候，你放手了。窗一開，火全站了起來。'] }], next: 'say' },
@@ -79,14 +79,14 @@ export const quests: Quest[] = [
       { id: 'sill', do: 'look', at: 'place:lane.lamp-rise', hint: '新刻的那個字是「燈」，最後一筆往上勾。坡上誰這樣寫字？', say: [{ who: 'me', text: ['棉灰隔壁的門牌，「燈」字最後一筆翹得老高。櫟燈家。', '窗台上擺著一朵低光菇。那種菇只長在地底的湖邊。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: { near: 'place:lane.lamp-rise', r: 45 }, hint: '櫟燈在屋裡哼歌，棉灰在隔壁等你。', next: [
         { id: 'ask', pick: '拿著戒指去敲櫟燈的門', to: 'neighbor' }, { id: 'give', pick: '把戒指還給棉灰，說字是誰寫的自己看', to: 'hand' } ] },
-      { id: 'neighbor', do: 'talk', at: 'person:n34', hint: '問櫟燈，那朵菇是哪裡來的。', say: [{ who: 'person:n34', mood: 4, text: ['風吹來的！菇嘛，都是風吹……', '好啦。我撿到的時候，想說刻一個字，放回去，就算講過了。', '誰曉得會有人再撿一次！你、你還他了沒有？先別還！'] }], after: [{ k: 'bond', who: 'person:n34', n: 3 }, { k: 'give', item: 'thing:raw.low-light', n: 1 }], next: null },
+      { id: 'neighbor', do: 'talk', at: 'person:n34', hint: '問櫟燈，那朵菇是哪裡來的。', say: [{ who: 'person:n34', mood: 4, text: ['風吹來的！菇嘛，都是風吹……', '好啦。我撿到的時候，想說刻一個字，放回去，就算講過了。', '誰曉得會有人再撿一次！你還他了沒有？先別還！'] }], after: [{ k: 'bond', who: 'person:n34', n: 3 }, { k: 'give', item: 'thing:raw.low-light', n: 1 }], next: null },
       { id: 'hand', do: 'give', at: 'person:n86', what: 'gear:charms.two-names', hint: '把戒指交給棉灰。', say: [{ mood: 7, text: ['這個勾，往上翹的。', '他寫門牌也這樣。每一紋都跟他說，太翹了。', '你先別走。幫我看一下，我頭髮有沒有亂。'] }], after: [{ k: 'bond', who: 'person:n86', n: 4 }, { k: 'give', item: 'thing:food.hesui-leaf', n: 1 }], next: null },
     ], after: [{ k: 'talk', rumor: 'rumor:city.well-hum' }] },
   { id: 'lamp.under-the-white', kind: 'quest', name: '刷不住的牆', who: 'person:n126', from: '大凝第九天，燈堂的油用完了，點燈的人在牆上寫下「此處無燈」，然後坐在台階上哭。燈堂後來對外都說從來沒有熄過。每紋刷一次白灰，每紋字都浮回來。', links: ['quest:lamp.clean-jug', 'legend:a.ninth-oil', 'thing:food.ninth-day', 'nook:city.lime-wall'],
     ask: ['燈堂後牆要刷白，一紋一次。', '刷不住。底下的東西會自己浮上來。', '帶兩份牆灰來，少說話，看到什麼別唸。'], why: '他爺爺刷，他爸爸刷，輪到他，他開始覺得自己在幫忙說謊。', turn: '白灰底下寫著，燈從不熄的燈堂，也熄過一次。', snag: 'lie', plight: 'guilty', drop: '隨便。它浮它的，我刷我的。',
     beats: [
       { id: 'lime', do: 'give', at: 'person:n126', what: 'thing:raw.wall-lime', n: 2, hint: '西牆巷的石匠常有剩的牆灰。帶兩份給茶澤。', say: [{ mood: 6, text: ['還濕，可以用。', '後牆，由左往右。刷到中間你會想停。別停。'] }], next: 'wall' },
-      { id: 'wall', do: 'look', at: 'place:town.chapel', hint: '去燈堂後牆，刷到中間那一段。', say: [{ who: 'me', text: ['舊的白灰底下，透出一行黑字。', '「第九日。油盡。此處無燈。」', '「無」字底下糊了一塊，像是被水滴過。'] }], next: 'old' },
+      { id: 'wall', do: 'look', at: 'place:town.chapel', hint: '去燈堂後牆，刷到中間那一段。', say: [{ who: 'me', text: ['舊的白灰底下，透出一行黑字。', '「第九日。油盡。此處無燈。」', '「無」字底下糊了一塊，像是被水滴過。'] }, { who: 'me', need: [{ did: 'quest:anvil.borrowed-fire', pick: 'inn' }], text: ['禾鈴說過，那幾天連餘燈都出門借過火。'] }], next: 'old' },
       { id: 'old', do: 'talk', at: 'person:n34', hint: '坡上的櫟燈愛講古。問他大凝的事，別說你看到什麼。', say: [{ who: 'person:n34', mood: 1, text: ['燈堂的燈從來沒熄過！大家都這樣說，你也要這樣說！', '不過我太奶奶講，第九天晚上，上坡的路黑得像鍋底。', '她說底下只剩一盞，是賣湯的那家。別說是我講的！'] }], next: 'brush' },
       { id: 'brush', do: 'choose', at: 'place:town.chapel', hint: '茶澤站在你背後，刷子還在滴。', next: [
         { id: 'cover', pick: '刷過去，兩層', to: null, say: [{ mood: 7, text: ['好。平了。', '下一紋它還會浮。浮一次，我來一次。', '這樣也算有人記得。工錢多給你一點，你手比我穩。'] }], after: [{ k: 'pay', n: 6 }, { k: 'bond', who: 'person:n126', n: 1 }] },
@@ -116,7 +116,7 @@ export const quests: Quest[] = [
         { id: 'return', pick: '說下次起風，要把鞋再寄回去', to: null, say: [{ mood: 6, text: ['你也瘋了。', '……寄的時候，鞋裡塞張字條。', '寫清楚一點。「這裡」是哪裡，要寫。'] }], after: [{ k: 'give', item: 'thing:tool.loose-paper', n: 3 }, { k: 'bond', who: 'person:n283', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 22 }] },
   { id: 'lamp.rule-forty-two', kind: 'quest', name: '第四十二條', who: 'person:n371', from: '燈堂有四十一條規矩，每一條都來自一件很小的意外：一塊沒修的磚，一枚被掃掉的戒指，一個沒聽見的孩子。豆朮剛來，開口問了為什麼，偏偏第十二條就是不准問為什麼。', links: ['person:n307', 'place:b389', 'nook:city.rule-board'],
-    ask: ['我把「為什麼」說出口了。', '第十二條，不准問為什麼。木雨說要罰我。', '他說，我要是找得到兩條規矩的理由，就不罰。你可以，陪我找嗎？'], why: '他其實最想知道的是第十二條的理由，可是這個不能問。', turn: '規矩的理由都很小：一塊沒修的磚，一枚被當垃圾掃掉的戒指。', snag: 'rule', plight: 'afraid', drop: '沒關係，我、我去掃地。掃到凝之前。',
+    ask: ['我把「為什麼」說出口了。', '第十二條，不准問為什麼。木雨說要罰我。', '他說，我要是找得到兩條規矩的理由，就不罰。你可以，陪我找嗎？'], why: '他其實最想知道的是第十二條的理由，可是這個不能問。', turn: '規矩的理由都很小：一塊沒修的磚，一枚被當垃圾掃掉的戒指。', snag: 'rule', plight: 'afraid', drop: '好。那我先去掃地，掃到凝之前。',
     beats: [
       { id: 'book', do: 'search', at: 'place:b389', hint: '年輪書鋪收著燈堂最舊的規矩本。去翻翻看。', say: [{ who: 'person:n14', text: ['第一頁，「進門先左腳」。你看旁邊的小字。'] }, { who: 'me', text: ['「右邊那塊磚鬆了。等修。」'] }], next: 'ring' },
       { id: 'ring', do: 'talk', at: 'person:n290', hint: '「凝時不掃地」的理由，坡上的苔丘說他知道。', say: [{ who: 'person:n290', mood: 2, text: ['那是有個點燈的，晚上掃地，把人家的戒指掃掉了！', '全坡的人趴在地上找了三天！三天！', '從那以後，一到凝，掃把就要倒過來放。你沒注意？'] }], next: 'brick' },

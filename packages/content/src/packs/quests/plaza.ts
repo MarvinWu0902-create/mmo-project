@@ -3,14 +3,14 @@ import type { Quest } from '../kit.ts';
 /** 委託・根心廣場。編號以 `plaza.` 開頭。這一冊的氣味：人多嘴雜，一句話轉三個人就變了樣。 */
 export const quests: Quest[] = [
   { id: 'plaza.grow-back', kind: 'quest', name: '長得回來', who: 'person:n22', from: '杉圓嫌隔壁的換牙糖太黏，罵了一句「黏得牙都回不來」。棉籃聽成問句，茶鈴聽成喜訊。三個人都沒有說謊，只是各自少聽了幾個字。', links: ['quest:plaza.blank-slips', 'thing:food.tooth-candy', 'thing:food.moss-jelly', 'quest:plaza.staged-quarrel'],
-    ask: ['那個，我的糖，不會讓牙齒長回來。', '可是已經有九位老人家來排隊了。', '你可以幫我問，是誰先說的嗎？我講話太小聲。'], why: '他怕老人家吃完第三天來照鏡子，然後對他笑一笑，什麼都不怪他。', turn: '一路問回去，最早的那一句是在罵他的糖。', snag: 'crowd', plight: 'busy', drop: '沒、沒關係。我把牌子轉過去好了。',
+    ask: ['那個，我的糖，不會讓牙齒長回來。', '可是已經有九位老人家來排隊了。', '你可以幫我問，是誰先說的嗎？我講話太小聲。'], why: '他怕老人家吃完第三天來照鏡子，然後對他笑一笑，什麼都不怪他。', turn: '一路問回去，最早的那一句是在罵他的糖。', snag: 'crowd', plight: 'busy', drop: '好。那我把牌子轉過去，當作賣完了。',
     beats: [
       { id: 'third', do: 'talk', at: 'person:n134', hint: '排第一個的是麥香區的茶鈴。問她聽誰說的。', say: [{ who: 'person:n134', mood: 2, text: ['長得回來！棉籃親口說的。守衛會騙人嗎？不會嘛！', '我三十紋前掉的那顆，你看，這裡，是不是有點癢的樣子？'] }], next: 'second' },
       { id: 'second', do: 'talk', at: 'person:n58', hint: '去問守衛棉籃，他到底說了什麼。', say: [{ who: 'person:n58', mood: 6, text: ['我說的是「掉了會長回來」。孩子的牙！', '杉圓先問我的，問那個糖吃了牙還回不回得來。'] }], next: 'first' },
       { id: 'first', do: 'talk', at: 'person:n20', hint: '再往前一個，是攤販杉圓。', say: [{ who: 'person:n20', mood: 6, text: ['我？我說那個糖黏得要命，牙都回不來。', '那是罵人的話。罵人也會傳成這樣，我以後不罵了。', '問話一枚。算了，你沒買東西，走開。'] }], next: 'sign' },
       { id: 'sign', do: 'choose', at: 'person:n22', hint: '隊伍已經排到第十一位。怎麼跟蕨橋說？', next: [
         { id: 'board', pick: '替他寫一塊牌子：「不會長牙」', to: null, say: [{ mood: 7, text: ['寫得好大。謝謝。', '有人看完還是排。她說，不會長也好吃。'] }], after: [{ k: 'bond', who: 'person:n22', n: 2 }, { k: 'talk', rumor: 'rumor:city.no-new-teeth' }] },
-        { id: 'soft', pick: '勸他做一種沒有牙也能吃的', to: null, say: [{ mood: 1, text: ['軟的。像苔凍那種？', '那，第一碗先給茶鈴奶奶。', '今天排隊的都有份。我、我去煮水！'] }], after: [{ k: 'stock', item: 'thing:food.tooth-candy', n: 6 }, { k: 'bond', who: 'person:n134', n: 2 }] } ] },
+        { id: 'soft', pick: '勸他做一種沒有牙也能吃的', to: null, say: [{ mood: 1, text: ['軟的。像苔凍那種？', '那，第一碗先給茶鈴奶奶。', '今天排隊的都有份。我去煮水！'] }], after: [{ k: 'stock', item: 'thing:food.tooth-candy', n: 6 }, { k: 'bond', who: 'person:n134', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 5 }] },
   { id: 'plaza.egg-cart', kind: 'quest', name: '三箱蛋', who: 'person:n75', from: '蕨澤第一天送貨時喊過一聲「借過」，聲音大到整個廣場都停下來看他，有個孩子還哭了。從那天起他寧願在人牆外面等到收攤。', links: ['quest:gate.hat-knot', 'person:n0', 'quest:plaza.grow-back', 'gear:wear.courier-vest'], when: { hour: [8, 17] },
     ask: ['三箱蛋，要送到灰麥坊。要穿過廣場。', '我站一早上了。人牆沒有動過。', '你可以，走我前面嗎？'], why: '他嗓子沒有問題，他怕的是自己的嗓子。', turn: '他其實喊得比誰都大聲，所以才不敢喊。', snag: 'crowd', plight: 'afraid', drop: '好。那我等收攤。蛋應該也可以等。',
@@ -18,7 +18,7 @@ export const quests: Quest[] = [
       { id: 'load', do: 'take', at: 'person:n75', what: 'thing:eggs', n: 3, hint: '跟蕨澤分著拿，先把三箱蛋抱起來。', say: [{ text: ['輕一點。底下墊了灰苔，竹擔教我的。', '前面那一排人，腳都不會動。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: 'place:town.square', hint: '人牆就在面前。誰來開口？', next: [
         { id: 'you', pick: '你揮手喊借過，叫他跟緊', to: 'wave' }, { id: 'him', pick: '站到他後面，等他自己喊', to: 'wait' } ] },
-      { id: 'wave', do: 'try', how: 'wave', at: 'place:town.square', hint: '舉起手，讓前面的人看見你。', say: [{ who: 'me', text: ['有人回頭，有人讓開，有人問你蛋怎麼賣。', '走到一半你才發現，後面的車輪聲跟得很緊。'] }], after: [{ k: 'title', id: 'title:orders.egg-caller' }], next: 'bake' },
+      { id: 'wave', do: 'try', how: 'wave', at: 'place:town.square', hint: '舉起手，讓前面的人看見你。', say: [{ who: 'me', text: ['有人回頭，有人讓開，有人問你蛋怎麼賣。', '走到一半你才發現，後面的車輪聲跟得很緊。'] }, { who: 'me', need: [{ wears: 'gear:wear.courier-vest' }], text: ['你穿著送貨的背心。有人替你喊了一聲：「送貨的！讓！」'] }], after: [{ k: 'title', id: 'title:orders.egg-caller' }], next: 'bake' },
       { id: 'wait', do: 'wait', at: 'place:town.square', n: 8, hint: '抱好蛋，站在他後面。他在吸氣。', say: [{ mood: 7, text: ['借、借過。', '借過！！'] }, { who: 'me', text: ['整個廣場靜下來，往兩邊讓出一條很直的路。', '蕨澤的耳朵紅到脖子。他推車走過去，沒有停。'] }], after: [{ k: 'bond', who: 'person:n75', n: 3 }], next: 'bake' },
       { id: 'bake', do: 'give', at: 'person:n0', what: 'thing:eggs', n: 3, hint: '把蛋交給灰麥坊的木針。', say: [{ who: 'person:n0', mood: 1, text: ['一顆都沒破？平常總要破個四顆。', '剛剛那聲借過是誰喊的？我麵團都塌了。', '叫他天天喊。塌了我再揉就好。'] }], next: null },
     ], after: [{ k: 'pay', n: 7 }] },
@@ -41,7 +41,7 @@ export const quests: Quest[] = [
       { id: 'kid', do: 'talk', at: 'person:n48', hint: '露安蹲在門邊，手藏在背後。', say: [{ who: 'person:n48', mood: 6, text: ['看什麼。不是偷，這是陶芽家的門。', '他說門會開著等我。結果有人把它釘起來，很過分。', '一天只拔得動一根。拔完手會痛，所以要吃糖。'] }], next: 'help' },
       { id: 'help', do: 'choose', at: 'place:b139', hint: '剩下九根都在他搆不到的地方。', next: [
         { id: 'pull', pick: '幫他把九根都拔下來', to: null, say: [{ who: 'person:n48', mood: 7, text: ['裡面都搬光了。', '牆上有他畫的我。頭那麼大，畫得好醜。', '門不要關。說好開著的。'] }], after: [{ k: 'place', nook: 'nook:city.nailed-door', state: 'ajar' }, { k: 'bond', who: 'person:n48', n: 2 }] },
-        { id: 'find', pick: '帶他去陶芽的新家，就在隔三條巷子', to: null, say: [{ who: 'person:n48', mood: 3, text: ['這麼近？'] }, { who: 'person:n377', mood: 1, text: ['你、你走路過來的喔？我以為要坐船。'] }, { who: 'person:n48', mood: 6, text: ['我拔了十五天！釘子還你，糖不還！'] }], after: [{ k: 'bond', who: 'person:n377', n: 2 }, { k: 'give', item: 'thing:nails', n: 5 }] } ] },
+        { id: 'find', pick: '帶他去陶芽的新家，就在隔三條巷子', to: null, say: [{ who: 'person:n48', mood: 3, text: ['這麼近？'] }, { who: 'person:n377', mood: 1, text: ['你走路過來的喔？我以為要坐船。'] }, { who: 'person:n48', mood: 6, text: ['我拔了十五天！釘子還你，糖不還！'] }], after: [{ k: 'bond', who: 'person:n377', n: 2 }, { k: 'give', item: 'thing:nails', n: 5 }] } ] },
     ], after: [{ k: 'pay', n: 9 }, { k: 'give', item: 'thing:food.rind-candy', n: 2 }] },
   { id: 'plaza.tilting-table', kind: 'quest', name: '往東滾的飯糰', who: 'person:n25', from: '廣場的鐘從地裡長出來，還在長，長得很慢。它的根把附近的石板一塊一塊頂起來，蕨鐘的攤子離鐘最近，所以最先歪。', links: ['legend:b.tall-bell', 'thing:raw.bell-green', 'nook:city.tilted-table'],
     ask: ['飯糰一直往東滾。', '我轉了桌子，它還是往東。它有想去的地方。', '你幫我把桌子弄平，再告訴我它想去哪裡。'], why: '他怕有一天自己也會跟著往東滾，而且覺得沒什麼不好。', turn: '桌子沒有壞。是底下的石板每天高一點點。', snag: 'broken', plight: 'bored', drop: '沒關係。我在東邊放一個盤子接著。',
@@ -69,8 +69,8 @@ export const quests: Quest[] = [
     beats: [
       { id: 'hide', do: 'guard', at: 'place:town.stalls', n: 15, when: { hour: [19, 24] }, hint: '收攤以後，躲在攤子旁邊等。', say: [{ who: 'me', text: ['攤子都蓋上布了。有人蹲到籤筒旁邊，甩乾手上的水。', '她放進一張木片，搖一搖。搖得很勻，像在拜託誰。'] }], next: 'who' },
       { id: 'who', do: 'talk', at: 'person:n97', hint: '跟那位登環者說話。她叫椿雨，嚇了一大跳。', say: [{ who: 'person:n97', mood: 4, text: ['我沒有偷，我是，我是放進去的。', '出城前我都抽一張。抽到「橋」，我就整天怕橋。', '多幾張空的，就比較有機會，什麼都不會發生。'] }], next: 'tell' },
-      { id: 'tell', do: 'choose', at: 'person:n20', hint: '杉圓抱著手臂等你。抓到的是誰？', next: [
-        { id: 'keep', pick: '說抓不到，勸隔壁把空白的留著', to: null, say: [{ mood: 6, text: ['抓不到？你看著我再說一次。', '行。我跟她講，空白的就是「今天沒事」。', '沒事也能賣一枚，這生意比我的好。'] }], after: [{ k: 'bond', who: 'person:n97', n: 2 }, { k: 'give', item: 'thing:keep.blank-slip', n: 1 }] },
+      { id: 'tell', do: 'choose', at: 'person:n20', hint: '杉圓抱著手臂聽你講完，沒有說要罰誰。', next: [
+        { id: 'keep', pick: '勸他跟隔壁說，空白的就叫「今天沒事」', to: null, say: [{ mood: 6, text: ['「今天沒事」。沒事也能賣一枚，生意比我好。', '行，我去講。她手要是還抖，我再替她收兩天攤。', '不是幫忙。是她找錯錢，吵到我。'] }], after: [{ k: 'bond', who: 'person:n97', n: 2 }, { k: 'give', item: 'thing:keep.blank-slip', n: 1 }] },
         { id: 'carve', pick: '請他刻一張「會回來」放進去', to: null, say: [{ mood: 6, text: ['好話我不刻。好話都是騙錢的。', '「會回來，鞋子會濕。」', '這樣行了吧？去去去，木屑噴到你我不管。'] }], after: [{ k: 'bond', who: 'person:n97', n: 1 }, { k: 'bond', who: 'person:n20', n: 2 }] } ] },
     ], after: [{ k: 'give', item: 'thing:eggs', n: 1 }, { k: 'pay', n: 6 }] },
   { id: 'plaza.staged-quarrel', kind: 'quest', name: '稿子上沒有這句', who: 'person:n58', from: '杉遠跟杉圓是姊弟，吵架是他們的招牌，詞是杉遠前一晚寫的，吵一場能多賣三十包根薯。可是今天傍晚杉遠說想去霜鈴鎮擺攤，那句沒有寫在稿子上。', links: ['person:n19', 'person:n20', 'rumor:city.true-quarrel'],
@@ -97,17 +97,18 @@ export const quests: Quest[] = [
     ask: ['那座鐘慢一刻！我一天冤枉多跑一刻的路！', '鐘匠說修不了。三代的手藝，修不了？你信嗎？我不信！', '他看到我就關門。你去問，你臉比較生！'], why: '他答應女兒每天準時回家吃飯，靠那座鐘，天天晚一刻。', turn: '鐘沒有壞，是鐘匠一代一代故意讓它慢著，好等三十六個人。', snag: 'too-late', plight: 'stubborn', board: 'place:town.board', drop: '好，我自己在心裡加一刻。加久了也會累的你知道嗎！',
     beats: [
       { id: 'face', do: 'look', at: 'place:town.clock', hint: '先去看看那座慢一刻的鐘樓。', say: [{ who: 'me', text: ['鐘面擦得很亮，常常有人上來。', '齒輪邊塞著一小片銅，塞得很準。那是故意的。'] }], next: 'smith' },
-      { id: 'smith', do: 'talk', at: 'person:n366', hint: '鐘匠銅火在城裡補牆。拿銅片的事問他。', say: [{ who: 'person:n366', mood: 7, text: ['你眼睛真好。別跟栗錘講，他會講給整座城聽。', '銅片是我師傅的師傅塞的。為什麼，他留了字。', '在我家，櫃子最上層。你自己去看，我講不完整。'] }], next: 'note' },
-      { id: 'note', do: 'search', at: 'place:b411', hint: '去鐘匠的家，找櫃子最上層。', say: [{ who: 'me', text: ['一只懷鐘，也慢一刻。底下壓著一張紙。', '「說好滿流回來。先撥慢，別讓他們覺得遲了。」', '「人到齊再撥回去。」後面簽了三代人的名字。'] }], next: 'tell' },
-      { id: 'tell', do: 'choose', at: 'person:n43', hint: '栗錘在路口等你，腳一直踏地。', next: [
-        { id: 'truth', pick: '把紙上的話唸給他聽', to: null, say: [{ mood: 5, text: ['等人啊。早說嘛。', '那這樣好了，我晚一刻出門，晚一刻吃飯。', '叫我女兒也等一下。等人又不丟臉！'] }], after: [{ k: 'bond', who: 'person:n43', n: 2 }, { k: 'talk', rumor: 'rumor:city.late-clock' }] },
-        { id: 'tooth', pick: '說齒輪缺了一顆牙，要等料', to: null, say: [{ mood: 2, text: ['缺牙！哈！原來是缺牙！', '那我認了。我走遍全城，齒輪我幫他找！', '喏，這顆水溝裡撿的，你先拿去比比看。'] }], after: [{ k: 'bond', who: 'person:n366', n: 3 }, { k: 'give', item: 'thing:raw.clock-tooth', n: 1 }] } ] },
+      { id: 'smith', do: 'talk', at: 'person:n366', hint: '鐘匠銅火在城裡補牆。拿銅片的事問他。', say: [{ who: 'person:n366', mood: 7, text: ['你眼睛真好。別跟栗錘講，他會講給整座城聽。', '銅片是我師傅的師傅塞的。為什麼，他留了字。', '在我家，櫃子最上層。你自己去看，我講不完整。'] }, { who: 'me', need: [{ did: 'quest:gate.stay-awake' }], text: ['木川也在等同一批人。他等了四十六紋的一杯酒。'] }], next: 'note' },
+      { id: 'note', do: 'search', at: 'place:b411', hint: '去鐘匠的家，找櫃子最上層。', say: [{ who: 'me', text: ['一只懷鐘，也慢一刻。底下壓著一張紙。', '「說好滿流回來。先撥慢，別讓他們覺得遲了。」', '「人到齊再撥回去。」後面簽了三代人的名字。'] }], next: 'touch' },
+      { id: 'touch', do: 'choose', at: 'place:town.clock', hint: '回到鐘樓。那片銅就卡在齒輪邊，手伸得到。', next: [
+        { id: 'right', pick: '把銅片拿下來，讓鐘準一天試試', to: 'early' }, { id: 'slow', pick: '不動它，把紙條帶去給栗錘自己唸', to: 'paper' } ] },
+      { id: 'early', do: 'talk', at: 'person:n43', hint: '鐘準了。去看看栗錘高不高興。', say: [{ mood: 3, text: ['準了！我準時到家！結果飯還沒煮！', '全城的人都早到一刻，站在門口你看我我看你！', '銅火說明天就塞回去。塞吧塞吧，我求他塞！'] }], after: [{ k: 'bond', who: 'person:n366', n: -1 }, { k: 'give', item: 'thing:raw.clock-tooth', n: 1 }, { k: 'talk', rumor: 'rumor:city.late-clock' }], next: null },
+      { id: 'paper', do: 'talk', at: 'person:n43', hint: '把紙條拿給栗錘。他唸字很慢，讓他唸完。', say: [{ mood: 5, text: ['「別讓他們，覺得遲了。」', '等人啊。早說嘛。那我晚一刻出門，晚一刻吃飯。', '叫我女兒也等一下。等人又不丟臉！'] }], after: [{ k: 'bond', who: 'person:n43', n: 2 }, { k: 'bond', who: 'person:n366', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 11 }] },
   { id: 'plaza.borrowed-story', kind: 'quest', name: '五隻狼', who: 'person:n81', from: '苔燈在草原上替一隻被套住的狼解開了繩圈，那隻狼後來坐在原地看著他走遠。他覺得這件事很大，可是一開口手就抖，所以請苔影替他講。苔影每講一次就多一隻狼。', links: ['person:n465', 'thing:keep.snapped-snare', 'foe:more.one-ear'],
     ask: ['今晚我在廣場講「一個人打退五隻狼」！', '總有人問東問西。你坐前排，說你親眼看到就好。', '講完請你吃捲蕈串。兩串！'], why: '這故事不是他的，越有人信，他晚上越睡不好。', turn: '故事的主人就坐在最後一排，是他自己請苔影講的。', snag: 'lie', plight: 'cheating', drop: '沒事沒事，我自己喊「我有看到」，再跑回臺上！',
     beats: [
       { id: 'prop', do: 'take', at: 'person:n81', what: 'thing:raw.shed-horn', hint: '找苔影拿今晚要用的證物。', say: [{ mood: 2, text: ['這支角，等一下你就舉起來說：證物在此！', '對啦狼沒有角。你先別管，氣勢要緊！'] }], next: 'owner' },
-      { id: 'owner', do: 'talk', at: 'person:n465', hint: '有個登環者一直看那支角。他叫苔燈，坐在燈堂坡。', say: [{ who: 'person:n465', mood: 7, text: ['那個，是我的事。是我請他講的。', '我自己講，大家都在看我的手抖。', '他講得很好。只是本來，只有一隻。'] }], next: 'crowd' },
+      { id: 'owner', do: 'talk', at: 'person:n465', hint: '有個登環者一直看那支角。他叫苔燈，坐在燈堂坡。', say: [{ who: 'person:n465', mood: 7, text: ['那個，是我的事。是我請他講的。', '我自己講，大家都在看我的手抖。', '他講得很好。只是本來，只有一隻。'] }, { who: 'me', need: [{ did: 'quest:gate.the-missing-one' }], text: ['缺了半邊耳朵的那一隻。你見過牠咬著繩子帶路。'] }], next: 'crowd' },
       { id: 'crowd', do: 'try', how: 'cheer', at: 'place:town.square', when: { hour: [18, 23] }, hint: '入夜以後去廣場坐前排，替他起個頭。', say: [{ mood: 3, text: ['說時遲！第五隻從背後撲上來——', '哎，這位朋友當時就在旁邊！你說，是不是五隻？'] }, { who: 'me', text: ['全場轉過來看你。最後一排，苔燈把手藏進袖子。'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'place:town.square', hint: '所有人都在等你開口。', next: [
         { id: 'five', pick: '「五隻。我數過。」', to: null, say: [{ mood: 2, text: ['聽到沒有！五隻！人家數過！'] }, { who: 'person:n465', mood: 1, text: ['明天會變七隻吧。', '也好。這樣就不會有人想到我了。'] }], after: [{ k: 'bond', who: 'person:n81', n: 2 }, { k: 'talk', rumor: 'rumor:city.five-wolves' }] },

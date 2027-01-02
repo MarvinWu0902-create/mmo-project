@@ -50,10 +50,11 @@ export const quests: Quest[] = [
     ask: ['林門的門軸在叫。', '那是我打的。我打的東西不會叫。', '你晚上去上油。有人問，就說你在散步。'], why: '全鐵砧區都當那門軸是他的，他說了三十紋，說到自己都快信了。', turn: '軸底刻的名字是別人的，而那個人從來沒有說出來過。', snag: 'shame', plight: 'proud', drop: '那就讓它叫。反正耳朵不好的是我。',
     beats: [
       { id: 'oil', do: 'mend', at: 'place:town.forestgate', what: 'thing:tool.hinge-drop', when: { hour: [20, 5] }, hint: '帶一瓶門軸油，入夜後去林門。', say: [{ who: 'me', text: ['油一滲進去，門就安靜了。', '軸底露出兩個字：陶鈴。字很小，像是不想打擾誰。'] }], next: 'her' },
-      { id: 'her', do: 'talk', at: 'person:n322', hint: '陶鈴也住鐵砧區，常在街上低頭走路。', say: [{ who: 'person:n322', mood: 1, text: ['那扇門啊，打的時候我在想一隻蜻蜓。', '我們打過賭。他說他贏了，我就掃了一紋的地。', '掃地很好。地上常常有鈕扣。'] }], next: 'him' },
-      { id: 'him', do: 'choose', at: 'person:n98', hint: '葉川坐在門口等消息，不肯站起來。', next: [
-        { id: 'saw', pick: '說門不叫了，也說你看到了名字', to: null, say: [{ mood: 7, text: ['看到就看到。', '那年她的軸比我的好。我嘴快，先報了我的名字。', '掃把在門後。拿來。一紋的地，我從今天開始掃。'] }], after: [{ k: 'bond', who: 'person:n322', n: 2 }, { k: 'give', item: 'thing:broomlet', n: 1 }] },
-        { id: 'hush', pick: '只說門不叫了', to: null, say: [{ mood: 6, text: ['我就說嘛。', '等等。你袖口那塊油，是軸底的油。', '……洗掉。多拿兩枚，買你沒看到。'] }], after: [{ k: 'pay', n: 4 }, { k: 'bond', who: 'person:n98', n: 2 }] } ] },
+      { id: 'her', do: 'talk', at: 'person:n322', hint: '陶鈴也住鐵砧區，常在街上低頭走路。問問她。', say: [{ who: 'person:n322', mood: 1, text: ['那扇門啊，打的時候我在想一隻蜻蜓。', '我們打過賭。他說他贏了，我就掃了一紋的地。', '掃地很好。地上常常有鈕扣。'] }], next: 'name' },
+      { id: 'name', do: 'choose', at: 'place:town.forestgate', hint: '回到門邊。那兩個字還沾著油，路過的人低頭就看得到。', next: [
+        { id: 'shine', pick: '用袖子把字擦亮', to: 'sweep' }, { id: 'smear', pick: '多抹一層油，把字蓋回去', to: 'pretend' } ] },
+      { id: 'sweep', do: 'talk', at: 'person:n98', hint: '第二天，葉川自己走到林門去看了。去找他。', say: [{ mood: 7, text: ['誰擦的。……擦得好。', '那年她的軸比我的好。我嘴快，先報了我的名字。', '掃把在門後。拿來。一紋的地，我從今天開始掃。'] }], after: [{ k: 'bond', who: 'person:n322', n: 2 }, { k: 'give', item: 'thing:broomlet', n: 1 }], next: null },
+      { id: 'pretend', do: 'talk', at: 'person:n98', hint: '回去告訴葉川，門不叫了。', say: [{ mood: 6, text: ['我就說嘛。我打的東西。', '等等。你袖口那塊油，是軸底的油。', '……洗掉。多拿四枚，買你一件新袖子。'] }], after: [{ k: 'pay', n: 4 }, { k: 'bond', who: 'person:n98', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 8 }] },
   { id: 'anvil.borrowed-fire', kind: 'quest', name: '沒熄過的火', who: 'person:n422', from: '老紅爐、三聲鐵砧、餘燈都說自己的火從來沒有熄過。其實三家的火一直在互相借：誰家快滅了，就半夜去另一家夾一塊炭回來。每一家都以為只有自己丟過這個臉。', links: ['quest:anvil.tree-on-the-road', 'place:town.furnace', 'person:heling', 'rumor:city.fire-lent'],
     ask: ['今天炭車沒有來。槐火說路上長了一棵樹，這孩子。', '這爐火從我曾祖父那一代燒到現在，沒有熄過。', '拜託你，先去湊三包灰木炭。錢我晚點補。'], why: '他答應過爸爸，爐子不會斷在自己手上，而他今天下午睡著了。', turn: '三家「從沒熄過」的火，這些紋來一直在互相借。', snag: 'too-late', plight: 'old', drop: '不要緊，我把椅子劈了。這張本來就會晃。',
@@ -83,13 +84,13 @@ export const quests: Quest[] = [
       { id: 'clue', do: 'take', at: 'person:n38', what: 'thing:buckle', hint: '跟茶歌拿那個假的銅扣環。', say: [{ mood: 6, text: ['看這三點！真的那種，第三點會偏一點點。', '這個沒有偏。做得太好了，好得很可惡！'] }], next: 'stall' },
       { id: 'stall', do: 'talk', at: 'person:n20', hint: '扣環是在杉圓的攤子買的。', say: [{ who: 'person:n20', mood: 6, text: ['進貨我不問爹娘。', '一個戴手套的，袖口都是土，講話像蚊子。', '假的？我褲子扣的就是這個，半紋沒鬆過。走開。'] }], next: 'pot' },
       { id: 'pot', do: 'search', at: 'place:town.park', hint: '袖口都是土的人，會在根鬚園嗎？去花圃找找。', say: [{ who: 'me', text: ['花圃角落有個小爐，用花盆圍起來，還是溫的。', '土裡埋著打壞的扣環。每一個都先刻了一片葉子，又磨掉。'] }], next: 'him' },
-      { id: 'him', do: 'talk', at: 'person:n351', hint: '園丁蕨錘放下澆水壺，臉都白了。', say: [{ who: 'person:n351', mood: 7, text: ['我賣過刻葉子的。擺了九天，沒有人拿起來看。', '刻三點的，一個早上就賣完了。', '我、我去跟他道歉。可是他會不會不說話？'] }], next: 'way' },
+      { id: 'him', do: 'talk', at: 'person:n351', hint: '園丁蕨錘放下澆水壺，臉都白了。', say: [{ who: 'person:n351', mood: 7, text: ['我賣過刻葉子的。擺了九天，沒有人拿起來看。', '刻三點的，一個早上就賣完了。', '我去跟他道歉。可是，他會不會都不說話？'] }], next: 'way' },
       { id: 'way', do: 'choose', at: 'person:n351', hint: '他手裡還握著一個沒刻記號的扣環。', next: [
         { id: 'face', pick: '陪他去三聲鐵砧，當面說', to: null, say: [{ who: 'person:n1', text: ['嗯。', '扣舌彎這個角度，怎麼想到的？', '教我。'] }, { who: 'person:n351', mood: 3, text: ['他、他說了三句話。'] }], after: [{ k: 'bond', who: 'person:n1', n: 2 }, { k: 'bond', who: 'person:n351', n: 1 }] },
-        { id: 'leaf', pick: '勸他刻回葉子，你去跟杉圓說', to: null, say: [{ who: 'person:n20', mood: 6, text: ['葉子？可以。這個我說是新貨，貴一枚。', '人家問我為什麼貴，我就說，因為我自己在用。'] }, { who: 'person:n351', mood: 1, text: ['貴、貴一枚？我的嗎？'] }], after: [{ k: 'stock', item: 'thing:buckle', n: 8 }, { k: 'bond', who: 'person:n351', n: 3 }] } ] },
+        { id: 'leaf', pick: '勸他刻回葉子，你去跟杉圓說', to: null, say: [{ who: 'person:n20', mood: 6, text: ['葉子？可以。這個我說是新貨，貴一枚。', '人家問我為什麼貴，我就說，因為我自己在用。'] }, { who: 'person:n351', mood: 1, text: ['貴一枚？我的嗎？'] }], after: [{ k: 'stock', item: 'thing:buckle', n: 8 }, { k: 'bond', who: 'person:n351', n: 3 }] } ] },
     ], after: [{ k: 'pay', n: 11 }] },
   { id: 'anvil.other-hand', kind: 'quest', name: '差十一枚', who: 'person:east.cold-bellows', from: '訂甲的登環者六紋前付了一半，之後每站一班夜就存兩枚。他把甲的一隻手套先借走試戴，怕刮壞，用布包好藏在髓道山下的舊營地。錢差十一枚的時候他就不見了。那十一枚是竹蜜自己算錯的尾款，後來才發現，已經找不到人說。', links: ['gear:wear.half-armor', 'gear:blades.half-paid', 'place:b189'],
-    ask: ['那套甲，少一隻手套。', '訂的人說，錢湊齊就來拿。六紋了。', '你、你要是往北走，幫我看一眼。不順路也沒關係。'], why: '他每天擦那套甲，擦到鋪子裡的人都以為是他自己要穿。', turn: '那個人只差十一枚。而那十一枚，是竹蜜當初算錯多要的。', snag: 'debt', plight: 'lonely', drop: '嗯，放著就好。甲不會跑。',
+    ask: ['那套甲，少一隻手套。', '訂的人說，錢湊齊就來拿。六紋了。', '你要是往北走，幫我看一眼。不順路，也沒關係。'], why: '他每天擦那套甲，擦到鋪子裡的人都以為是他自己要穿。', turn: '那個人只差十一枚。而那十一枚，是竹蜜當初算錯多要的。', snag: 'debt', plight: 'lonely', drop: '嗯，放著就好。甲不會跑。',
     beats: [
       { id: 'camp', do: 'go', at: 'place:camp3', hint: '往北過髓道山，到髓道營地問問。', next: 'mate' },
       { id: 'mate', do: 'talk', at: 'person:n129', hint: '茶朮在這個營地待最久。問他認不認得那個人。', say: [{ who: 'person:n129', mood: 6, text: ['認得。每晚替別人站班，一班兩枚，煩得很。', '問他存錢幹嘛，他說要買兩隻手。', '最後一次他說，差十一枚。隔天鋪蓋就空了。'] }], next: 'bundle' },
@@ -125,7 +126,7 @@ export const quests: Quest[] = [
       { id: 'nails', do: 'give', at: 'person:n26', what: 'thing:nails', n: 2, hint: '鐵匠鋪賣一把一把的鐵釘。帶兩把給木鐘。', say: [{ mood: 7, text: ['謝謝。這次我慢慢彎。', '那個，我等一下要巡西牆巷。你可以，替我走一趟嗎？', '手上有血，不好看。'] }], next: 'beat' },
       { id: 'beat', do: 'guard', at: 'place:lane.west-wall', n: 10, when: { hour: [9, 18] }, hint: '白天替木鐘在西牆巷站一會兒。', say: [{ who: 'person:n87', mood: 4, text: ['今天，怎麼是你？他病了嗎？', '沒有啊，那就好。這面牆快好了。快好很久了。'] }, { who: 'me', text: ['她腳邊有一小堆灰，是剛從牆上挖下來的。'] }], next: 'which' },
       { id: 'which', do: 'choose', at: 'person:n26', hint: '木鐘把第十個圈藏在手心。還是有點方。', next: [
-        { id: 'push', pick: '跟他說，那面牆她補了半紋', to: null, say: [{ mood: 3, text: ['半紋？可是那面牆，沒有那麼破啊。', '喔。', '喔！我、我先走了。前面九個你幫我處理掉！'] }], after: [{ k: 'bond', who: 'person:n26', n: 3 }, { k: 'give', item: 'gear:charms.nail-ring', n: 1 }] },
+        { id: 'push', pick: '跟他說，那面牆她補了半紋', to: null, say: [{ mood: 3, text: ['半紋？可是那面牆，沒有那麼破啊。', '喔。', '喔！那個，我先走了。前面九個你幫我處理掉！'] }], after: [{ k: 'bond', who: 'person:n26', n: 3 }, { k: 'give', item: 'gear:charms.nail-ring', n: 1 }] },
         { id: 'place', pick: '替他把戒指放在她的灰桶旁邊', to: 'leave' } ] },
       { id: 'leave', do: 'go', at: 'place:lane.west-wall', hint: '回西牆巷，把戒指放在灰桶旁。', say: [{ who: 'person:n87', mood: 1, text: ['這個圈，有一邊是方的。', '剛好。我這根手指，磨石頭也磨成方的了。', '你跟他說，牆明天就好。叫他來看。'] }], after: [{ k: 'bond', who: 'person:n87', n: 2 }, { k: 'bond', who: 'person:n26', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 7 }] },
