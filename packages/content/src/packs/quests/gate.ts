@@ -7,7 +7,7 @@ export const quests: Quest[] = [
     ask: ['塔門打開那天，在廣場醒來的人：', '你們還沒有登記，來找我補一行。', '名字、從哪裡來、要去哪裡。阿榛'], why: '他把那天醒來的人畫成正字，夜裡老是想起那些正字其實都有臉。', turn: '「從哪裡來」那一欄，那天醒來的人整頁都空著，沒有一個人寫得出來。', snag: 'memory', plight: 'busy', board: 'place:town.board', drop: '那我先幫你寫一個「在」。',
     beats: [
       { id: 'saw', do: 'talk', at: 'person:n24', hint: '廣場賣傳話糕的菱歌看到你醒來。先去問她。', say: [{ who: 'person:n24', mood: 3, text: ['你喔？你就躺在我攤子前面，劍抱得比枕頭還緊！', '那天塔轟一聲，關了四十五紋的門自己開了。我再低頭，地上多了一排人！', '問你們哪裡來的，沒有一個講得出來。你呢？講不出來？那要加蔥嗎？'] }], next: 'mark' },
-      { id: 'mark', do: 'look', at: 'place:town.square', hint: '菱歌指了指廣場的石板。看看自己醒來的地方。', say: [{ who: 'me', text: ['石板上有一塊沒長苔的印子，剛好一個人躺。再過去還有一排。', '你的鞋底很乾淨，不像走過來的。手心有一道新的繩痕。', '往北看，屋頂後面就是那座塔。你一定在哪裡抓過一條繩子。'] }], next: 'write' },
+      { id: 'mark', do: 'look', at: 'place:town.square', hint: '菱歌指了指廣場的石板。看看自己醒來的地方。', say: [{ who: 'me', text: ['石板上有一塊沒長苔的印子，剛好一個人躺。再過去還有一排。', '你的鞋底很乾淨，不像走過來的。手心有一道新的繩痕，抓過什麼，想不起來。', '一抬頭，塔就在屋頂後面。'] }], next: 'write' },
       { id: 'write', do: 'choose', at: 'person:azhen', hint: '回去找阿榛。來處先空著，他問你要去哪裡。', next: [
         { id: 'tower', pick: '寫「塔」', to: null, say: [{ mood: 6, text: ['塔。好。那天醒來的，來處那欄整頁都空著。', '門關上以前，有一隊人走進去，沒有一個回來。門一開，外面多了你們。', '想知道就上去看。看到門在動，先出來，字可以晚一點寫。'] }], after: [{ k: 'bond', who: 'person:azhen', n: 1 }, { k: 'talk', rumor: 'rumor:city.wake-day' }] },
         { id: 'around', pick: '寫「到處看看」', to: null, say: [{ mood: 1, text: ['沒有人這樣寫過。我幫你留兩行。', '塔你也會看到的，走到哪裡都看得到。那扇門裡面怎樣，還沒有人講得清楚。', '回來的時候，跟我講你看到什麼。'] }], after: [{ k: 'give', item: 'thing:map', n: 1 }, { k: 'bond', who: 'person:azhen', n: 1 }] },
@@ -21,7 +21,7 @@ export const quests: Quest[] = [
       { id: 'how', do: 'choose', at: 'place:inn', hint: '禾鈴在吧台後面，同一個杯子擦了很久。你要怎麼做？', next: [
         { id: 'move', pick: '把椅子推回去，請木枝坐隔壁那張', to: 'bowl' }, { id: 'stay', pick: '拉開對面的椅子，你也坐下', to: 'sit' } ] },
       { id: 'bowl', do: 'talk', at: 'person:heling', hint: '椅子推回原來的角度了。去跟禾鈴說一聲。', say: [{ mood: 5, text: ['他道歉？道了四次？唉唷，這個人。', '再拿一副碗來，擺隔壁。他那副，我明天也擺。', '奶奶那副不動。門都開了，你要是上去，替我看她走到哪裡。'] }], after: [{ k: 'place', nook: 'nook:city.third-bowl', state: 'two' }, { k: 'bond', who: 'person:n401', n: 1 }], next: null },
-      { id: 'sit', do: 'try', how: 'sit', at: 'place:inn', hint: '坐下。禾鈴往這邊看過來了。', say: [{ who: 'person:heling', mood: 6, text: ['我叫你去講，你倒坐下了！兩碗，都算你的！', '門開那天我煮了一整鍋。走出來的是你們，沒有她。', '你們上去過的話，總該有人記得她吧？……湯涼了，喝。'] }], after: [{ k: 'bond', who: 'person:heling', n: -1 }, { k: 'bond', who: 'person:n401', n: 3 }, { k: 'give', item: 'thing:food.heling-soup', n: 1 }], next: null },
+      { id: 'sit', do: 'try', how: 'sit', at: 'place:inn', hint: '坐下。禾鈴往這邊看過來了。', say: [{ who: 'person:heling', mood: 6, text: ['我叫你去講，你倒坐下了！兩碗，都算你的！', '門開那天我煮了一整鍋。走出來的是你們，沒有她。', '你哪天上去，碰到她，就說湯涼了，叫她自己回來熱。'] }], after: [{ k: 'bond', who: 'person:heling', n: -1 }, { k: 'bond', who: 'person:n401', n: 3 }, { k: 'give', item: 'thing:food.heling-soup', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 5 }] },
   { id: 'gate.read-aloud', kind: 'quest', name: '念到最後一個', who: 'person:yadou', from: '芽豆會數不會念。大人念到最後一格都會停下來，所以她想找一個不知道要停的人。那時候磨掉名字的人正好提著油壺經過，聽見有人一路念過來，站住了。', links: ['legend:a.last-slot', 'nook:city.worn-slot', 'quest:lamp.say-a-name'],
     ask: ['你會認字對不對！', '石碑上的我只會數，不會念。', '你念給我聽，一個都不可以跳過！'], why: '每個大人念到最後都會看她一眼再停下來，她想知道那裡到底有什麼。', turn: '念到磨掉的那一格，背後有個人跟著停了一拍，然後快步走開。', snag: 'silence', plight: 'child', drop: '你不念，那我自己編喔！',
