@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { GRAIN_SAY, HOW, RUMORS, TABOO } from '@hengmu/content';
+import { DRILL, GRAIN_SAY, HOW, RUMORS, TABOO } from '@hengmu/content';
 import { buildCity, Ground, openDay, populate, Town, beyond, biome, DRAFTS, draft, field, GATES, GRAINS, HILLS, MAP_N, PLACES, reveal, land, landAt, RING, roam, ROOTS, rover, SIZE, stand, WATER, wild, type Land, type Rover, type Steps } from '@hengmu/core';
 
 const calm = { push: (x: number, z: number): [number, number] => [x, z], deck: () => -99, rain: 0, wind: 0.2, time: 0, say: () => {} };
@@ -61,7 +61,7 @@ test('每個地方、每顆根粒都到得了，說路的內容齊全', () => {
   expect(GRAINS.length).toBeGreaterThan(55); expect(new Set(GRAINS.map((g) => g.id)).size).toBe(GRAINS.length);
   for (const g of GRAINS) { for (const q of [g.at, ...(g.kind === 'chime' ? [] : g.more)]) { expect(Math.abs(stand(q[0], q[2], q[1] + 0.2) - q[1]), `${g.id} ${q}`).toBeLessThan(0.5); expect(q[1], g.id).toBeGreaterThan(WATER - 0.2); expect(Math.hypot(q[0] - RING.x, q[2] - RING.z), g.id).toBeLessThan(RING.r - 18); } }
   for (const k of ['stone', 'petal', 'chime', 'ring', 'bowl', 'glow'] as const) expect(GRAINS.filter((g) => g.kind === k).length, k).toBeGreaterThan(3);
-  for (const t of [...RUMORS.flatMap((r) => [...r.say, r.note, r.found]), ...GRAIN_SAY, ...Object.values(HOW).flat()]) { for (const w of TABOO) expect(t).not.toContain(w); expect(t.length, t).toBeLessThanOrEqual(64); }
+  for (const t of [...RUMORS.flatMap((r) => [...r.say, r.note, r.found]), ...GRAIN_SAY, ...Object.values(HOW).flat(), ...Object.values(DRILL).flat()]) { for (const w of TABOO) expect(t).not.toContain(w); expect(t.length, t).toBeLessThanOrEqual(64); }
   const seen = new Uint8Array(MAP_N * MAP_N); reveal(seen, 230, wild(230, 0), 0); const a = seen.reduce((n, v) => n + v, 0); reveal(seen, 230, 60, 0); expect(seen.reduce((n, v) => n + v, 0)).toBeGreaterThan(a * 3);
 }, 60000);
 test('從崖邊衝出去會騰空，可以張開葉翼；蹲著走不會', () => {

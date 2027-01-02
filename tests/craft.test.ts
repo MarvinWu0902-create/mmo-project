@@ -14,5 +14,5 @@ test('翔的第二階可以聚風往上躍，每次滑翔有次數限制，落�
   go(b, 1 / 60, { crouch: true }); go(b, 12, {}); expect(b.ground).toBe(true); expect(b.puffs).toBe(0);
 });
 test('練過翔的人飛得更久', () => {
-  const last = (f: number): number => { const p = rover([290, 900, 60]); p.mode = 'glide'; p.ground = false; p.feather = f; let t = 0; while (p.mode === 'glide' && t < 120) { go(p, 0.1, {}); t += 0.1; } return t; }; expect(last(1)).toBeGreaterThan(last(0) * 1.15);
+  const last = (f: number): number => { const p = rover([290, 900, 60]); p.mode = 'glide'; p.ground = false; p.feather = f; let t = 0; while (p.mode === 'glide' && !p.worn && t < 120) { go(p, 0.1, {}); t += 0.1; } return t; }; expect(last(1)).toBeGreaterThan(last(0) * 1.15);
 });
