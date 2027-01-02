@@ -94,6 +94,8 @@ export const DEEDS: Record<string, Deed> = {
   buried: { label: '鑽', name: '鑽進地底的舊街' },
   toll: { label: '敲', name: '回到那一天' },
   mend: { label: '記得', name: '替那一天的人做完一件事' },
+  news: { label: '聽', name: '聽到別人說起你做的事' },
+  spread: { label: '說', name: '把窗外的事說出去' },
   truth: { label: '看', name: '看見塔的上半截去了哪裡' },
   road: { label: '幫忙', name: '插手路上的事' },
   letter: { label: '讀', name: '撿到一封沒有署名的信' },
