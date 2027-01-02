@@ -22,7 +22,7 @@ export const HUNG: ReadonlySet<SetId> = new Set<SetId>(['sill-letter', 'notice',
 /** 要多大的空間（半徑）。 */
 const WIDE: Partial<Record<SetId, number>> = { cart: 0.75, boat: 1.1, campfire: 0.6, bones: 0.6, stump: 0.5, chair: 0.4, signpost: 0.35, cairn: 0.45 };
 /** 同一種東西最近隔多遠；同一組模型隔多遠；任兩件隔多遠（城裡、野外）。 */
-export const APART = { same: 200, set: 26, town: 5.5, wild: 24 };
+export const APART = { same: 200, set: 26, town: 5.5, wild: 17 };
 /** 城裡身邊幾公尺算「旁邊」；野外走路時的「旁邊」。 */
 export const NEAR = { town: 8, wild: 20 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);

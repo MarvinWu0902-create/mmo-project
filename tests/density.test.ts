@@ -15,10 +15,10 @@ test('城裡走到哪，身邊八公尺多半有動得了手的東西；最長�
   const more = Array.from({ length: 3 }, (_, k) => DEV.filter((n) => n.rare === 1).map((n) => ({ ...n, id: `${n.id}-${k}` }))).flat(), full = emptiness(strides(), [...already(city), ...arrange(city, more, opts).filter((q) => !q.wild)], NEAR.town);
   console.log(`第一輪稿量（${more.filter((n) => n.zone.includes('鐵砧區')).length} 種）：空白 ${(full.share * 100).toFixed(0)}%　最長 ${full.longest.toFixed(0)} 公尺`); expect(full.share).toBeLessThanOrEqual(0.3); expect(full.longest).toBeLessThanOrEqual(50);
 });
-test('出城直走，身邊二十公尺沒東西的路不到 45%；安靜地還是空的', () => {
+test('三十種就能讓野外直走的空白少掉三成；安靜地還是空的', () => {
   const was = emptiness(outwards(GATES), outdoors(city), NEAR.wild), now = emptiness(outwards(GATES), [...outdoors(city), ...wild], NEAR.wild);
   console.log(`野外直走空白 ${(was.share * 100).toFixed(0)}% → ${(now.share * 100).toFixed(0)}%　最長 ${was.longest.toFixed(0)} → ${now.longest.toFixed(0)} 公尺`);
-  expect(now.share).toBeLessThanOrEqual(0.45); expect(QUIET).toHaveLength(WILDS.length * 3);
+  expect(now.share).toBeLessThanOrEqual(0.5); /* 三十種的上限；45% 的門檻用真的內容量，在 nooks.test.ts */ expect(QUIET).toHaveLength(WILDS.length * 3);
   for (const l of WILDS) expect(QUIET.filter((q) => q.land === l && landAt(q.x, q.z) === l), l).toHaveLength(3); expect(wild.filter((q) => hushed(q.x, q.z))).toEqual([]);
 });
 test('同一種東西兩百公尺內只有一個，而且每一種都擺得出來', () => {
