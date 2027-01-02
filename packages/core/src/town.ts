@@ -16,7 +16,7 @@ export interface TownMap {
   /** 中心 x、y、z，半邊長 x、y、z，角度。 */
   solids: number[][];
   spots: Spot[];
-  floors: { x0: number; x1: number; z0: number; z1: number; y: number; s: string; turn?: [number, number, number, number, number, number]; /** 沿著自己的前後方向，每公尺升高多少。 */ tilt?: number }[];
+  floors: { x0: number; x1: number; z0: number; z1: number; y: number; s: string; turn?: [number, number, number, number, number, number]; /** 沿著自己的前後方向，每公尺升高多少。 */ tilt?: number; /** 從低處也跨得上來的高度：水裡的人踩上步道。 */ lip?: number }[];
   /** 地勢；省略時為平地。 */
   land?: (x: number, z: number) => number;
   ramps: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; s: string; axis?: 'x' }[];
@@ -84,7 +84,7 @@ export class Ground {
   height(x: number, z: number, y: number): number {
     let h = this.base(x, z);
     const top = y + STEP;
-    for (const f of this.decks.at(x, z)) if (on(f, x, z)) { const v = lift(f, x, z); if (v <= top) h = Math.max(h, v); }
+    for (const f of this.decks.at(x, z)) if (on(f, x, z)) { const v = lift(f, x, z); if (v <= top + (f.lip ?? 0)) h = Math.max(h, v); }
     for (const r of this.slopes.at(x, z)) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {
       const v = r.y0 + (r.y1 - r.y0) * (r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0));
       if (v <= top) h = Math.max(h, v);

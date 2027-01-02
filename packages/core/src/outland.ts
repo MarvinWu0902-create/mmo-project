@@ -19,7 +19,7 @@ export function outland(map: TownMap, nearest: (x: number, z: number) => string)
   // 過水的地方：橋面給居民與玩家站，根橋兩側的扶手擋得住人
   for (const c of CROSSINGS) decks(c).forEach((d, i, all) => {
     const s = Math.sin(d.yaw), k = Math.cos(d.yaw), ex = Math.abs(k) * d.half + Math.abs(s) * d.long, ez = Math.abs(s) * d.half + Math.abs(k) * d.long;
-    map.floors.push({ x0: d.x - ex, x1: d.x + ex, z0: d.z - ez, z1: d.z + ez, y: d.y, s: 'wood', turn: [d.x, d.z, k, s, d.half, d.long], tilt: d.tilt });
+    map.floors.push({ x0: d.x - ex, x1: d.x + ex, z0: d.z - ez, z1: d.z + ez, y: d.y, s: 'wood', turn: [d.x, d.z, k, s, d.half, d.long], tilt: d.tilt, ...(c.id === 'caps' ? { lip: 0.9 } : {}) });
     if (c.id === 'root' && i > 0 && i < all.length - 1) for (const e of [-1, 1]) map.solids.push([d.x + k * e * (d.half + 0.08), d.y + 0.55, d.z - s * e * (d.half + 0.08), 0.09, 0.5, d.long, (d.yaw * 180) / Math.PI]);
   });
   const gates = GATES.map((g, i) => { const q = `g${i}`; map.nodes[q] = i ? [g.x - g.out[0] * 2.5, g.z - g.out[1] * 2.5] : [215.4, -4.75]; let from = nearest(g.x - g.out[0] * 9, g.z - g.out[1] * 9); if (!i) { map.nodes.g0a = [210, -4.95]; link(from, 'g0a'); from = 'g0a'; } link(from, q); const first = trail.map((r) => r[0]!).reduce((a, b) => (Math.hypot(map.nodes[a]![0] - g.x, map.nodes[a]![1] - g.z) < Math.hypot(map.nodes[b]![0] - g.x, map.nodes[b]![1] - g.z) ? a : b)); link(q, first); return q; });
