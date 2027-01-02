@@ -1,3 +1,4 @@
+import { floorIn, hollowNear } from './hollow.ts';
 import type { Citizen } from './citizens.ts';
 import type { Room } from './city.ts';
 import { roam, rover, stand } from './roam.ts';
@@ -82,7 +83,7 @@ export class Ground {
   private base(x: number, z: number): number { return this.map.land?.(x, z) ?? 0; }
   /** 腳下的高度：不超過一步的最高平面。 */
   height(x: number, z: number, y: number): number {
-    let h = this.base(x, z);
+    let h = this.base(x, z); if (hollowNear(x, z)) h = floorIn(x, z, y, h);
     const top = y + STEP;
     for (const f of this.decks.at(x, z)) if (on(f, x, z)) { const v = lift(f, x, z); if (v <= top + (f.lip ?? 0)) h = Math.max(h, v); }
     for (const r of this.slopes.at(x, z)) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) {

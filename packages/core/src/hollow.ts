@@ -123,10 +123,10 @@ export function headroom(x: number, z: number, y: number, h: number): number { c
 export function hollowAt(x: number, y: number, z: number, h: number): Hollow | null { const l = at(x, z); return l && y < h + 0.2 && gap(x, y, z) > 0 ? HOLLOWS.find((w) => w.id === l[0]!.id)! : null; }
 /** 離洞口多近就算洞口：草、樹、石頭、動物與路上的事都避開。 */
 export const mouthAt = (x: number, z: number, pad = 0): Mouth | null => { for (const w of HOLLOWS) { if (Math.hypot(w.at[0] - x, w.at[2] - z) > w.reach + 16 + pad) continue; for (const m of w.mouths) if (Math.hypot(m.x - x, m.z - z) < m.r + pad) return m; } return null; };
-/** 洞口被踩出來的那一小片離這裡多遠。門口往外延伸幾步，天井只有一圈。 */
+/** 洞口被踩出來的那一小片離這裡多遠。門口往外延伸幾步，天井與窗只是不長草，沒有人踩。 */
 export function worn(x: number, z: number): number {
   let best = 1e9;
-  for (const w of HOLLOWS) { if (Math.hypot(w.at[0] - x, w.at[2] - z) > w.reach + 20) continue; for (const m of w.mouths) { if (m.kind === 'sky') { best = Math.min(best, Math.max(0, Math.hypot(m.x - x, m.z - z) - m.r + 1.2)); continue; } const ux = Math.sin(m.yaw), uz = Math.cos(m.yaw), k = clamp((x - m.x) * ux + (z - m.z) * uz, -4, 9), d = Math.hypot(x - m.x - ux * k, z - m.z - uz * k); best = Math.min(best, Math.max(0, d - 2.2)); } }
+  for (const w of HOLLOWS) { if (Math.hypot(w.at[0] - x, w.at[2] - z) > w.reach + 20) continue; for (const m of w.mouths) { if (m.kind !== 'door') { best = Math.min(best, Math.max(1.5, Math.hypot(m.x - x, m.z - z) - m.r + 2.6)); continue; } const ux = Math.sin(m.yaw), uz = Math.cos(m.yaw), k = clamp((x - m.x) * ux + (z - m.z) * uz, -4, 9), d = Math.hypot(x - m.x - ux * k, z - m.z - uz * k); best = Math.min(best, Math.max(0, d - 2.2)); } }
   return best;
 }
 /** 被山包住的程度：洞口是 0，走進去十幾公尺就是 1。聲音、天氣與手上的光都看這個。 */

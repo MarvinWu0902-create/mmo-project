@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { beyond, BRACKETS, BREATH, CAPS, covey, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, landAt, mouthAt, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, WATER, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
+import { buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, covey, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, landAt, mouthAt, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, WATER, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
 
-const foot = { push: (x: number, z: number): [number, number] => [x, z], deck: () => -999, rain: 0, wind: 0.3, time: 0, say: () => {} };
+const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), ground = new Ground(buildCity(json('street'), json('city')).map);
+const foot = { push: (x: number, z: number, y: number): [number, number] => ground.push(x, z, y, 1.62, 0.25), deck: (x: number, z: number, y: number) => ground.height(x, z, y), rain: 0, wind: 0.3, time: 0, say: () => {} };
 const put = (q: V3): Rover => rover([q[0], soil(q[0], q[2], q[1] + 0.4), q[2]]);
 const still: Steps = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: false };
 const face = (p: Rover, g: V3): number => Math.atan2(-(g[0] - p.pos[0]), -(g[2] - p.pos[2]));
@@ -66,12 +68,12 @@ test('下面那一層回得來：大菇把人彈回大廳', () => {
 });
 test('樹、石頭、氣流、彈傘菇與石柱都不擋在洞口；草與驚鳥不長進去', () => {
   for (const w of HOLLOWS) for (const m of w.mouths) {
-    expect(beyond(m.x, m.z)).toBeGreaterThan(20); expect(trail(m.x, m.z), m.id).toBeLessThan(1.3);
+    expect(beyond(m.x, m.z)).toBeGreaterThan(20); expect(trail(m.x, m.z), m.id).toBeLessThan(1.6);
     for (const s of SHAPES) if (s.kind === 'rock') expect(Math.hypot(s.a[0] - m.x, s.a[2] - m.z), m.id).toBeGreaterThan(m.r + s.ra);
     for (const [x, z, r] of DRAFTS) expect(Math.hypot(x - m.x, z - m.z)).toBeGreaterThan(r + 4); for (const [x, z, r] of CAPS) expect(Math.hypot(x - m.x, z - m.z), m.id).toBeGreaterThan(r + 2); for (const q of PILLARS) expect(Math.hypot(q[0] - m.x, q[1] - m.z)).toBeGreaterThan(m.r);
   }
   for (const t of GROVE) expect(gap(t.x, wild(t.x, t.z) - 0.1, t.z), `${t.x},${t.z} 的樹懸空`).toBeLessThan(0);
-  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0) expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.5); }
+  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0) expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.8); }
   void covey; void landAt; void WATER;
 });
 test('包住的程度：洞口是 0，越走越深；腳步聲認得洞裡的地', () => {

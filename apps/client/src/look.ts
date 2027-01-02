@@ -330,7 +330,7 @@ function buried(m: THREE.MeshToonMaterial, key: string): THREE.MeshToonMaterial 
     if (!s.vertexShader.includes('vDay = day')) s.vertexShader = s.vertexShader.replace('vec3 transformed = position;', 'vDay = day; vLit = lit;\nvec3 transformed = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAdapt, uPulse; varying vec2 vDay; varying vec3 vLit;')
       .replace('#include <opaque_fragment>', `{ float sky = vDay.x * vDay.x; vec3 n9 = inverseTransformDirection(normalize(normal), viewMatrix); float fill = 0.62 + 0.38 * n9.y;
-        vec3 dim = outgoingLight * sky + diffuseColor.rgb * (vec3(0.2, 0.22, 0.27) * fill * mix(0.1, 1.0, uAdapt) + uSky * 0.55 * vDay.x * (1.0 - sky) * fill + vLit * uPulse); outgoingLight = mix(dim, outgoingLight, vDay.y); }
+        vec3 dim = outgoingLight * sky + diffuseColor.rgb * (vec3(0.2, 0.22, 0.27) * fill * mix(0.1, 1.25, uAdapt) + uSky * 0.8 * vDay.x * (1.0 - sky) * fill + vLit * uPulse); outgoingLight = mix(dim, outgoingLight, vDay.y); }
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * max(vDay.y, vDay.x * vDay.x));\n#endif');
   };
