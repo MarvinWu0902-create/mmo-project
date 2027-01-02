@@ -3,12 +3,13 @@ import { BLADE, PARRY, type Dir, type Pose, type SkillId } from './moves.ts';
 import { Player, type Input } from './player.ts';
 import { Rng } from './rng.ts';
 import { add, clamp, mul, segments, view, type V3 } from './vec.ts';
+import type { Blow, Warden } from './warden.ts';
 import { BITE, LEAP, Wolf } from './wolf.ts';
 
 export type Stuff = 'fur' | 'shell' | 'wood' | 'stone' | 'metal';
 export interface GameEvent {
-  type: 'swing' | 'ready' | 'skill' | 'dodge' | 'jump' | 'land' | 'hit' | 'parry' | 'block' | 'hurt' | 'dead' | 'kill' | 'warn' | 'warn-bite' | 'leap' | 'wolf-land' | 'feint' | 'wave' | 'clear' | 'evade';
-  id?: number; at?: V3; damage?: number; stuff?: Stuff; head?: boolean; dir?: Dir; heavy?: boolean; counter?: boolean; skill?: SkillId; wave?: number; broken?: boolean; from?: V3;
+  type: 'swing' | 'ready' | 'skill' | 'dodge' | 'jump' | 'land' | 'hit' | 'parry' | 'block' | 'hurt' | 'dead' | 'kill' | 'warn' | 'warn-bite' | 'leap' | 'wolf-land' | 'feint' | 'wave' | 'clear' | 'evade' | 'boss';
+  id?: number; at?: V3; damage?: number; stuff?: Stuff; head?: boolean; dir?: Dir; heavy?: boolean; counter?: boolean; skill?: SkillId; wave?: number; broken?: boolean; from?: V3; /** 首領的動靜。 */ word?: string;
 }
 /** 練習用的樁，各代表一種材質。 */
 export interface Post { id: number; pos: V3; stuff: Stuff; wobble: number }
@@ -24,6 +25,8 @@ export class Arena {
   readonly player: Player;
   wolves: Wolf[] = [];
   posts: Post[] = [];
+  /** 斷冠上的數輪者；不在場時為 null。 */
+  boss: Warden | null = null;
   wave = 0;
   time = 0;
   score = { kills: 0, parries: 0, hits: 0, taken: 0, evades: 0 };
@@ -67,7 +70,7 @@ export class Arena {
     p.step(dt, input, (type, data) => this.events.push({ type: type as GameEvent['type'], at: [...p.pos], ...data }));
     for (const q of this.posts) part(p.pos, q.pos, 0.95, 1);
     this.cut();
-    this.beasts(dt);
+    this.beasts(dt); if (this.boss) this.giant(this.boss, dt);
     for (const q of this.posts) q.wobble = Math.max(0, q.wobble - dt * 2.2);
     if (this.mode === 'hunt' && !this.over) this.waves(dt);
     return this.events;
@@ -104,6 +107,17 @@ export class Arena {
         this.score.hits++;
         this.events.push({ type: 'hit', id: w.id, at: top ? head.at : body.at, damage, stuff: 'fur', head: top, broken, heavy, counter, ...(p.dir ? { dir: p.dir } : {}), ...(p.skill ? { skill: p.skill } : {}) });
         if (r === 'dead') { this.score.kills++; this.events.push({ type: 'kill', id: w.id, at: [...w.pos] }); }
+      }
+      const g = this.boss;
+      if (g?.fighting && !p.hits.has(g.id)) {
+        let best = { d: 9, at: a }, top = false; for (const l of g.limbs()) { const h = segments(a, b, l.a, l.b), d = h.d - l.r; if (d < 0.16 && (l.part === 'head' ? d < 0.16 : d < best.d) && !(top && l.part !== 'head')) { best = { d, at: h.at }; top = l.part === 'head'; } }
+        if (best.d < 0.16) {
+          p.hits.add(g.id); const broken = g.state === 'broken', heavy = p.landed(), counter = p.counter > 0; p.counter = 0;
+          const damage = Math.round(m.damage * this.might * (1 + 0.15 * p.bonus) * (top ? 1.45 : 1) * (broken ? 1.5 : 1) * (heavy || counter ? 1.5 : 1)), was = g.phase, r = g.hurt(damage, heavy || counter); this.score.hits++;
+          // 他身上的琥珀裂開時，會有一點流到你這裡
+          if (r !== 'dead' && g.phase !== was) { p.hp = Math.min(100, p.hp + 30); this.events.push({ type: 'boss', word: 'crack', id: g.id, at: best.at }); }
+          this.events.push({ type: 'hit', id: g.id, at: best.at, damage, stuff: top ? 'shell' : 'wood', head: top, broken, heavy, counter, ...(p.dir ? { dir: p.dir } : {}), ...(p.skill ? { skill: p.skill } : {}) }); if (r === 'dead') { this.score.kills++; this.events.push({ type: 'boss', word: 'kneel', id: g.id, at: [...g.pos] }); }
+        }
       }
       for (const q of this.posts) {
         if (p.hits.has(q.id) || p.hits.size >= m.targets) continue;
@@ -143,6 +157,25 @@ export class Arena {
       this.apart(a);
     }
     this.wolves = this.wolves.filter((w) => w.alive || w.t < 4);
+  }
+
+  /** 玩家沒有拔劍時，首領照樣過他的日子。 */
+  lurk(dt: number): GameEvent[] { this.events = []; this.time += dt; if (this.boss) this.giant(this.boss, dt); return this.events; }
+  /** 數輪者走一步，並結算打到玩家的部分。 */
+  private giant(g: Warden, dt: number): void {
+    const p = this.player, blows: Blow[] = [];
+    for (const word of g.step(dt, { pos: p.pos, ground: p.ground, crouched: p.crouched, alive: !this.over }, blows)) { this.events.push({ type: 'boss', word, id: g.id, at: word === 'slam' ? g.hand(g.arm) : [...g.pos] }); if (word === 'under' || word === 'over') { p.counter = 1.3; this.score.evades++; this.events.push({ type: 'evade', id: g.id, at: g.hand(g.arm) }); } }
+    for (const b of blows) this.deal(g, b);
+    if (g.fighting || g.state === 'kneel') for (const l of g.limbs()) if (l.part === 'body' || l.part === 'leg') { const dx = p.pos[0] - l.a[0], dz = p.pos[2] - l.a[2], d = Math.hypot(dx, dz), min = l.r + 0.42; if (d < min && d > 1e-5 && p.pos[1] < l.a[1] + 2) { p.pos[0] += (dx / d) * (min - d); p.pos[2] += (dz / d) * (min - d); } }
+  }
+  private deal(g: Warden, b: Blow): void {
+    if (this.over) return; const p = this.player, at: V3 = [b.from[0], Math.min(b.from[1], p.pos[1] + 1.3), b.from[2]], dx = b.from[0] - p.pos[0], dz = b.from[2] - p.pos[2], d = Math.hypot(dx, dz) || 1;
+    if (p.safe) { this.score.evades++; p.counter = 1.3; this.events.push({ type: 'evade', id: g.id, at }); return; }
+    const sx = g.pos[0] - p.pos[0], sz = g.pos[2] - p.pos[2], sd = Math.hypot(sx, sz) || 1, facing = Math.max((-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d, (-Math.sin(p.yaw) * sx - Math.cos(p.yaw) * sz) / sd) > 0.3, back = b.kind === 'wave' ? 3 : b.kind === 'roll' ? 9 : 6;
+    if (b.parry && facing && p.parrying(this.parryWindow)) { g.shock(); p.stamina = Math.min(100, p.stamina + 24); this.score.parries++; this.events.push({ type: 'parry', id: g.id, at }); return; }
+    if (b.kind !== 'burst') { p.vel[0] -= (dx / d) * back; p.vel[2] -= (dz / d) * back; }
+    if (facing && p.blocking && p.stamina > 0) { p.spend(b.damage * (b.solid ? 1.3 : 1.7)); this.lose(b.damage * (b.solid ? 0.25 : 0.5)); this.events.push({ type: 'block', id: g.id, at, damage: b.damage }); if (p.stamina <= 0 && !this.over) p.stagger(0.8); return; }
+    this.score.taken++; this.events.push({ type: 'hurt', id: g.id, at, damage: b.damage, from: [...b.from] }); if (p.act !== 'skill') p.stagger(b.kind === 'wave' ? 0.18 : 0.34); this.lose(b.damage);
   }
 
   /** 狼的身體（含鼻尖）永遠和玩家保持距離，鏡頭不會進到牠的模型裡。 */

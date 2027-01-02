@@ -1,7 +1,7 @@
 import { clamp, type V3 } from './vec.ts';
-import { away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
+import { TOWER, away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
 import { inShaft, isDeep, wellAt } from './deep.ts';
-import { gale, inSpire, SPIRE } from './spire.ts';
+import { CROWN, gale, inSpire, SPIRE } from './spire.ts';
 
 /** 城外的移動：走、爬、滑翔、彈跳與游水。 */
 export type Gait = 'walk' | 'climb' | 'glide';
@@ -22,6 +22,7 @@ const bouncy = (x: number, z: number, y: number): number => { for (const s of sh
 /** 在氣流裡的強度，0 表示不在。 */
 export function draft(x: number, y: number, z: number, lift = 0): number {
   if (inSpire(x)) return gale(x, y, z, lift);
+  if (lift > CROWN.y && y > CROWN.y - 3 && y < lift) { const d = Math.hypot(x - TOWER.x, z - TOWER.z); if (d < CROWN.hole + 1.4) return Math.min(1, (CROWN.hole + 1.4 - d) / 2) * Math.min(1, (lift - y) / 7); }
   for (const [a, b, r, top] of DRAFTS) { const d = Math.hypot(a - x, b - z); if (d < r && y < top) return Math.min(1, (r - d) / 2.2) * Math.min(1, (top - y) / 7); }
   return 0;
 }
@@ -65,7 +66,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     const lift = draft(...p.pos, p.lift), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
     p.vel[0] += (-sin * fast * rest + i.x * cos * 2.4 + gust * 0.8 - p.vel[0]) * turn; p.vel[2] += (-cos * fast * rest - i.x * sin * 2.4 + gust * 0.5 - p.vel[2]) * turn;
     // 氣流會把人輕輕往中間帶，不用一直轉圈；往前推搖桿就能離開
-    if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of inSpire(p.pos[0]) ? [[SPIRE.x, SPIRE.z, SPIRE.wind, p.lift] as const] : DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
+    if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of inSpire(p.pos[0]) ? [[SPIRE.x, SPIRE.z, SPIRE.wind, p.lift] as const] : p.pos[1] > CROWN.y - 3 && p.lift > CROWN.y ? [[TOWER.x, TOWER.z, CROWN.hole + 1.4, p.lift] as const] : DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
     const sink = lift > 0 ? 7.2 * lift : -(i.z < -0.2 ? 1.15 : 1.5) * (1 - 0.35 * p.soar) - look * 8;
     p.vel[1] += (sink - p.vel[1]) * (1 - Math.exp(-(lift > 0 ? 2.6 : 3.4) * dt));
     // 聚風：翔的第二階起，一次滑翔可以自己往上躍一段

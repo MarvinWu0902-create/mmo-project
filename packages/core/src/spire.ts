@@ -1,5 +1,5 @@
 import { clamp, type V3 } from './vec.ts';
-import { noise, TOWER, type Land, type Shape } from './wild.ts';
+import { wild, noise, TOWER, type Land, type Shape } from './wild.ts';
 
 /** 塔腹：髓道塔中空的樹心。壁上長著六層樹架，每一層記得一片地；醒一層，中央的風就吹得更高，最後從斷掉的塔頂出去。 */
 export const SPIRE = { x: 2300, z: 0, r: 34, floor: 12, top: 246, wind: 9 };
@@ -54,15 +54,17 @@ export const spireShapes = (): Shape[] => {
 const at = (p: V3, k: number): [number, number, number] => [p[0], p[1] + k, p[2]];
 /** 塔門外側的門檻，以及斷掉的塔頂。 */
 export const DOOR = { x: 130, z: -427.7, half: 4.6 }, CROWN = { y: 431, r: 24, hole: 4.6 };
+/** 門外的地面比塔底高多少。 */
+const sill = (): number => wild(DOOR.x, DOOR.z) - spireFloor(SPIRE.x, SPIRE.z + 32);
 /** 塔門與塔頂的喉口：回傳穿過去的移動量。 */
 export function threshold(p: V3, up: number, open: boolean): V3 | null {
   if (inSpire(p[0])) {
     if (p[1] > SPIRE.top && up > 0) return [TOWER.x - SPIRE.x, CROWN.y + 3 - SPIRE.top, TOWER.z - SPIRE.z];
-    return open && p[2] - SPIRE.z > 33.4 && Math.abs(p[0] - SPIRE.x) < 4.6 && p[1] < SPIRE.floor + 8 ? [DOOR.x - SPIRE.x, 0, DOOR.z + 1.2 - (SPIRE.z + 33.4)] : null;
+    return open && p[2] - SPIRE.z > 33.4 && Math.abs(p[0] - SPIRE.x) < 4.6 && p[1] < SPIRE.floor + 8 ? [DOOR.x - SPIRE.x, sill(), DOOR.z + 1.2 - (SPIRE.z + 33.4)] : null;
   }
   const u = p[0] - TOWER.x, v = p[2] - TOWER.z;
   if (Math.hypot(u, v) < CROWN.hole && p[1] > CROWN.y - 12 && p[1] < CROWN.y + 1.6 && up <= 0.1) return [SPIRE.x - TOWER.x, SPIRE.top - 8 - CROWN.y, SPIRE.z - TOWER.z];
-  return open && Math.abs(p[0] - DOOR.x) < DOOR.half && p[2] < DOOR.z - 0.4 && p[2] > DOOR.z - 5 && p[1] < 84 ? [SPIRE.x - DOOR.x, 0, SPIRE.z + 32.4 - (DOOR.z - 0.4)] : null;
+  return open && Math.abs(p[0] - DOOR.x) < DOOR.half && p[2] < DOOR.z - 0.4 && p[2] > DOOR.z - 5 && p[1] < 84 ? [SPIRE.x - DOOR.x, -sill(), SPIRE.z + 32.4 - (DOOR.z - 0.4)] : null;
 }
 /** 關著的門推不動。 */
 export const barred = (p: V3, open: boolean): boolean => !open && Math.abs(p[0] - DOOR.x) < DOOR.half + 2.4 && p[2] < DOOR.z + 0.5 && p[2] > DOOR.z - 4 && p[1] < 84;

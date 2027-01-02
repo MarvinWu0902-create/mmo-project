@@ -90,6 +90,7 @@ export const DEEDS: Record<string, Deed> = {
   spire: { label: '走', name: '走進塔腹' },
   bud: { label: '喚醒', name: '喚醒一層樹架' },
   crown: { label: '飛', name: '從塔頂衝出去' },
+  warden: { label: '數', name: '陪數輪者數完' },
   road: { label: '幫忙', name: '插手路上的事' },
   letter: { label: '讀', name: '撿到一封沒有署名的信' },
   friend: { label: '陪', name: '讓風鬃不再怕你' },

@@ -18,8 +18,8 @@ const rise = (p: Rover, s: Spire) => { p.pos = [SPIRE.x + 1, p.pos[1], SPIRE.z];
 test('塔門關著推不動，開了就走得進去，也走得出來', () => {
   const s = new Spire(), y = wild(DOOR.x, DOOR.z + 4); let p = rover([DOOR.x, y, DOOR.z + 4]);
   for (let i = 0; i < 240; i++) step(p, s, { z: 1 }, false); expect(inSpire(p.pos[0])).toBe(false); expect(p.pos[2]).toBeGreaterThan(DOOR.z - 0.2);
-  p = rover([DOOR.x, y, DOOR.z + 4]); for (let i = 0; i < 360; i++) step(p, s, { z: 1 }); expect(inSpire(p.pos[0])).toBe(true); expect(p.ground).toBe(true); expect(Math.abs(p.pos[1] - SPIRE.floor)).toBeLessThan(2.5);
-  for (let i = 0; i < 900 && inSpire(p.pos[0]); i++) step(p, s, { z: 1, yaw: face(p, SPIRE.x, SPIRE.z + 60) }); expect(inSpire(p.pos[0])).toBe(false); for (let i = 0; i < 60; i++) step(p, s, {}); expect(p.ground).toBe(true); expect(p.pos[2]).toBeGreaterThan(DOOR.z);
+  p = rover([DOOR.x, y, DOOR.z + 4]); let fall = 0; for (let i = 0; i < 360; i++) { step(p, s, { z: 1 }); fall = Math.min(fall, p.vel[1]); } expect(fall, '進門不會往下掉').toBeGreaterThan(-4); expect(inSpire(p.pos[0])).toBe(true); expect(p.ground).toBe(true); expect(Math.abs(p.pos[1] - SPIRE.floor)).toBeLessThan(2.5);
+  for (let i = 0; i < 900 && inSpire(p.pos[0]); i++) step(p, s, { z: 1, yaw: face(p, SPIRE.x, SPIRE.z + 60) }); expect(inSpire(p.pos[0])).toBe(false); expect(Math.abs(p.pos[1] - wild(p.pos[0], p.pos[2])), '出門也踩在地上').toBeLessThan(1); for (let i = 0; i < 60; i++) step(p, s, {}); expect(p.ground).toBe(true); expect(p.pos[2]).toBeGreaterThan(DOOR.z);
 });
 test('每一層都飛得到，醒了一層，風就吹得更高；最後從塔頂出去', () => {
   const s = new Spire(), p = rover([SPIRE.x + 1, SPIRE.floor, 0]);

@@ -6,8 +6,10 @@ import { Rng } from './rng.ts';
 import { titanTop } from './titan.ts';
 import type { Town } from './town.ts';
 import { clamp, turn, type V3 } from './vec.ts';
+import { Warden } from './warden.ts';
+import { CROWN } from './spire.ts';
 import { Wolf } from './wolf.ts';
-import { beyond, field, landAt, outward, WATER, wild, type Land } from './wild.ts';
+import { TOWER, beyond, field, landAt, outward, WATER, wild, type Land } from './wild.ts';
 
 /** 把野外的地形接給戰鬥規則。timid 為真時不跳下高處、不走進深水，狼用的是這一種。 */
 export function terrain(town: Town, timid = false): Terrain {
@@ -39,7 +41,7 @@ export const DENS: Den[] = [
   { id: 'reed', x: 190, z: 250, r: 32, n: 2, hp: 64 }, { id: 'pith', x: 66, z: -366, r: 34, n: 4, hp: 84, old: '灰鬃' }, { id: 'far', x: 372, z: 168, r: 32, n: 3, hp: 74, old: '斷耳' },
 ];
 export interface Pack { den: Den; land: Land; x: number; z: number; mood: Mood; t: number; goal: [number, number]; wolves: Wolf[]; /** 全滅後，第幾天會再有新的狼群。 */ back: number; /** 多久內不理會玩家。 */ bored: number; lost: number }
-export interface ProwlEvent { type: 'notice' | 'howl' | 'hunt' | 'leave' | 'cleared' | 'draw' | 'sheath'; at: V3; pack?: Pack }
+export interface ProwlEvent { type: 'notice' | 'howl' | 'hunt' | 'leave' | 'cleared' | 'draw' | 'sheath' | 'wake'; at: V3; pack?: Pack }
 
 const AWAKE = 170, TAU = Math.PI * 2;
 
@@ -60,7 +62,9 @@ export class Prowl {
     for (const den of DENS) this.packs.push({ den, land: landAt(den.x, den.z), x: den.x, z: den.z, mood: 'rest', t: this.rng.range(5, 30), goal: [den.x, den.z], wolves: [], back: 0, bored: 0, lost: 0 });
   }
   /** 正在對你動手的狼。 */
-  get foes(): number { return this.arena.wolves.filter((w) => w.alive).length; }
+  get foes(): number { return this.arena.wolves.filter((w) => w.alive).length + (this.warden.fighting ? 1 : 0); }
+  /** 斷冠上的數輪者。 */
+  readonly warden = new Warden(new Rng(311));
   private say(type: ProwlEvent['type'], at: V3, pack?: Pack): void { this.said.push({ type, at: [...at], ...(pack ? { pack } : {}) }); }
 
   draw(): boolean {
@@ -78,15 +82,19 @@ export class Prowl {
 
   /** 每一步：狼群各過各的日子，拔劍時連同戰鬥一起計算。 */
   step(dt: number, input: Input | null): GameEvent[] {
-    const t = this.town, a = this.arena, q = a.player; let out: GameEvent[] = [];
+    const t = this.town, a = this.arena, q = a.player; const out: GameEvent[] = [];
     for (const k of this.packs) this.live(k, dt);
+    { const g = this.warden, p = t.player.pos, near = p[0] < 1200 && p[1] > CROWN.y - 60 && Math.hypot(p[0] - TOWER.x, p[2] - TOWER.z) < 90; a.boss = near || g.fighting ? g : null;
+      if (near && g.state === 'count' && t.player.mode === 'walk' && t.player.ground && q.act !== 'dead' && Math.hypot(p[0] - g.pos[0], p[2] - g.pos[2]) < 9.5) { g.wake(); this.say('wake', g.pos); this.draw(); }
+      // 沒拔劍的時候他也照樣動：可以空手閃，也可以飛走
+      if (a.boss && !this.armed) { q.pos = [...t.player.pos]; q.ground = t.player.ground; q.crouched = t.player.crouched; q.yaw = this.sight - Math.PI; out.push(...a.lurk(dt)); t.player.pos = [...q.pos]; if (out.some((e) => e.type === 'hurt')) { if (t.player.mode === 'glide') { t.player.mode = 'walk'; t.player.vel[1] = -2; } this.draw(); } } }
     if (this.armed) {
       this.out += dt;
       // 面對崖壁按跳：收劍改成攀爬
       if (input?.jump && q.act === 'none') { const a = q.pos[0] - Math.sin(input.yaw) * 0.6, b = q.pos[2] - Math.cos(input.yaw) * 0.6, y = q.pos[1] + 0.95; if (field(a, y, b) < 0.45 && outward(a, y, b)[1] < 0.66) { this.sheath(); this.calm = this.foes ? 0 : this.calm + dt; return out; } }
       // 騎在馱山獸上時跟著走
       if (t.riding) q.pos = [...t.player.pos];
-      out = a.step(dt, input ?? IDLE);
+      out.push(...a.step(dt, input ?? IDLE));
       t.player.pos = [...q.pos]; t.player.vel = [...q.vel]; t.player.ground = q.ground; t.player.crouched = q.crouched;
       const h = this.land.height(q.pos[0], q.pos[2], q.pos[1]);
       if (!q.ground && q.pos[1] - h > 2.4) this.sheath();

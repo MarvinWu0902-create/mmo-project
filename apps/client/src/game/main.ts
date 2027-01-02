@@ -410,6 +410,7 @@ const duel: Duel = {
     for (const [id, b] of beasts) { if (b.stale) { b.dispose(); beasts.delete(id); } else b.update(dt, a); }
     fade(dt); fx.update(dt, stage.camera); if (town!.prowl.armed) hud(dt);
   },
+  quake(k) { shake(0.05 * k, 0.02 * (Math.random() - 0.5) * k, 0.03 * k); if (k > 0.5) buzz(40); },
   shift() { now.set(...arena.player.pos); prev.copy(now); at.copy(now); eyeY = now.y + EYE; },
 };
 function sync(wolves: readonly Wolf[] = arena.wolves): void {
@@ -604,13 +605,14 @@ function hud(dt: number): void {
   const s = arena.score, line = mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波\n擊倒 ${s.kills}　彈反 ${s.parries}` : `練習場\n命中 ${s.hits}`;
   if (place === 'field' && $('tally').textContent !== line) $('tally').textContent = line;
   // 準星附近的狼，或剛打中的狼
-  let foe = null as (typeof arena.wolves)[number] | null, best = 0.35;
+  let foe = null as { name: string; hp: number; max: number; state: string; id: number } | null, best = 0.35;
   for (const w of arena.wolves) {
     if (!w.alive) continue;
     const d = turnTo(w.pos);
     if (Math.abs(d) < best && Math.hypot(w.pos[0] - p.pos[0], w.pos[2] - p.pos[2]) < 9) { best = Math.abs(d); foe = w; }
   }
   if (seenFoe) { seenFoe.t -= dt; if (!foe) foe = arena.wolves.find((w) => w.alive && w.id === seenFoe!.id) ?? null; if (seenFoe.t <= 0) seenFoe = null; }
+  const giant = arena.boss?.fighting ? arena.boss : null; if (giant) foe = giant; $('foe').classList.toggle('giant', !!giant);
   $('foe').classList.toggle('on', !!foe);
   if (foe) {
     put('foeHp', 'scaleX', foe.hp / foe.max);
