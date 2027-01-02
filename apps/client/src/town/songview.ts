@@ -5,7 +5,7 @@ import { mix, type V } from './masonry.ts';
 
 const TAU = Math.PI * 2;
 /** 每片地的石頭：石色、苔色、刻紋發光的顏色。 */
-const SKIN: Record<Land, [string, string, string]> = { meadow: ['#b8a078', '#a8a048', '#ffc860'], forest: ['#7a8068', '#5f8040', '#b0f080'], marsh: ['#8a9498', '#5f8a78', '#80e8e0'], high: ['#c08a68', '#b0804a', '#ffb070'], ruin: ['#a89c94', '#8a8060', '#e0b0ff'], pith: ['#6f6078', '#584868', '#a0b8ff'], deep: ['#888888', '#666666', '#ffffff'] };
+const SKIN: Record<Land, [string, string, string]> = { meadow: ['#b8a078', '#a8a048', '#ffc860'], forest: ['#7a8068', '#5f8040', '#b0f080'], marsh: ['#8a9498', '#5f8a78', '#80e8e0'], high: ['#c08a68', '#b0804a', '#ffb070'], ruin: ['#a89c94', '#8a8060', '#e0b0ff'], pith: ['#6f6078', '#584868', '#a0b8ff'], curl: ['#c8b09c', '#98786a', '#ffe0c0'], honey: ['#d07a1c', '#98500f', '#ffc040'], deep: ['#888888', '#666666', '#ffffff'] };
 interface Ring { c: Circle; o: THREE.Group; runes: { o: THREE.Mesh; k: number; y: number }[]; heart: THREE.Mesh; beat: number; beam: THREE.Mesh; lift: number; queue: { i: number; at: number }[]; call: number }
 /** 石歌的立石、刻紋的光，以及遠處塔上一圈一圈亮起的環。 */
 export class SongView {

@@ -1,4 +1,4 @@
-import { beyond, landAt, trail, WATER, wild, type Land, land, zoneAt, type City, type Ground, type Style } from '@hengmu/core';
+import { beyond, CARDS, landAt, trail, WATER, wild, type Land, land, zoneAt, type City, type Ground, type Style, WILDS, type Wilds } from '@hengmu/core';
 import * as THREE from 'three';
 import { many } from '../look.ts';
 import { Mason, mix, type V } from './masonry.ts';
@@ -8,7 +8,7 @@ const CELL = 0.34;
 /** 各區草的顏色。乾燥的區只在路邊長幾撮。 */
 const HUE: Record<Style, [string, string, number]> = { gate: ['#8f9c3c', '#6f8636', 0.9], craft: ['#a08f4c', '#8a7a44', 0.1], river: ['#8fa04a', '#6f8a42', 0.2], lamp: ['#96a846', '#7c9440', 0.92], wheat: ['#b3a448', '#94983e', 0.95], root: ['#6f8a3c', '#587434', 0.95], tower: ['#9a8f4a', '#7f803e', 0.14] };
 
-const OUT: Record<Land, [string, string, number]> = { meadow: ['#c8aa4c', '#9a9a48', 1], forest: ['#6f8a3c', '#56763a', 0.9], marsh: ['#7f9450', '#65804c', 0.8], high: ['#bb9a62', '#a08458', 0.5], ruin: ['#a89c54', '#88904c', 0.8], pith: ['#a8985c', '#8a8a50', 0.7], deep: ['#3f6a68', '#2f5058', 0.25] };
+const OUT: Record<Land, [string, string, number]> = { ...Object.fromEntries(WILDS.map((l) => [l, CARDS[l].lawn])) as Record<Wilds, [string, string, number]>, deep: ['#3f6a68', '#2f5058', 0.25] };
 /** 腳邊的草。只在鏡頭附近長出來，位置固定不變，走過去會被踩開。 */
 export class Lawn {
   private readonly mesh: THREE.InstancedMesh;
