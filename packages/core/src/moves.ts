@@ -112,12 +112,12 @@ export const SKILLS: Record<SkillId, Art> = {
     uses: ['追上退走的、拉開距離的對手', '牠騰空或張口咬下的瞬間，衝進去由下往上挑翻', '跨過裂縫，或從包圍的缺口衝出去'], avoid: '已經貼著牠的時候：沒有距離可以衝，挑不動',
   },
   trefoil: {
-    id: 'trefoil', name: '三葉', windup: 0.1, active: 0.12, recover: 0.34, damage: 13, stamina: 9, targets: 1, cancel: 0.3, cooldown: 5.5, push: 0.8,
-    path: [READY.trefoil, p([0.06, -0.18, -0.6], [-0.06, 0.1, -1], [1, -0.7, 0]), p([0.32, -0.36, -0.48], [0.7, -0.42, -0.58], [0.5, -0.5, 0.7])],
+    id: 'trefoil', name: '三葉', windup: 0.1, active: 0.12, recover: 0.34, damage: 13, stamina: 9, targets: 1, cancel: 0.3, cooldown: 5.5, push: 0.8, reach: 0.1,
+    path: [READY.trefoil, p([0.06, -0.18, -0.6], [-0.06, 0.1, -1], [1, -0.7, 0]), p([0.28, -0.36, -0.5], [0.54, -0.44, -0.72], [0.5, -0.5, 0.7])],
     stance: { ground: false, breath: 9, charge: 0.3 },
     more: [
-      { name: '三葉・二', windup: 0.1, active: 0.12, recover: 0.34, damage: 13, stamina: 9, targets: 1, cancel: 0.3, cooldown: 0, push: 0.8, path: [p([0.38, -0.3, -0.42], [0.92, -0.06, -0.24], [-0.3, 0.1, -1]), p([0.08, -0.26, -0.6], [0.04, 0, -1], [-1, 0.2, 0]), p([-0.22, -0.22, -0.5], [-0.86, 0.1, -0.5], [-0.4, 0.2, 1])] },
-      { name: '三葉・三', windup: 0.15, active: 0.13, recover: 0.56, damage: 20, stamina: 12, targets: 1, cancel: 1, cooldown: 0, push: 2.2, path: [p([0.02, 0.0, -0.44], [-0.2, 0.95, 0.1], [0, -0.4, -1]), p([0.08, -0.08, -0.62], [0.04, 0.3, -0.95], [0, -1, -0.3]), p([0.12, -0.42, -0.54], [0.12, -0.58, -0.8], [0, -1, 0.5])] },
+      { name: '三葉・二', windup: 0.1, active: 0.12, recover: 0.34, damage: 13, stamina: 9, targets: 1, cancel: 0.3, cooldown: 0, push: 0.8, reach: 0.1, path: [p([0.3, -0.3, -0.48], [0.5, -0.04, -0.86], [-0.5, 0.1, -0.6]), p([0.08, -0.26, -0.6], [0.04, 0, -1], [-1, 0.2, 0]), p([-0.18, -0.2, -0.52], [-0.62, 0.14, -0.76], [-0.6, 0.2, 0.6])] },
+      { name: '三葉・三', windup: 0.15, active: 0.13, recover: 0.56, damage: 20, stamina: 12, targets: 1, cancel: 1, cooldown: 0, push: 2.2, reach: 0.25, path: [p([0.02, 0.0, -0.44], [-0.2, 0.95, 0.1], [0, -0.4, -1]), p([0.08, -0.08, -0.62], [0.04, 0.3, -0.95], [0, -1, -0.3]), p([0.12, -0.42, -0.54], [0.12, -0.58, -0.8], [0, -1, 0.5])] },
     ],
     ruin: 1.15, swap: [0.05, 0.56], slack: 0.3,
     tell: { body: '劍收到左肩旁邊，左手張開', light: '#ffd0e0', cue: 'skill-4' },
@@ -132,7 +132,7 @@ export const SKILLS: Record<SkillId, Art> = {
     uses: ['牠咬下來時退開一步，再刺回去：騙到手傷害加倍', '沒人出手時先退，把最近那一隻引出來', '被逼到牆邊或夾在中間時，換個位置再打'], avoid: '牠已經倒下或站不穩的時候：你退開的那一步，正好是牠喘過來的時間',
   },
   stoop: {
-    id: 'stoop', name: '伏草', windup: 0.16, active: 0.2, recover: 0.48, damage: 13, stamina: 18, targets: 3, cancel: 1, cooldown: 6, push: 0.7, reach: 0.35, low: true, reel: 1.05,
+    id: 'stoop', name: '伏草', windup: 0.16, active: 0.2, recover: 0.48, damage: 13, stamina: 18, targets: 3, cancel: 1, cooldown: 6, push: 0.7, reach: 0.5, low: true, reel: 1.05,
     path: [READY.stoop, p([-0.2, -0.46, -0.46], [-0.78, -0.12, -0.6], [0.6, 0, -0.8]), p([0.06, -0.47, -0.6], [0, -0.16, -1], [1, 0, 0]), p([0.34, -0.45, -0.46], [0.82, -0.1, -0.56], [0.6, 0, 0.8]), p([0.42, -0.4, -0.36], [0.94, 0, 0.22], [0, 0, 1])],
     stance: { ground: true, breath: 8, charge: 0.3 }, more: [], ruin: 1, swap: [0.05, 0.48], slack: 0.3,
     tell: { body: '整個人蹲低，劍貼著草尖往左收', light: '#7fd6ff', cue: 'skill-6' },

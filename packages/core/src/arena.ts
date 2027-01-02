@@ -114,7 +114,7 @@ export class Arena {
         if (!w.alive || p.hits.has(w.id) || p.hits.size >= m.targets) continue;
         const s = w.body(), low = !!m.low, chase = p.skill === 'chase';
         // 貼地的一劍只掃得到腳；人在半空，腳也在半空
-        if (low) { if (w.air > 0.12) continue; for (const q of [s.a, s.b]) q[1] -= 0.44 * SCALE * w.size; }
+        if (low) { if (w.air > 0.12) continue; const [x, z] = w.forward, k = SCALE * w.size; for (const q of [s.a, s.b]) q[1] -= 0.44 * k; s.b[0] += x * 0.28 * k; s.b[2] += z * 0.28 * k; }   // 連往前伸的前腳也算
         const head = segments(a, b, s.head, s.head), body = segments(a, b, s.a, s.b);
         const top = !low && head.d < 0.27;
         if (!top && body.d > 0.37) continue;
@@ -224,7 +224,7 @@ export class Arena {
     w.spite = Math.max(0, w.spite - dt); w.grudge = Math.max(0, w.grudge - dt * 0.12); w.mull -= dt;
     const now = w.prey ? this.allies.find((m) => m.id === w.prey) : undefined; if (w.prey && !now?.up) { w.prey = 0; w.spite = 0; }
     if (w.attacking || w.spite > 0 || w.mull > 0) return; w.mull = 0.7;
-    const on = (id: number): number => this.wolves.filter((q) => q !== w && q.alive && q.prey === id).length * 0.5, far = (q: V3): number => Math.hypot(q[0] - w.pos[0], q[2] - w.pos[2]) * 0.07, keep = (id: number): number => (w.prey === id ? 0.3 : 0);
+    const on = (id: number): number => this.wolves.filter((q) => q !== w && q.alive && q.prey === id).length * 0.42, far = (q: V3): number => Math.hypot(q[0] - w.pos[0], q[2] - w.pos[2]) * 0.07, keep = (id: number): number => (w.prey === id ? 0.3 : 0);
     let best = 0, top = this.over ? -99 : 1 + w.grudge - far(this.player.pos) - on(0) + keep(0);
     for (const m of this.allies) { if (!m.up) continue; const v = drawOf(m) - far(m.pos) - on(m.id) + keep(m.id); if (v > top) { top = v; best = m.id; } }
     w.prey = best;

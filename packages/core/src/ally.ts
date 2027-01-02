@@ -15,7 +15,7 @@ export const TACTICS: Record<Tactic, { hp: number; damage: number; /** 兩次出
   guard: { hp: 120, damage: 9, rest: [3.2, 4.4], draw: 0.95, block: 0.9, slip: 0, stand: 1.9 },
   flank: { hp: 90, damage: 11, rest: [2.5, 3.6], draw: 0.45, block: 0, slip: 0.66, stand: 1.8 },
   lure: { hp: 90, damage: 7, rest: [4, 5.4], draw: 1.1, block: 0, slip: 0.86, stand: 3.4 },
-  calm: { hp: 100, damage: 7, rest: [4.4, 6], draw: 0.3, block: 0.6, slip: 0.2, stand: 2.4 },
+  calm: { hp: 100, damage: 7, rest: [4.4, 6], draw: 0.05, block: 0.6, slip: 0.2, stand: 2.4 },
 };
 /** 換手的時間。call 夠長，第一次看到的人也來得及；react 是他看到你收不了招、衝上來要多久。 */
 export const RELAY = { call: 1.9, every: 11, react: 0.16, cover: 0.34, hold: 1.7, again: 5, range: 8, lift: 1.4, reel: 1.9 };
@@ -89,7 +89,7 @@ export class Ally {
       case 'post': {
         const fallen = this.hold <= 0 && !foes.some((q) => q.prey === this.id && q.attacking) ? s.mates.find((m) => m !== this && !m.up && Math.hypot(m.pos[0] - this.pos[0], m.pos[2] - this.pos[2]) < (this.style === 'calm' ? 9 : 4)) : undefined;
         if (fallen && (this.style === 'calm' || !busy)) { gx = fallen.pos[0]; gz = fallen.pos[2]; pace = 4; look = fallen.pos; if (Math.hypot(gx - this.pos[0], gz - this.pos[2]) < 1.3) this.to('help'); break; }
-        if (w) { const at = this.post(w, p); gx = at[0]; gz = at[1]; pace = 4.1; look = w.pos; }
+        if (w) { const at = this.post(w, p); gx = at[0]; gz = at[1]; pace = this.style === 'flank' ? 4.8 : 4.1; look = w.pos; }
         else if (s.giant) { const dx = this.pos[0] - s.giant.pos[0], dz = this.pos[2] - s.giant.pos[2], d = Math.hypot(dx, dz) || 1, r = s.giant.open ? 2.9 : 7.5; gx = s.giant.pos[0] + (dx / d) * r; gz = s.giant.pos[2] + (dz / d) * r; pace = 4.3; look = s.giant.pos; if (s.giant.open && Math.abs(d - r) < 0.7 && this.wait <= 0) { this.to('swing'); this.strike('down', false); } }
         else { // 沒事的時候跟在你斜後方，不擋路
           const a = p.yaw + (this.id % 2 ? 0.75 : -0.75), d = Math.hypot(p.pos[0] - this.pos[0], p.pos[2] - this.pos[2]); gx = p.pos[0] + Math.sin(a) * 2.4; gz = p.pos[2] + Math.cos(a) * 2.4; const far = Math.hypot(gx - this.pos[0], gz - this.pos[2]); pace = this.led || d > 45 || far < 0.5 ? 0 : clamp(far * 1.4, 0, 6.2); }
@@ -133,7 +133,7 @@ export class Ally {
   /** 要對付哪一隻：擋的人找你沒在看的，繞的人找正對著你的，引的人找還沒被引走的。 */
   private pick(p: Player, foes: readonly Wolf[]): Wolf | null {
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); let best: Wolf | null = null, top = -99;
-    for (const w of foes) { const x = w.pos[0] - p.pos[0], z = w.pos[2] - p.pos[2], d = Math.hypot(x, z) || 1, front = (x * fx + z * fz) / d, mine = w.prey === this.id ? 1 : 0; const v = this.style === 'flank' ? front + (w.prey === 0 ? 0.6 : 0) + mine * 0.5 : this.style === 'guard' ? -front * 0.8 + (w.prey === 0 ? 0.8 : 0) + mine * 0.7 - d * 0.05 : this.style === 'lure' ? -front + mine * 1.2 : -d * 0.2 + mine; if (v > top) { top = v; best = w; } }
+    for (const w of foes) { const x = w.pos[0] - p.pos[0], z = w.pos[2] - p.pos[2], d = Math.hypot(x, z) || 1, front = (x * fx + z * fz) / d, mine = w.prey === this.id ? 1 : 0; const v = this.style === 'flank' ? front + (w.prey === 0 ? 0.6 : 0) + mine * 0.5 : this.style === 'guard' ? -front * 0.8 + (w.prey === 0 ? 0.8 : 0) + mine * 0.7 - d * 0.05 : this.style === 'lure' ? -front + mine * (this.taunt > 1 ? 1.2 : -1.2) : -d * 0.2 + mine; if (v > top) { top = v; best = w; } }
     return best;
   }
   /** 該站在哪裡。 */
@@ -141,7 +141,7 @@ export class Ally {
     const k = TACTICS[this.style], dx = p.pos[0] - w.pos[0], dz = p.pos[2] - w.pos[2], d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (this.hold > 0) return [w.pos[0] + ux * 1.5, w.pos[2] + uz * 1.5];
     if (this.style === 'guard') return [w.pos[0] + ux * k.stand - uz * this.side * 0.9, w.pos[2] + uz * k.stand + ux * this.side * 0.9];
-    if (this.style === 'flank') { const [fx, fz] = w.forward, near = this.wait < 0.6 ? k.stand : 2.9; return [w.pos[0] - fx * near * 0.8 - fz * this.side * near * 0.6, w.pos[2] - fz * near * 0.8 + fx * this.side * near * 0.6]; }
+    if (this.style === 'flank') { const [fx, fz] = w.forward, near = this.wait < 0.6 ? k.stand : 2.6, lat = (this.pos[2] - w.pos[2]) * fx - (this.pos[0] - w.pos[0]) * fz; if (Math.abs(lat) > 0.3) this.side = Math.sign(lat); return [w.pos[0] - fx * near * 0.8 - fz * this.side * near * 0.6, w.pos[2] - fz * near * 0.8 + fx * this.side * near * 0.6]; }
     if (this.style === 'lure') return [w.pos[0] - ux * k.stand, w.pos[2] - uz * k.stand];
     return [p.pos[0] + ux * 1.1 - uz * this.side * 1.7, p.pos[2] + uz * 1.1 + ux * this.side * 1.7];
   }
