@@ -1,38 +1,49 @@
-import { beyond, biome, CAPS, canal, DRAFTS, GROVE, land, march, noise, RING, ROOTS, SHAPES, SHROOMS, SIZE, spanned, TOWER, trail, WATER, wellAt, wild, type Shape, type Tree } from '@hengmu/core';
+import { beyond, biome, type Biome, CAPS, CARDS, canal, DRAFTS, GROVE, land, landAt, march, meadowy, noise, plot, RING, ROOTS, SHAPES, SHROOMS, SIZE, spanned, TOWER, trail, WATER, wellAt, wild, type Shape, type Tree, WILDS, type Wilds } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ground as soil, many, water } from '../look.ts';
+import { many, toon, water } from '../look.ts';
 import { crossings } from './crossview.ts';
+import { blade, FLORA, type Flora, spotAt } from './flora.ts';
 import { shape } from './gear.ts';
+import { GUST, landGround, lay } from './landground.ts';
+import { CUTS, type RockForm, ROCKS } from './landtrees.ts';
 import { mix, type Mason, type V } from './masonry.ts';
 
 const C = 60, X0 = -440, Z0 = -580, N = 18, TAU = Math.PI * 2;
 /** 近處到遠處三級：每邊幾格、看多遠。 */
 const LEVEL = [{ n: 40, far: 78 }, { n: 16, far: 215 }, { n: 6, far: 1e9 }];
 const col = (c: string) => new THREE.Color(c);
-const P = { meadow: [col('#b3904a'), col('#94894a')], forest: [col('#5f7436'), col('#46602f')], marsh: [col('#6f8450'), col('#557060')], high: [col('#b08a5c'), col('#9a7a58')], trail: col('#c2a06a'), cliff: [col('#8a6450'), col('#6a4c44'), col('#a87c5c')], rim: col('#a89a94'), mud: col('#6a5a48'), sand: col('#a8905e') } as const;
-const T = new THREE.Color();
-/** 這一點的地表顏色。 */
-export function tint(x: number, z: number, h: number, slope: number, out: THREE.Color): THREE.Color {
-  const b = biome(x, z), q = 0.5 + 0.5 * noise(x / 26 + 3, z / 26), g = 0.5 + 0.5 * noise(x / 7, z / 7 + 8);
-  out.copy(P.meadow[0]).lerp(P.meadow[1], q * 0.8 + g * 0.2);
-  if (b.forest > 0) out.lerp(T.copy(P.forest[0]).lerp(P.forest[1], g), b.forest);
-  if (b.marsh > 0) out.lerp(T.copy(P.marsh[0]).lerp(P.marsh[1], q), b.marsh);
-  if (b.high > 0) out.lerp(T.copy(P.high[0]).lerp(P.high[1], g), b.high);
-  if (h < WATER + 0.7) out.lerp(h < WATER + 0.1 ? P.mud : P.sand, THREE.MathUtils.smoothstep(WATER + 0.7 - h, 0, 0.5) * 0.8);
-  const t = trail(x, z), path = t < 3 && !spanned(x, z) ? 1 - THREE.MathUtils.smoothstep(t + 0.7 * noise(x / 2.2, z / 2.2), 0.9, 2.4) : 0; if (path) out.lerp(P.trail, path * 0.85);
-  const mm = march(x, z); if (mm < 11) out.lerp(P.trail, (1 - THREE.MathUtils.smoothstep(mm + 2.2 * noise(x / 4, z / 4), 5, 10)) * 0.5);
+const P = { trail: col('#c2a06a'), rim: col('#a89a94'), sand: col('#a8905e') } as const;
+/** 身分證上的顏色先換成算得動的。 */
+const HUE = Object.fromEntries(WILDS.map((l) => { const g = CARDS[l].ground; return [l, { flat: g.flat.map(([a, b]) => [col(a), col(b)] as const), steep: g.steep.map(col), wet: col(g.wet) }]; })) as unknown as Record<Wilds, { flat: (readonly [THREE.Color, THREE.Color])[]; steep: THREE.Color[]; wet: THREE.Color }>;
+/** 小路用當地的土：草原是踩白的，密林是落葉色，髓道山是磨亮的心材。 */
+const PATH: Record<Wilds, THREE.Color> = { meadow: P.trail, forest: col('#8a6a42'), marsh: col('#857a62'), high: col('#e0b48c'), ruin: col('#b8b8ac'), pith: col('#94707c'), curl: col('#a88470'), honey: col('#f0c070') };
+/** 年輪壁四面的底色：北偏紫灰、東偏暖、南潮濕偏藍、西偏綠。 */
+const SIDE = [col('#a0929c'), col('#c0a086'), col('#8c949c'), col('#9c9c80')];
+const OTHERS = ['forest', 'marsh', 'high', 'ruin', 'pith', 'curl', 'honey'] as const;
+const T = new THREE.Color(), U = new THREE.Color(), K = new THREE.Color();
+/** 這一點的地表顏色。how 有給的話，順便記下地貌與小路，讓地面材質畫花樣。 */
+export function tint(x: number, z: number, h: number, slope: number, out: THREE.Color, how?: { b: Biome; path: number }): THREE.Color {
+  const b = biome(x, z), q = 0.5 + 0.5 * noise(x / 26 + 3, z / 26), g = 0.5 + 0.5 * noise(x / 7, z / 7 + 8), n = plot(x, z), v = q * 0.55 + g * 0.45;
+  // 每片地有三種小區塊，交界處混在一起
+  const flat = (l: Wilds, to: THREE.Color) => { const c = HUE[l].flat, [m0, m1] = c[n.i]!; to.copy(m0).lerp(m1, v); if (n.k < 1) { K.copy(c[0]![0]).lerp(c[1]![0], 0.34).lerp(c[2]![1], 0.33); to.lerp(K, (1 - n.k) * 0.6); } return to; };
+  flat('meadow', out); let way = P.trail; const cliff: [THREE.Color[], number][] = [[HUE.meadow.steep, 1]];
+  for (const l of OTHERS) { const w = b[l]; if (w > 0) { out.lerp(flat(l, T), w); cliff.push([HUE[l].steep, w]); if (w > 0.5) way = PATH[l]; } }
+  if (h < WATER + 0.7) { const mud = HUE[landAt(x, z) as Wilds]?.wet ?? P.sand; out.lerp(h < WATER + 0.1 ? T.copy(mud).multiplyScalar(0.8) : mud, THREE.MathUtils.smoothstep(WATER + 0.7 - h, 0, 0.5) * 0.8); }
+  const t = trail(x, z), path = t < 3 && !spanned(x, z) ? 1 - THREE.MathUtils.smoothstep(t + 0.7 * noise(x / 2.2, z / 2.2), 0.9, 2.4) : 0; if (path) out.lerp(way, path * 0.85);
+  const mm = march(x, z); if (mm < 11) out.lerp(P.trail, (1 - THREE.MathUtils.smoothstep(mm + 2.2 * noise(x / 4, z / 4), 5, 10)) * 0.5 * (1 - b.honey * 0.7));
   const s = THREE.MathUtils.smoothstep(slope, 0.72, 1.15) * (1 - 0.8 * path);
-  if (s > 0) { const ring = 0.5 + 0.5 * Math.sin(h * 1.7 + 2.2 * noise(x / 18, z / 18)); out.lerp(T.copy(P.cliff[0]).lerp(ring > 0.5 ? P.cliff[2] : P.cliff[1], Math.abs(ring - 0.5) * 1.5), s); }
-  // 年輪壁越高越淡，看起來才遠
-  const rim = Math.hypot(x - RING.x, z - RING.z); if (rim > RING.r - 30) out.lerp(P.rim, THREE.MathUtils.smoothstep(rim, RING.r - 30, RING.r + 10) * (0.35 + 0.4 * THREE.MathUtils.smoothstep(h, 10, 130)));
-  return out;
+  if (s > 0) { const ring = 0.5 + 0.5 * Math.sin(h * 1.7 + 2.2 * noise(x / 18, z / 18)); for (const [c, w] of cliff) { U.copy(c[0]!).lerp(ring > 0.5 ? c[2]! : c[1]!, Math.abs(ring - 0.5) * 1.5); if (w === 1 && c === HUE.meadow.steep) T.copy(U); else T.lerp(U, w); } out.lerp(T, s); }
+  // 年輪壁越高越淡，看起來才遠；四面的底色不同
+  const dx = x - RING.x, dz = z - RING.z, rim = Math.hypot(dx, dz); if (rim > RING.r - 30) { const e = dx / rim, d = dz / rim; T.setRGB(0, 0, 0); const side = [Math.max(0, -d) ** 2, Math.max(0, e) ** 2, Math.max(0, d) ** 2, Math.max(0, -e) ** 2]; side.forEach((w, i) => T.add(U.copy(SIDE[i]!).multiplyScalar(w))); out.lerp(T, THREE.MathUtils.smoothstep(rim, RING.r - 30, RING.r + 10) * (0.4 + 0.4 * THREE.MathUtils.smoothstep(h, 10, 130))); }
+  // 花樣到壁腳為止，不爬上年輪壁
+  if (how) { how.b = b; how.path = Math.max(path, 1.25 * THREE.MathUtils.smoothstep(rim, RING.r - 34, RING.r - 12)); } return out;
 }
 
 /** 最粗的那一級也要看得出輪廓：平地每邊 6 格，丘與崖 12 格，又細又陡的石柱 24 格。 */
 const FINE = [6, 12, 24];
 interface Chunk { i: number; j: number; x: number; z: number; id: number; mesh: THREE.Mesh | null; level: number; /** 最粗那一級的高度表。 */ n: number; h: Float32Array }
-interface Layer { mesh: THREE.InstancedMesh[]; cell: number; near: number; far: number; max: number; low: boolean; cache: Map<number, Bit | null>; make(i: number, j: number): Bit | null; last: THREE.Vector3 }
+interface Layer { /** 只在這片地附近才算；空著就是到處都有。 */ land: Wilds | null; mesh: THREE.InstancedMesh[]; cell: number; near: number; far: number; max: number; low: boolean; cache: Map<number, Bit | null>; make(i: number, j: number): Bit | null; last: THREE.Vector3 }
 interface Bit { m: THREE.Matrix4; c: THREE.Color; x: number; y: number; z: number; k: number }
 
 /** 城外的世界：地形、水、巨根、蕈傘、樹林、草與氣流。遠處用粗略的形狀，走近才換成細的。 */
@@ -40,7 +51,7 @@ export class WildView {
   readonly root = new THREE.Group();
   private readonly chunks: Chunk[] = [];
   private coarse!: THREE.BatchedMesh;
-  private readonly mat = soil();
+  private readonly mat: THREE.MeshToonMaterial;
   private readonly trees: { kind: string; list: Tree[]; near: THREE.InstancedMesh[]; mid: THREE.InstancedMesh[]; far: THREE.InstancedMesh }[] = [];
   private readonly layers: Layer[] = [];
   private readonly leaves: THREE.InstancedMesh;
@@ -48,7 +59,7 @@ export class WildView {
   private readonly treeAt = new THREE.Vector3(1e9, 0, 0);
   private t = 0;
   constructor(parent: THREE.Object3D, sets: GLTF[], private readonly low: boolean) {
-    parent.add(this.root); this.root.add(this.stuff);
+    this.mat = landGround(low); parent.add(this.root); this.root.add(this.stuff);
     this.land(); this.lake(); this.roots(); this.solids(); this.stuff.add(crossings(low)); this.tower(); this.woods(sets); this.meadow();
     const leaf = shape((m) => { const q: V[] = [[0, 0, -0.16], [0.07, 0.02, 0], [0, 0, 0.2], [-0.07, 0.02, 0]]; m.face(q, '#ffffff'); m.face([...q].reverse(), '#ffffff'); }, 1, false).children[0] as THREE.Mesh;
     this.leaves = new THREE.InstancedMesh(leaf.geometry, many.glow, low ? 120 : 320); this.leaves.frustumCulled = false; this.leaves.count = 0;
@@ -57,19 +68,19 @@ export class WildView {
 
   // ---- 地形 ----
   private geometry(cx: number, cz: number, level: number, n = LEVEL[level]!.n): THREE.BufferGeometry {
-    const s = C / n, W = n + 3, h = new Float32Array(W * W), p: number[] = [], nn: number[] = [], c: number[] = [], lo: number[] = [], ix: number[] = [], skirt = [1.2, 3, 9][level]!;
+    const s = C / n, W = n + 3, h = new Float32Array(W * W), p: number[] = [], nn: number[] = [], c: number[] = [], lo: number[] = [], la: number[] = [], how = { b: biome(cx, cz), path: 0 }, ix: number[] = [], skirt = [1.2, 3, 9][level]!;
     const at = (x: number, z: number) => { if (beyond(x, z) > 0) return level === 2 ? (wellAt(x, z, 1)?.y ?? wild(x, z)) : wild(x, z); const d = Math.min(x - SIZE.x0 + 1, SIZE.x1 + 1 - x, z - SIZE.z0 + 1, SIZE.z1 + 1 - z); return d > 3 ? -9 : land(x, z) - 0.35 - (Math.abs(x - canal(z)) < 9 ? 5 : 0); };
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) h[j * W + i] = at(cx + (i - 1) * s, cz + (j - 1) * s);
     const o = new THREE.Color(), put = (i: number, j: number, drop: number) => {
       const k = (j + 1) * W + i + 1, x = cx + i * s, z = cz + j * s, gx = (h[k + 1]! - h[k - 1]!) / (2 * s), gz = (h[k + W]! - h[k - W]!) / (2 * s), l = Math.hypot(gx, 1, gz);
-      p.push(x, h[k]! - drop, z); nn.push(-gx / l, 1 / l, -gz / l); tint(x, z, h[k]!, Math.hypot(gx, gz), o); c.push(o.r, o.g, o.b); lo.push(THREE.MathUtils.clamp(-0.7 * noise(x / 8, z / 8 + 3) - 0.5 * noise(x / 31 + 9, z / 31), -1, 1));
+      p.push(x, h[k]! - drop, z); nn.push(-gx / l, 1 / l, -gz / l); tint(x, z, h[k]!, Math.hypot(gx, gz), o, how); lay(how.b, meadowy(how.b), how.path, la); c.push(o.r, o.g, o.b); lo.push(THREE.MathUtils.clamp(-0.7 * noise(x / 8, z / 8 + 3) - 0.5 * noise(x / 31 + 9, z / 31), -1, 1));
     };
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) put(i, j, 0);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; if ((i + j) % 2) ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); else ix.push(a, a + n + 1, a + n + 2, a, a + n + 2, a + 1); }
     // 裙邊：遮住不同精細度之間的縫
     const edge = (f: (k: number) => [number, number], flip: boolean) => { const b = p.length / 3; for (let k = 0; k <= n; k++) { const [i, j] = f(k); put(i, j, 0); put(i, j, skirt); } for (let k = 0; k < n; k++) { const a = b + k * 2; if (flip) ix.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); else ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } };
     edge((k) => [k, 0], true); edge((k) => [k, n], false); edge((k) => [0, k], false); edge((k) => [n, k], true);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('hollow', new THREE.Float32BufferAttribute(lo, 1)); g.setIndex(ix); if (level === 2) g.userData.h = h;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('hollow', new THREE.Float32BufferAttribute(lo, 1)); for (const [n9, o9] of [['landA', 0], ['landB', 4]] as const) { const q = new Uint8Array((la.length / 8) * 4); for (let i = 0; i < la.length / 8; i++) for (let k = 0; k < 4; k++) q[i * 4 + k] = la[i * 8 + o9 + k]!; g.setAttribute(n9, new THREE.BufferAttribute(q, 4, true)); } g.setIndex(ix); if (level === 2) g.userData.h = h;
     return g;
   }
   private land(): void {
@@ -155,14 +166,21 @@ export class WildView {
       for (const s of SHAPES) if (s.kind === 'pillar') this.pillar(m, s);
     }, 71, true);
     for (const o of g.children) o.castShadow = o.name !== 'ink' && !this.low; this.stuff.add(g);
-    const rocks = SHAPES.filter((s) => s.kind === 'rock'), geo = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = geo.getAttribute('position'), cc = new Float32Array(p.count * 3);
+    // 石頭的長相跟著地走：草原與密林是圓的、高地是一層一層的、遺跡是切過的、蜜階是滴成的、捲皮谷是樹瘤
+    const rocks = SHAPES.filter((s) => s.kind === 'rock').map((s) => { const l = landAt(s.a[0], s.a[2]); return { s, land: (l === 'deep' ? 'meadow' : l) as Wilds }; }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(0, 1, 0), hue = new THREE.Color();
+    for (const form of Object.keys(ROCKS) as RockForm[]) {
+      const list = rocks.filter((r) => CARDS[r.land].rock.form === form); if (!list.length) continue;
+      const geo = form === 'round' ? this.boulder() : (shape(ROCKS[form], 3, false).children[0] as THREE.Mesh).geometry, inst = new THREE.InstancedMesh(geo, many.toon, list.length); inst.userData.list = list; inst.name = `rock-${form}`;
+      list.forEach((r, i) => inst.setColorAt(i, hue.set(mix(...CARDS[r.land].rock.hue, (i * 0.37) % 1)))); inst.castShadow = inst.receiveShadow = true; inst.frustumCulled = false; this.stuff.add(inst); this.rocks.push(inst);
+    }
+    this.settle = () => { this.seat = false; for (const inst of this.rocks) { (inst.userData.list as typeof rocks).forEach(({ s }, i) => inst.setMatrixAt(i, M.compose(new THREE.Vector3(s.a[0], s.a[1] + this.sunk(s.a[0], s.a[2]), s.a[2]), Q.setFromAxisAngle(A, (s.a[0] + s.a[2]) * 2.4), new THREE.Vector3(s.ra, s.ra * s.flat!, s.ra)))); inst.instanceMatrix.needsUpdate = true; } }; this.settle();
+  }
+  /** 圓石：頂上偏青，像長了一層薄苔。 */
+  private boulder(): THREE.BufferGeometry {
+    const geo = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = geo.getAttribute('position'), cc = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { const k = 1 + 0.1 * Math.sin(p.getX(i) * 5 + p.getY(i) * 7) * Math.cos(p.getZ(i) * 6); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
-    for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, c = col(y > 0.45 ? '#9a9a5c' : i % 2 ? '#a08c7c' : '#8a7870'); for (let k = 0; k < 3; k++) cc.set([c.r, c.g, c.b], (i + k) * 3); }
-    geo.setAttribute('color', new THREE.BufferAttribute(cc, 3)); geo.deleteAttribute('uv'); geo.computeVertexNormals(); geo.setIndex(Array.from({ length: p.count }, (_, i) => i));
-    const inst = new THREE.InstancedMesh(geo, many.toon, rocks.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(0, 1, 0);
-    this.rocks = inst;
-    this.settle = () => { this.seat = false; rocks.forEach((s, i) => inst.setMatrixAt(i, M.compose(new THREE.Vector3(s.a[0], s.a[1] + this.sunk(s.a[0], s.a[2]), s.a[2]), Q.setFromAxisAngle(A, i * 2.4), new THREE.Vector3(s.ra, s.ra * s.flat!, s.ra)))); inst.instanceMatrix.needsUpdate = true; }; this.settle();
-    inst.castShadow = inst.receiveShadow = true; inst.frustumCulled = false; this.stuff.add(inst);
+    for (let i = 0; i < p.count; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, c = y > 0.45 ? [0.86, 1.04, 0.6] : i % 2 ? [1, 1, 1] : [0.86, 0.85, 0.88]; for (let k = 0; k < 3; k++) cc.set(c, (i + k) * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(cc, 3)); geo.deleteAttribute('uv'); geo.computeVertexNormals(); geo.setIndex(Array.from({ length: p.count }, (_, i) => i)); return geo;
   }
   private pillar(m: Mason, s: Shape): void {
     const a = new THREE.Vector3(...s.a), b = new THREE.Vector3(...s.b), d = b.clone().sub(a), l = d.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), e = new THREE.Euler().setFromQuaternion(q, 'YXZ'), n = Math.max(1, Math.round(l / 1.5));
@@ -184,12 +202,18 @@ export class WildView {
   private woods(sets: GLTF[]): void {
     const kinds = [...new Set(GROVE.map((t) => t.kind))], cap = this.low ? [0, 46, 420] : [26, 190, 1100];
     for (const kind of kinds) {
-      const list = GROVE.filter((t) => t.kind === kind), parts = (lod: number, max: number, shadow: boolean) => { const out: THREE.InstancedMesh[] = [], node = sets[Math.min(lod, sets.length - 1)]!.scene.getObjectByName(kind); node?.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh || (me.material as THREE.Material).name !== 'toon') return; const m = new THREE.InstancedMesh(me.geometry, many.toon, Math.max(1, max)); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3).fill(1), 3); this.stuff.add(m); out.push(m); }); return out; };
+      const list = GROVE.filter((t) => t.kind === kind), cut = CUTS[kind]; if (cut) { this.carve(kind, list, cut, cap[2]!); continue; }
+      const parts = (lod: number, max: number, shadow: boolean) => { const out: THREE.InstancedMesh[] = [], node = sets[Math.min(lod, sets.length - 1)]!.scene.getObjectByName(kind); node?.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh || (me.material as THREE.Material).name !== 'toon') return; const m = new THREE.InstancedMesh(me.geometry, many.toon, Math.max(1, max)); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3).fill(1), 3); this.stuff.add(m); out.push(m); }); return out; };
       const hue = { tree: ['#8fa044', '#6f8a3c'], pine: ['#4f7048', '#3f5f48'], maple: ['#d8803a', '#c05a30'], willow: ['#8fa850', '#748f42'], poplar: ['#a8b84a', '#8fa044'], birch: ['#dcc058', '#b8b04a'], blossom: ['#f4cdd0', '#eab4c0'] }[kind] ?? ['#8fa044', '#6f8a3c'];
       const puff = shape((m) => { m.lathe([[0.3, -0.3], [0.16, 3]], '#6a5040', 4); if (kind === 'pine') m.lathe([[1.7, 1.3], [1.0, 3.2], [0.001, 6.4]], (i, j) => hue[(i + j) % 2]!, 6); else if (kind === 'poplar') m.lathe([[0.3, 1.4], [0.85, 3.4], [0.6, 6], [0.001, 7.8]], (i, j) => hue[(i + j) % 2]!, 6); else m.lathe([[0.5, 2.5], [2.1, 3.3], [2.0, 4.5], [0.9, 5.8], [0.001, 6]], (i, j) => hue[(i + j) % 2]!, 7); }, 2, false).children[0] as THREE.Mesh;
       const far = new THREE.InstancedMesh(puff.geometry, many.toon, cap[2]!); far.frustumCulled = false; far.count = 0; this.stuff.add(far);
       this.trees.push({ kind, list, near: this.low ? [] : parts(0, cap[0]!, true), mid: parts(1, cap[1]!, !this.low), far });
     }
+  }
+  /** 用程式捏的樹：近處一種細的，遠處一種只剩輪廓的。 */
+  private carve(kind: string, list: Tree[], cut: { full(m: Mason): void; far(m: Mason): void }, cap: number): void {
+    const put = (make: (m: Mason) => void, max: number, shadow: boolean) => shape(make, 6, false).children.map((o) => { const me = o as THREE.Mesh, m = new THREE.InstancedMesh(me.geometry, me.material as THREE.Material, Math.max(1, max)); m.castShadow = shadow && me.material === many.toon; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; if (me.material === many.toon) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3).fill(1), 3); m.name = `tree-${kind}`; this.stuff.add(m); return m; });
+    this.trees.push({ kind, list, near: [], mid: put(cut.full, Math.min(list.length, this.low ? 30 : 90), !this.low), far: put(cut.far, Math.min(list.length, cap), false)[0]! });
   }
   private grove(eye: THREE.Vector3, yaw: number): void {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -200,35 +224,29 @@ export class WildView {
         const front = ((q.x - eye.x) * fx + (q.z - eye.z) * fz) / (d || 1) > -0.25 || d < 26; if (!front) continue;
         M.compose(p.set(q.x, q.y + (d > 120 ? this.sunk(q.x, q.z) : 0), q.z), Q.setFromAxisAngle(A, (q.yaw * Math.PI) / 180), s.setScalar(q.s)); c.setHSL([0.07, 0.11, 0.2, 0.03][Math.floor(q.tint * 3.99)]!, 0.3 + q.tint * 0.25, 0.8 + ((q.tint * 7.3) % 1) * 0.18);
         if (!this.indoors && t.near.length && d < 18 + q.s * 5 && a < t.near[0]!.instanceMatrix.count) { for (const m of t.near) { m.setMatrixAt(a, M); m.setColorAt(a, c); } a++; }
-        else if (!this.indoors && t.mid.length && d < (this.low ? 46 : 74 + q.s * 9) && b < t.mid[0]!.instanceMatrix.count) { for (const m of t.mid) { m.setMatrixAt(b, M); m.setColorAt(b, c); } b++; }
+        else if (!this.indoors && t.mid.length && d < (this.low ? 46 : 74 + q.s * 9) && b < t.mid[0]!.instanceMatrix.count) { for (const m of t.mid) { m.setMatrixAt(b, M); if (m.instanceColor) m.setColorAt(b, c); } b++; }
         else if (f < t.far.instanceMatrix.count) t.far.setMatrixAt(f++, M);
       }
       for (const [l, n] of [[t.near, a], [t.mid, b], [[t.far], f]] as const) for (const m of l) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }
   }
 
-  // ---- 草叢、花、蕨、蘆葦與夜光菇 ----
-  private layer(cell: number, far: number, max: number, make: (m: Mason) => void, grow: (x: number, z: number, h: (k: number) => number) => { s: number; c: string; y?: number } | null, glow = false): void {
-    const g = shape(make, 9, false); for (const o of g.children) { const n = (o as THREE.Mesh).geometry.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.25, 1, n.getZ(i) * 0.25); }
-    const mesh = g.children.map((o) => { const me = o as THREE.Mesh, m = new THREE.InstancedMesh(me.geometry, me.material as THREE.Material, max); m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); this.stuff.add(m); return m; });
-    void glow;
-    this.layers.push({ mesh, cell, near: 0, far, max, low: this.low, cache: new Map(), last: new THREE.Vector3(1e9, 0, 0), make: (i, j) => {
+  // ---- 草叢、花與各地專屬的植物 ----
+  private layer(o: { land: Wilds | null; cell: number; far: number; max: number; solid?: boolean; gust?: boolean }, make: (m: Mason) => void, grow: (x: number, z: number, h: (k: number) => number) => { s: number; c: string; y?: number; yaw?: number; tall?: number } | null, name = 'reed'): void {
+    const { cell, far, max } = o, g = shape(make, 9, false); if (!o.solid) for (const q of g.children) { const n = (q as THREE.Mesh).geometry.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.25, 1, n.getZ(i) * 0.25); }
+    const mesh = g.children.map((q) => { const me = q as THREE.Mesh, m = new THREE.InstancedMesh(me.geometry, o.gust ? this.gusty() : me.material as THREE.Material, max); m.name = name; m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); this.stuff.add(m); return m; });
+    this.layers.push({ land: o.land, mesh, cell, near: 0, far, max, low: this.low, cache: new Map(), last: new THREE.Vector3(1e9, 0, 0), make: (i, j) => {
       const h = (k: number) => { const s = Math.sin(i * 91.7 + j * 271.3 + k * 53.1 + cell * 17) * 43758.5453; return s - Math.floor(s); }, x = (i + h(1)) * cell, z = (j + h(2)) * cell;
       if (beyond(x, z) < 2) return null;
       const q = grow(x, z, h); if (!q) return null;
-      const y = q.y ?? wild(x, z); return { x, y, z, k: 1, c: new THREE.Color(q.c), m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h(7) * TAU), new THREE.Vector3(q.s, q.s * (0.8 + 0.4 * h(8)), q.s)) };
+      const y = q.y ?? wild(x, z); return { x, y, z, k: 1, c: new THREE.Color(q.c), m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.yaw ?? h(7) * TAU), new THREE.Vector3(q.s, q.s * (q.tall ?? 0.8 + 0.4 * h(8)), q.s)) };
     } });
   }
+  /** 草浪用的材質：和地面同一條式子，風推過去時草與地一起變亮。 */
+  private gusty(): THREE.Material { const m = toon(undefined, `{ float gust = ${GUST.replaceAll('TIME', 'uClock')}; diffuseColor.rgb *= 0.9 + 0.32 * gust; }`); m.customProgramCacheKey = () => 'gust'; return m; }
   private meadow(): void {
-    const k = this.low ? 0.5 : 1, blade = (m: Mason, n: number, h: number, w: number, r: number, lean: number) => { for (let i = 0; i < n; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.5) / n), x = Math.cos(a) * d, z = Math.sin(a) * d, c = Math.cos(a * 3) * w, s = Math.sin(a * 3) * w, t = h * (0.65 + 0.35 * m.r.next()), tri: V[] = [[x - c, -0.05, z - s], [x + c, -0.05, z + s], [x + Math.cos(a) * lean * t, t, z + Math.sin(a) * lean * t]], q = mix('#c8c8c8', '#ffffff', m.r.next()); m.face(tri, q, 0, 'toon', [0, 0, 0.75]); m.face([...tri].reverse(), q, 0, 'toon', [0.75, 0, 0]); } };
-    const dry = (x: number, z: number) => { const y = wild(x, z); return y > WATER + 0.15 && Math.hypot(wild(x + 0.8, z) - y, wild(x, z + 0.8) - y) < 0.72 ? y : null; };
-    // 高草叢
-    this.layer(1.35, 54 * k, this.low ? 900 : 4200, (m) => blade(m, 9, 0.62, 0.028, 0.34, 0.45), (x, z, h) => { const b = biome(x, z), y = dry(x, z); if (y === null || trail(x, z) < 1.9) return null; const p = b.forest > 0.5 ? 0.34 : b.high > 0.5 ? 0.32 : b.marsh > 0.5 ? 0.6 : 0.45 + 0.5 * (0.5 + 0.5 * noise(x / 15, z / 15)); if (h(3) > p) return null; return { s: 0.7 + 0.9 * h(4) * (b.high > 0.5 ? 0.6 : 1), c: b.forest > 0.5 ? mix('#7f9444', '#5f7a38', h(5)) : b.high > 0.5 ? mix('#c8a468', '#a88a58', h(5)) : b.marsh > 0.5 ? mix('#8fa060', '#6f8a5a', h(5)) : mix('#d8b648', '#a8a044', h(5) * 0.8), y }; });
-    // 花
-    this.layer(3.1, 44 * k, this.low ? 120 : 420, (m) => { for (let i = 0; i < 6; i++) { const a = i * 2.4, d = 0.12 + (i % 3) * 0.1, x = Math.cos(a) * d, z = Math.sin(a) * d, t = 0.24 + (i % 4) * 0.07; m.tube([[x, 0, z], [x * 1.2, t, z * 1.2]], 0.008, '#7a8a4a', 3); m.at(x * 1.2, t, z * 1.2, () => m.lathe([[0.001, -0.03], [0.055, 0.015], [0.03, 0.04], [0.001, 0.03]], '#ffffff', 6)); } }, (x, z, h) => { const b = biome(x, z), y = dry(x, z), patch = noise(x / 19 + 60, z / 19); if (y === null || b.high > 0.5 || h(3) > 0.5 || patch < 0.12 || trail(x, z) < 1.5) return null; return { s: 0.9 + 0.7 * h(4), c: b.forest > 0.5 ? '#c8d8f0' : ['#f0b8c4', '#f4e6c0', '#e8743a', '#b8a0d8', '#f0c83c'][Math.floor((noise(x / 50, z / 50 + 9) * 0.5 + 0.5) * 4.99)]!, y }; });
-    // 密林的蕨與高地的枯刺、沼澤的蘆葦
-    this.layer(3.7, 58 * k, this.low ? 160 : 620, (m) => { for (let i = 0; i < 9; i++) { const a = i * 0.698, l = 0.75 + (i % 3) * 0.15, c = Math.cos(a), s = Math.sin(a), q: V[] = [[c * 0.04, 0, s * 0.04], [c * l * 0.5 - s * 0.13, 0.38, s * l * 0.5 + c * 0.13], [c * l, 0.2, s * l], [c * l * 0.5 + s * 0.13, 0.38, s * l * 0.5 - c * 0.13]]; m.face(q, '#ffffff', 0.12, 'toon', [0, 0.2, 0.5, 0.2]); m.face([...q].reverse(), '#d8d8d8', 0.1, 'toon', [0.2, 0.5, 0.2, 0]); } }, (x, z, h) => { const b = biome(x, z), y = dry(x, z); if (y === null || b.forest < 0.4 || h(3) > 0.62 || trail(x, z) < 1.8) return null; return { s: 0.8 + 1.3 * h(4), c: mix('#7f9a44', '#4f7038', h(5)), y }; });
-    this.layer(2.6, 60 * k, this.low ? 200 : 700, (m) => {
+    const k = this.low ? 0.5 : 1;
+    this.layer({ land: null, cell: 2.6, far: 60 * k, max: this.low ? 160 : 560 }, (m) => {
       blade(m, 6, 1.9, 0.03, 0.3, 0.14);
       // 每一支穗都長在自己的莖上，擺動量只看高度，風再大也不會分家
       const c = m.parts.toon.c;
@@ -237,13 +255,24 @@ export class WildView {
         m.tube([at(-0.1), at(t * 0.5), at(t), at(t + 0.34)], [0.014, 0.011, 0.009, 0.003], '#b8b878', 3); const o = at(t); m.at(o[0], t - 0.13, o[2], () => m.lathe([[0.001, 0], [r, 0.035], [r, 0.23], [0.001, 0.27]], '#a87048', 6), 0, lz / t, -lx / t);
         for (let i = 0; from + i < c.length / 4; i++) c[(from + i) * 4 + 3] = 1 - 0.42 * Math.max(0, m.parts.toon.p[(p0 + i) * 3 + 1]!) / 1.9;
       }
-    }, (x, z, h) => { const b = biome(x, z), y = wild(x, z), river = Math.abs(x - canal(z)); if (y > WATER + 0.5 || y < WATER - 0.75 || spanned(x, z) || h(3) > (b.marsh > 0.5 ? 0.55 : river < 16 ? 0.4 : 0)) return null; return { s: 0.8 + 0.5 * h(4), c: mix('#a8b060', '#7f9450', h(5)), y }; });
-    // 夜光菇：白天不起眼，晚上連成路
-    this.layer(5.3, 90 * k, this.low ? 90 : 320, (m) => { for (let i = 0; i < 5; i++) { const a = i * 2.4, d = 0.1 + i * 0.07, s = 0.6 + (i % 3) * 0.35; m.at(Math.cos(a) * d, 0, Math.sin(a) * d, () => { m.lathe([[0.022 * s, 0], [0.018 * s, 0.14 * s]], '#eadcc0', 5); m.lathe([[0.075 * s, 0.13 * s], [0.055 * s, 0.17 * s], [0.001, 0.2 * s]], '#ffffff', 8, 1, 1, 'glow'); }); } }, (x, z, h) => { const b = biome(x, z), y = dry(x, z), t = trail(x, z); if (y === null || h(3) > (t > 1.6 && t < 3.4 ? 0.4 : b.forest > 0.5 ? 0.26 : b.marsh > 0.5 ? 0.2 : 0.02)) return null; return { s: 1 + 1.1 * h(4), c: b.marsh > 0.5 ? '#7fe0d0' : b.forest > 0.5 && h(6) > 0.5 ? '#8fd0e8' : '#ffc060', y }; }, true);
+    }, (x, z, h) => { const b = biome(x, z), y = wild(x, z), river = Math.abs(x - canal(z)); if (y > WATER + 0.5 || y < WATER - 0.75 || spanned(x, z) || h(3) > (b.marsh > 0.5 ? 0.34 : river < 16 ? 0.4 : 0)) return null; return { s: 0.8 + 0.5 * h(4), c: mix('#a8b060', '#7f9450', h(5)), y }; });
+    for (const f of FLORA) this.sow(f, this.low ? 0.56 : 1);
+  }
+  private sow(f: Flora, k: number): void {
+    const l = f.land as Wilds;
+    this.layer({ land: l, cell: f.cell, far: f.far * k, max: f.max[this.low ? 1 : 0], solid: f.solid, gust: f.gust }, f.make, (x, z, h) => { const b = biome(x, z), w = l === 'meadow' ? meadowy(b) : b[l]; return w < 0.35 ? null : f.grow(x, z, h, spotAt(x, z, b, Math.min(1, w * 1.4))); }, f.kind);
+  }
+  /** 身邊有哪幾片地：只有這些地的植物需要算。 */
+  private readonly around = new Set<Wilds>(); private readonly asked = new THREE.Vector3(1e9, 0, 0);
+  private survey(eye: THREE.Vector3): void {
+    if (this.asked.distanceToSquared(eye) < 25) return; this.asked.copy(eye); this.around.clear();
+    for (const r of [0, 28, 56, 90]) for (let i = 0; i < (r ? 10 : 1); i++) { const b = biome(eye.x + Math.cos(i * 0.628) * r, eye.z + Math.sin(i * 0.628) * r); if (meadowy(b) > 0.2) this.around.add('meadow'); for (const l of OTHERS) if (b[l] > 0.2) this.around.add(l); }
   }
   private scatter(eye: THREE.Vector3, yaw: number): void {
     const M = new THREE.Matrix4(), S = new THREE.Vector3(), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    this.survey(eye);
     for (const l of this.layers) {
+      if (l.land && !this.around.has(l.land)) { if (l.mesh[0]!.visible || l.last.x < 1e8) { for (const m of l.mesh) m.visible = false; l.last.x = 1e9; } continue; }
       if (l.last.distanceToSquared(eye) < (l.cell * 0.7) ** 2 && Math.abs(Math.atan2(Math.sin(l.near - yaw), Math.cos(l.near - yaw))) < 0.3) continue;
       l.last.copy(eye); l.near = yaw;
       const n = Math.ceil(l.far / l.cell), ci = Math.floor(eye.x / l.cell), cj = Math.floor(eye.z / l.cell); let k = 0;
@@ -270,13 +299,13 @@ export class WildView {
     }
     this.leaves.count = k; this.leaves.visible = k > 0; this.leaves.instanceMatrix.needsUpdate = true; this.leaves.instanceColor!.needsUpdate = true;
   }
-  private rocks!: THREE.InstancedMesh; private settle: () => void = () => {}; private seat = false;
+  private readonly rocks: THREE.InstancedMesh[] = []; private settle: () => void = () => {}; private seat = false;
   /** 人在城裡的平地上：城外只需要遠景。 */
   private indoors = false;
   private frame = 0; private turned = 9;
   update(dt: number, eye: THREE.Vector3, yaw: number, out: number): void {
     this.t += dt; this.frame++;
-    const town = out < 0.01 && eye.y < 15; if (town !== this.indoors) { this.indoors = town; this.treeAt.x = 1e9; this.rocks.visible = !town; for (const g of this.stuff.children) if (g.name === 'lake') g.visible = !town; else if (g instanceof THREE.Group) for (const o of g.children) if ((o as THREE.Mesh).material === many.line) o.visible = !town; }
+    const town = out < 0.01 && eye.y < 15; if (town !== this.indoors) { this.indoors = town; this.treeAt.x = 1e9; for (const r of this.rocks) r.visible = !town; for (const g of this.stuff.children) if (g.name === 'lake') g.visible = !town; else if (g instanceof THREE.Group) for (const o of g.children) if ((o as THREE.Mesh).material === many.line) o.visible = !town; }
     if (this.frame % 2 === 0) this.tiles(eye); if (this.seat && this.frame % 8 === 0) this.settle();
     if (this.treeAt.distanceToSquared(eye) > 16 || Math.abs(Math.atan2(Math.sin(this.turned - yaw), Math.cos(this.turned - yaw))) > 0.25) { this.treeAt.copy(eye); this.turned = yaw; this.grove(eye, yaw); }
     if (out > 0.01) { this.scatter(eye, yaw); this.drafts(eye); } else { for (const l of this.layers) for (const m of l.mesh) m.visible = false; if (this.frame % 3 === 0) this.drafts(eye); }

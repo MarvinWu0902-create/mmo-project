@@ -2,6 +2,7 @@ import { canal, land, SIZE } from './land.ts';
 import { ERA, hatchShapes, oldShapes } from './old.ts';
 import { CROWN, spireShapes } from './spire.ts';
 import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
+import { CARDS, pickTree, weigh, type Land } from './lands.ts';
 import { clamp, type V3 } from './vec.ts';
 
 /** 城外的初環：地勢、巨根、蕈傘、氣流。畫面與規則用同一份公式。北是 -z，與地圖一致。 */
@@ -21,18 +22,23 @@ export const HILLS: [number, number, number, number, 'cone' | 'mesa'][] = [
   [130, -462, 165, 66, 'cone'], [252, 262, 27, 42, 'mesa'], [-158, 196, 62, 21, 'cone'], [18, -198, 62, 15, 'cone'], [322, -246, 50, 36, 'mesa'],
   [352, 214, 52, 14, 'cone'], [44, 268, 46, 12, 'cone'], [-78, -165, 48, 13, 'cone'], [250, -165, 55, 12, 'cone'], [-40, 300, 40, 24, 'mesa'], [-205, -205, 44, 31, 'mesa'], [-330, 130, 52, 30, 'cone'], [-190, 20, 30, 16, 'mesa'],
 ];
-export type Land = 'meadow' | 'forest' | 'marsh' | 'high' | 'ruin' | 'pith' | 'deep';
-export const LANDS: Record<Land, string> = { meadow: '琥珀草原', forest: '千葉密林', marsh: '鏡水沼澤', high: '風蝕高地', ruin: '舊環遺跡', pith: '髓道山', deep: '根底' };
-/** 各地貌在這裡有多強，0 到 1。 */
-export function biome(x: number, z: number): { forest: number; marsh: number; high: number } {
+export type { Land } from './lands.ts';
+/** 會改變地勢的三片地。 */
+function trio(x: number, z: number): { forest: number; marsh: number; high: number } {
   const w = 26 * noise(x / 60 + 7, z / 60);
   return { forest: mix(-130, -205, x + w) * mix(-330, -250, z + w), marsh: 1 - mix(95, 165, Math.hypot((x - 105) * 0.85, z - 365) + w), high: mix(372, 392, x + w * 0.7) };
 }
+export interface Biome { forest: number; marsh: number; high: number; ruin: number; pith: number; curl: number; honey: number }
+/** 各地貌在這裡有多強，0 到 1；都是 0 就是草原。 */
+export function biome(x: number, z: number): Biome {
+  const b = trio(x, z), o = weigh(x, z, 26 * noise(x / 60 + 7, z / 60)), rest = (1 - o.ruin) * (1 - o.pith) * (1 - o.curl) * (1 - o.honey);
+  return { forest: b.forest * rest, marsh: b.marsh * rest, high: b.high * rest, ...o };
+}
+/** 草原有多強：其他七片地剩下來的。 */
+export const meadowy = (b: Biome): number => Math.max(0, 1 - Math.max(b.forest, b.marsh, b.high, b.ruin, b.pith, b.curl, b.honey));
 export function landAt(x: number, z: number): Land {
   if (isDeep(x)) return 'deep';
-  if (Math.hypot(x - 130, z + 462) < 130) return 'pith';
-  if (Math.hypot(x + 70, z + 290) < 78) return 'ruin';
-  const b = biome(x, z); return b.high > 0.5 ? 'high' : b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : 'meadow';
+  const b = biome(x, z); return b.pith > 0.5 ? 'pith' : b.ruin > 0.5 ? 'ruin' : b.curl > 0.5 ? 'curl' : b.honey > 0.5 ? 'honey' : b.high > 0.5 ? 'high' : b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : 'meadow';
 }
 /** 離城牆多遠；城內為 0。 */
 export const beyond = (x: number, z: number): number => Math.hypot(Math.max(SIZE.x0 - 1 - x, 0, x - SIZE.x1 - 1), Math.max(SIZE.z0 - 1 - z, 0, z - SIZE.z1 - 1));
@@ -98,7 +104,7 @@ export function wild(x: number, z: number): number {
 }
 /** 還沒有人走過時的地形。 */
 function bare(x: number, z: number): number {
-  const d = beyond(x, z), rim = Math.hypot(x - RING.x, z - RING.z), b = biome(x, z);
+  const d = beyond(x, z), rim = Math.hypot(x - RING.x, z - RING.z), b = trio(x, z);
   let h = 3.4 + 6.4 * noise(x / 95, z / 95) + 2.1 * noise(x / 31 + 9, z / 31) + 0.35 * noise(x / 8, z / 8 + 3);
   h += b.forest * (3 + 5 * noise(x / 42, z / 42 + 5));
   for (const [cx, cz, r, t, k] of HILLS) {
@@ -200,17 +206,15 @@ export const GROVE: Tree[] = (() => {
   for (let i = -46; i < 54; i++) for (let j = -50; j < 46; j++) {
     const x = (i + 0.15 + 0.7 * hash(i, j + 500)) * C, z = (j + 0.15 + 0.7 * hash(i + 500, j)) * C;
     if (beyond(x, z) < 9 || Math.hypot(x - RING.x, z - RING.z) > RING.r - 32 || Math.hypot(x - 130, z + 462) < 62 || Math.hypot(x + 70, z + 290) < 46) continue;
-    const b = biome(x, z), clump = 0.5 + 0.5 * noise(x / 46 + 30, z / 46), k = b.forest * 0.93 + b.marsh * 0.15 + b.high * 0.06 + (1 - Math.max(b.forest, b.marsh, b.high)) * 0.3 * clump ** 3;
+    const b = biome(x, z), clump = 0.5 + 0.5 * noise(x / 46 + 30, z / 46), land = landAt(x, z), card = CARDS[land === 'deep' ? 'meadow' : land], k = land === 'meadow' ? card.wood * clump ** 3 + b.forest * 0.9 : land === 'forest' ? card.wood * b.forest : card.wood * (0.4 + 1.2 * clump);
     if (hash(i + 77, j + 31) > k) continue;
     const y = wild(x, z), slope = Math.hypot(wild(x + 1.5, z) - wild(x - 1.5, z), wild(x, z + 1.5) - wild(x, z - 1.5)) / 3;
     if (wellAt(x, z, 11)) continue;
     if (slope > 0.62 || y < WATER + 0.25 || trail(x, z) < 3.4 || march(x, z) < 15) continue;
-    const q = hash(i + 9, j + 3), pick = <T,>(l: T[]): T => l[Math.floor(hash(i + 3, j + 9) * l.length)]!;
-    const land = b.forest > 0.5 ? 'forest' : b.marsh > 0.5 ? 'marsh' : b.high > 0.5 ? 'high' : 'meadow';
-    const kind = land === 'forest' ? pick(['tree', 'tree', 'pine', 'pine', 'maple']) : land === 'marsh' ? 'willow' : land === 'high' ? 'pine' : pick(['poplar', 'birch', 'blossom', 'tree', 'maple', 'birch']);
-    const s = land === 'forest' ? 1.7 + 2.3 * q * q : land === 'high' ? 0.7 + 0.6 * q : 0.9 + 0.9 * q;
+    const q = hash(i + 9, j + 3);
+    const kind = pickTree(card, hash(i + 3, j + 9)), s = land === 'forest' ? 1.7 + 2.3 * q * q : land === 'high' ? 1 + 0.8 * q : land === 'pith' || land === 'curl' ? 1 + 1.3 * q * q : 0.9 + 0.9 * q;
     if (ROOTS.some((r) => r.pts.some((p) => Math.hypot(p[0] - x, p[2] - z) < 6 + s * 1.5 && p[1] < y + 9 * s + 4))) continue;
-    out.push({ x, y, z, s, kind, yaw: hash(i, j) * 360, tint: hash(j, i) });
+    out.push({ x, y, z, s, kind, /* 旗松的枝條只往背風的一邊長 */ yaw: kind === 'flag' ? -14 - 22 * hash(i, j) : hash(i, j) * 360, tint: hash(j, i) });
   }
   // 望風丘頂的獨木：全草原最大的一棵花樹
   out.push({ x: 300, y: wild(300, 150), z: 150, s: 5.6, kind: 'blossom', yaw: 20, tint: 0.5 });

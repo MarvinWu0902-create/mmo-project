@@ -25,7 +25,7 @@ export interface Covey { key: number; kind: Bird; x: number; z: number; n: numbe
 export const COVEY = 23;
 /** 每一種幾隻、多膽小。 */
 const KIND: Record<Bird, { n: [number, number]; nerve: [number, number] }> = { finch: { n: [4, 15], nerve: [5, 11] }, quail: { n: [1, 3], nerve: [2, 4.5] }, egret: { n: [1, 2], nerve: [13, 22] }, swift: { n: [3, 9], nerve: [7, 16] }, dove: { n: [2, 5], nerve: [5, 9] }, daw: { n: [1, 6], nerve: [9, 15] } };
-const HOME: Partial<Record<Land, [Bird, number][]>> = { meadow: [['finch', 0.62], ['quail', 0.38]], forest: [['dove', 0.72], ['quail', 0.28]], marsh: [['egret', 0.6], ['finch', 0.4]], high: [['swift', 0.8], ['quail', 0.2]], ruin: [['daw', 0.85], ['finch', 0.15]], pith: [['daw', 0.6], ['swift', 0.4]] };
+const HOME: Partial<Record<Land, [Bird, number][]>> = { meadow: [['finch', 0.62], ['quail', 0.38]], forest: [['dove', 0.72], ['quail', 0.28]], marsh: [['egret', 0.6], ['finch', 0.4]], high: [['swift', 0.8], ['quail', 0.2]], ruin: [['daw', 0.85], ['finch', 0.15]], pith: [['daw', 0.6], ['swift', 0.4]], curl: [['finch', 0.5], ['daw', 0.5]], honey: [['quail', 0.6], ['dove', 0.4]] };
 /** 一天裡多熱鬧：清晨最多，正午躲起來，傍晚又多，入夜幾乎都睡了。 */
 export const stir = (hour: number): number => (hour < 4.5 || hour > 20.5 ? 0.03 : hour < 9 ? 1 : hour < 15 ? 0.5 : hour < 19 ? 0.85 : 0.3);
 /** 這一格草叢此刻有沒有鳥。每隔一段時間牠們會換地方，所以同一條路每次走都不一樣。 */

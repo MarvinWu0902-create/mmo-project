@@ -14,6 +14,9 @@ export const STYLES: Record<Land, Style> = {
   high: { scale: [0, 2, 7, 9], theme: [[0, 1], [2, 2], [3, 1], [4, 3]], lead: 'flute', reply: null, bed: ['low', [-12, -5]], beat: 0.78, rest: [10, 24], oct: 0 },
   ruin: { scale: [0, 1, 5, 7, 8], theme: [[3, 1], [2, 1], [1, 1.5], [0, 2.5]], lead: 'harp', reply: 'glass', bed: ['low', [-12, -11]], beat: 0.72, rest: [9, 22], oct: -1 },
   pith: { scale: [0, 3, 5, 7, 10], theme: [[0, 2], [2, 2], [1, 3]], lead: 'glass', reply: 'choir', bed: ['low', [-12, -7]], beat: 0.9, rest: [8, 18], oct: 0 },
+  // 捲皮谷：跳著走、愛打結的五聲；蜜階：慢得拉絲的六聲
+  curl: { scale: [0, 2, 3, 7, 9], theme: [[0, 0.5], [3, 0.5], [1, 1], [4, 0.5], [2, 2]], lead: 'harp', reply: 'harp', bed: ['low', [-12, 0]], beat: 0.5, rest: [8, 18], oct: 0 },
+  honey: { scale: [0, 2, 4, 5, 9, 11], theme: [[5, 3], [4, 1], [5, 1], [2, 3.5]], lead: 'glass', reply: 'flute', bed: ['pad', [0, 4]], beat: 0.92, rest: [8, 18], oct: 0 },
   deep: { scale: [0, 3, 5, 7, 10], theme: [[4, 1.5], [3, 1.5], [2, 1], [3, 3]], lead: 'glass', reply: 'choir', bed: ['choir', [-5, 0]], beat: 0.86, rest: [6, 15], oct: 0 },
 };
 /** 音階上的第幾級；超過一個八度就往上疊。 */

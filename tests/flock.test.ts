@@ -23,10 +23,10 @@ test('驚鳥看時段、天氣與你的腳步', () => {
   const dawn = all(1.6, 1, 7).length, noon = all(1.6, 1, 12).length, night = all(1.6, 1, 23).length, wet = all(1.6, 1, 7, 1).length, sneak = all(0.4, 1, 7).length;
   expect(dawn).toBeGreaterThan(noon); expect(noon).toBeGreaterThan(night * 3); expect(wet).toBeLessThan(dawn * 0.6); expect(sneak).toBeLessThan(dawn * 0.6);
 });
-test('六片地飛起來的鳥不一樣，數量也有多有少', () => {
+test('八片地飛起來的鳥不一樣，數量也有多有少', () => {
   const seen = new Map<string, Set<string>>(), size = new Set<number>();
   for (let day = 1; day < 4; day++) for (let i = -14; i < 23; i++) for (let j = -21; j < 17; j++) { const c = covey(i, j, day, 7); if (!c) continue; const l = landAt(c.x, c.z); (seen.get(l) ?? seen.set(l, new Set()).get(l)!).add(c.kind); size.add(c.n); }
-  expect([...seen.keys()].sort()).toEqual(['forest', 'high', 'marsh', 'meadow', 'pith', 'ruin']);
+  expect([...seen.keys()].sort()).toEqual(['curl', 'forest', 'high', 'honey', 'marsh', 'meadow', 'pith', 'ruin']);
   for (const [l, k] of [['marsh', 'egret'], ['high', 'swift'], ['ruin', 'daw'], ['forest', 'dove'], ['meadow', 'finch']] as const) expect(seen.get(l)!.has(k), l).toBe(true); expect(size.size).toBeGreaterThan(9);
   // 剛飛走的草叢是空的
   const w = new Coveys(), [x, z, a] = roads[1]!; const pass = () => { let n = 0; for (let s = 0; s < 250; s += 0.107) n += w.step(1 / 60, x + Math.sin(a) * s, z + Math.cos(a) * s, 1.6, 1, 8).length; return n; }; expect(pass()).toBeGreaterThan(0); expect(pass()).toBe(0);

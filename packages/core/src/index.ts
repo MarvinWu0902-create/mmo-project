@@ -14,6 +14,7 @@ export { Rng } from './rng.ts';
 export * from './vec.ts';
 export * from './wolf.ts';
 export * from './town.ts';
+export * from './lands.ts';
 export * from './wild.ts';
 export * from './flock.ts';
 export * from './deep.ts';

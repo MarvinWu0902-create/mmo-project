@@ -15,7 +15,7 @@ test('每片地都在自己的音階上，大多數時間是安靜的', () => {
 test('每次聽都不一樣，但同一片地的動機認得出來', () => {
   const a = listen('meadow', 300, {}, 1).map((q) => q.n.pitch).join(), b = listen('meadow', 300, {}, 2).map((q) => q.n.pitch).join(); expect(a).not.toBe(b);
   const s = new Score(9), one = s.arrive('meadow').map((n) => n.pitch).slice(0, 5); expect(one).toEqual(STYLES.meadow.theme.map(([d]) => degree(STYLES.meadow.scale, d)));
-  expect(new Set((Object.keys(STYLES) as Land[]).map((l) => STYLES[l].theme.join('|'))).size).toBe(7);
+  expect(new Set((Object.keys(STYLES) as Land[]).map((l) => STYLES[l].theme.join('|'))).size).toBe(9);
 });
 test('飛得越快音符越密；打鬥時安靜下來', () => {
   expect(listen('high', 30, { glide: true, speed: 16 }).length).toBeGreaterThan(listen('high', 30, { glide: true, speed: 6 }).length * 1.4); expect(listen('forest', 120, { danger: true })).toEqual([]);

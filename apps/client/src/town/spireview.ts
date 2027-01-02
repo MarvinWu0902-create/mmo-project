@@ -6,7 +6,7 @@ import { mix, type Mason, type V } from './masonry.ts';
 
 const TAU = Math.PI * 2, hash = (n: number): number => { const s = Math.sin(n * 91.7 + 17.3) * 43758.5453; return s - Math.floor(s); };
 /** 每一層的木色、面色、光色。 */
-const TONE: Record<Land, [string, string, string]> = { meadow: ['#8a6a4c', '#c0a848', '#ffc860'], forest: ['#66684a', '#6f9040', '#b0f080'], marsh: ['#54706f', '#5f9488', '#80e8e0'], high: ['#9a6448', '#cc9460', '#ffb070'], ruin: ['#7a6a84', '#a49aa4', '#e0b0ff'], pith: ['#504a78', '#5a5488', '#a0b8ff'], deep: ['#888888', '#888888', '#ffffff'] };
+const TONE: Record<Land, [string, string, string]> = { meadow: ['#8a6a4c', '#c0a848', '#ffc860'], forest: ['#66684a', '#6f9040', '#b0f080'], marsh: ['#54706f', '#5f9488', '#80e8e0'], high: ['#9a6448', '#cc9460', '#ffb070'], ruin: ['#7a6a84', '#a49aa4', '#e0b0ff'], pith: ['#504a78', '#5a5488', '#a0b8ff'], curl: ['#98786a', '#dcc8b4', '#ffe0c0'], honey: ['#98500f', '#e8a02c', '#ffc040'], deep: ['#888888', '#888888', '#ffffff'] };
 const tone = (y: number, k: 0 | 1 | 2): string => { const q = THREE.MathUtils.clamp((y - TIERS[0]!.y) / 33, 0, 4.999), i = Math.floor(q); return mix(TONE[TIERS[i]!.land][k], TONE[TIERS[i + 1]!.land][k], Math.round((q - i) * 10) / 10); };
 const both = (m: Mason, q: V[], c: string, sway?: number[]): void => { m.face(q, c, 0, 'toon', sway); m.face([...q].reverse(), c, 0, 'toon', sway && [...sway].reverse()); };
 const GLSL = { vert: 'attribute vec4 color; varying vec3 vC; varying vec2 vUv; varying float vY, vD; void main(){ vUv = uv; vC = color.rgb; vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; vD = distance(w.xyz, cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }' };
