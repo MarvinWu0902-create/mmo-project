@@ -11,7 +11,7 @@ import type { Thing } from '../kit.ts';
  * - 十二條傳說各有物證在 `keep.ts`，要用的工具在 `tool.ts`；材料這邊只放看得出不對勁的小地方。
  * - 武器沿著各家店與空位走：三聲鐵砧牆上那把六百的、餘燈壁爐上那把不賣的、冷鋼鋪付了一半的。
  * - 衣飾照「誰看到會有反應」分：工匠、燈堂、守衛、送貨的、漁夫、孩子、老人家。反應寫在 `from` 的「街上」。
- * - 抄錯的配方四張，全出自 `keep.copied-recipes` 那本借來抄的本子。
+ * - 抄錯的配方五張，多半出自 `keep.copied-recipes` 那本借來抄的本子。
  */
 export const things: Thing[] = [
   // ---- 琥珀草原
@@ -54,13 +54,14 @@ export const things: Thing[] = [
   // ---- 根底
   { id: 'raw.low-light', name: '低光菇', icon: 'mushroom', tint: 196, stack: 10, price: 8, buys: ['herbs'], uses: [{ k: 'light', hours: 4 }, { k: 'show', to: 'person:n34', tells: 'legend:b.high-well' }], grow: { zone: ['deep'], fits: ['shore', 'root', 'rock'], by: 'patience', n: [1, 2] }, say: '三朵三朵長在一起，各朝著一個井口。', from: '根底沒有流也沒有凝，它自己有一套暗下去的時候。櫟燈的窗台上有一朵，問他哪來的，他說風吹來的。', links: ['place:lake', 'place:under', 'thing:keep.singing-cup'] },
   // ---- 樹上滴下來的，不算植物
-  { id: 'raw.resin-tear', name: '樹脂淚', icon: 'drop', tint: 36, stack: 20, price: 3, buys: ['herbs'], uses: [{ k: 'craft', for: 'recipe:smith.warm-wraps' }, { k: 'light', hours: 1 }], grow: { zone: ['meadow', 'forest'], fits: ['tree'], by: 'hand', n: [1, 3], when: { weather: ['rain'] } }, say: '在口袋裡放一天，會變成口袋的形狀。', from: '下樹脂雨的時候，樹幹朝塔的那一面掛得最多。', links: ['place:mother', 'place:town.forestgate'] },
+  { id: 'raw.resin-tear', name: '樹脂淚', icon: 'drop', tint: 36, stack: 20, price: 3, buys: ['herbs'], uses: [{ k: 'light', hours: 1 }, { k: 'craft', for: 'recipe:smith.fine-oil' }, { k: 'craft', for: 'recipe:cook.ember-soup' }], grow: { zone: ['meadow', 'forest'], fits: ['tree', 'root'], by: 'hand', n: [1, 3], when: { weather: ['rain', 'fog'] }, spoil: 'thing:raw.dull-bead' }, say: '握久了會軟，會黏住掌紋。', from: '樹脂雨打在樹皮上，慢慢滑成一滴。天乾的時候採，只剩硬掉的殼。', links: ['place:den.reed'] },
 
   // ---- 採錯時候得到的
   { id: 'raw.mute-husk', name: '啞穗', icon: 'grain', tint: 42, stack: 20, price: 1, buys: ['stall'], uses: [{ k: 'light', hours: 1 }, { k: 'swap', with: 'person:n13', for: 'gear:charms.husk-pouch' }], say: '淋過雨的鈴穗。搖一搖，掉下來的是灰。', from: '栗根把它縫進香包，給家裡有嬰兒的人。不響的東西也有人找。', links: ['thing:raw.bellgrass', 'place:b365'] },
   { id: 'raw.dry-moss', name: '灰苔', icon: 'moss', tint: 92, stack: 20, price: 1, buys: ['herbs'], uses: [{ k: 'light', hours: 1 }, { k: 'swap', with: 'person:zhudan', for: 'thing:ration' }], say: '你採的時候明明有顏色。', from: '顏色跑掉的苔，藥鋪不要。竹擔拿去墊蛋箱，一箱能少破四顆。', links: ['thing:raw.fog-moss', 'thing:eggs'] },
   { id: 'raw.open-fern', name: '攤開的蕨葉', icon: 'leaf', tint: 106, stack: 20, price: 1, buys: ['bakery'], uses: [{ k: 'craft', for: 'recipe:cook.hesui-leaf' }, { k: 'swap', with: 'person:n19', for: 'thing:rootyam' }], say: '比你的背還寬，撐一路也不會破。', from: '淋到雨的捲蕨就長成這樣。杉遠包根薯包了半輩子，說紙燙手，這個不燙。', links: ['thing:raw.crozier', 'place:town.stalls'] },
   { id: 'raw.sticky-glob', name: '黏脂塊', icon: 'resin', tint: 30, stack: 20, price: 1, buys: ['smithy'], uses: [{ k: 'craft', for: 'recipe:cook.glue-pot' }, { k: 'light', hours: 2 }], say: '黏住你的手、手帕，還有幫你拔手帕的人。', from: '滿流時在蜜階伸手，帶回來的多半是這個。柚橋的鋪子裡有一塊，黏著一把拿不下來的錘子。', links: ['thing:raw.crust-cap', 'place:b321', 'person:n11'] },
+  { id: 'raw.dull-bead', name: '啞珠', icon: 'seed', tint: 28, stack: 20, price: 1, buys: ['stall'], uses: [{ k: 'gift', to: 'person:yadou', n: 2 }, { k: 'swap', with: 'person:n4', for: 'thing:keep.blank-leaf' }], say: '不透光，彈在石頭上倒是很響。', from: '樹脂淚乾透以後的樣子，孩子拿來當彈珠。', links: ['thing:raw.resin-tear'] },
 
   // ---- 走過的獸留下的
   { id: 'raw.wolf-down', name: '狼底絨', icon: 'fur', tint: 28, stack: 20, price: 3, buys: ['tailor'], uses: [{ k: 'craft', for: 'recipe:smith.wolf-lining' }, { k: 'gift', to: 'person:n13', n: 2 }], say: '比鬃毛軟得多。狗聞到會先退一步。', from: '換毛時牠們在窩口的石頭上蹭下來的，等狼出門去撿就有，不必動劍。', links: ['place:den.moss', 'thing:mane', 'foe:wolf'] },
