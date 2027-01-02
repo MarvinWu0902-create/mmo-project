@@ -1,4 +1,15 @@
 import type { Recipe } from '../kit.ts';
 
-/** 配方・打鐵與縫製。編號以 `smith.` 開頭。 */
-export const recipes: Recipe[] = [];
+/** 配方・打鐵與縫製。編號以 `smith.` 開頭。材料多半要自己去撿；照買齊的價錢算，做出來賣掉只會賠。抄錯的那一版出自 `keep.copied-recipes`。 */
+export const recipes: Recipe[] = [
+  { id: 'smith.warm-wraps', name: '暖手布', at: 'loom', in: [['thing:patch', 2], ['thing:mane', 1], ['thing:raw.resin-tear', 1]], out: ['gear:wear.warm-wraps', 1], craft: '鬃毛逆著放，樹脂只點在布邊。點多了，手會拆不下來。', teacher: 'person:n3', from: '杉籃嫌客人的手冰得碰不得布，索性教他們自己做。', links: ['place:b73'] },
+  { id: 'smith.reed-cape', name: '浮盤葉雨披', at: 'loom', in: [['thing:raw.lily-plate', 4], ['thing:raw.trip-vine', 2]], out: ['gear:wear.reed-cape', 1], craft: '葉子有毛的那面朝外，從下襬往上疊，像蓋屋頂。', teacher: 'person:n72', flaw: { in: [['thing:raw.lily-plate', 4], ['thing:raw.trip-vine', 1]], out: ['thing:raw.open-fern', 1], say: '本子上寫「從領口往下疊」。雨全灌進脖子，披到一半就散成葉子。' }, from: '石鈴娶的是裁縫的女兒，兩家的手藝拼出這一件。', links: ['place:town.watergate', 'thing:keep.copied-recipes'] },
+  { id: 'smith.wolf-lining', name: '狼絨襖', at: 'loom', in: [['thing:raw.wolf-down', 4], ['thing:raw.wheat-cloth', 2]], out: ['gear:wear.wolf-lining', 1], craft: '絨要洗三遍，留一點味道。全洗掉就不暖了，栗根也說不出為什麼。', teacher: 'person:n13', need: [{ bond: ['person:n13', 3] }], from: '栗根只教熟人，因為有人學會以後改用剝的。', links: ['place:b365', 'place:den.moss'] },
+  { id: 'smith.walker-soles', name: '走樹皮鞋', at: 'loom', in: [['thing:raw.walker-bark', 2], ['thing:raw.pillar-ivy', 1], ['thing:raw.well-hemp', 1]], out: ['gear:wear.walker-soles', 1], craft: '兩塊樹皮要同一棵樹的，不然左腳跟右腳會往不同方向走。', teacher: 'person:n97', need: [{ bond: ['person:n97', 3] }], from: '椿雨不愛講話，你要先發現鞋子自己換了位置，才有得問。', links: ['place:lane.east-bank'] },
+  { id: 'smith.bounce-soles', name: '彈傘鞋', at: 'loom', in: [['thing:raw.bounce-cap', 2], ['thing:buckle', 2]], out: ['gear:wear.bounce-soles', 1], craft: '傘皮光滑面貼地。貼反了會黏在原地彈。', teacher: 'person:n96', from: '葉枝教的，學費是讓他第一個試穿。大人的尺寸，他穿著跌了四次，很滿意。', links: ['place:lane.charcoal', 'place:caps'] },
+  { id: 'smith.bark-lantern', name: '皮燈籠', at: 'camp', in: [['thing:raw.bark-lamp', 1], ['thing:raw.hush-reed', 1], ['thing:raw.iron-cake', 1]], out: ['thing:tool.bark-lantern', 1], craft: '鐵屑餅墊底才不會倒。皮燈離筒壁一指，會自己亮整夜。', teacher: 'person:n33', from: '麥灰在北坡營地無聊時做的第一盞掛在路口，隔天路口就多了三個來學的人。', links: ['place:camp6'] },
+  { id: 'smith.bark-mail', name: '借殼甲', at: 'forge', in: [['thing:raw.borrowed-bark', 3], ['thing:raw.roller-plate', 2], ['thing:raw.well-hemp', 2]], out: ['gear:wear.bark-mail', 1], craft: '殼用蒸的，別用火烤。甲片縫在裡面，外面要看起來什麼都沒有。', teacher: 'person:n16', from: '棉根拆過一副捲皮谷獵人留下的，拼回去時少一片，從那以後每副都少一片，也沒人發現。', links: ['place:b452', 'place:town.rootgate'] },
+  { id: 'smith.lamp-pouch', name: '琥珀苔袋', at: 'loom', in: [['thing:raw.ember-moss', 1], ['thing:patch', 1], ['thing:ribbon', 1]], out: ['gear:charms.lamp-pouch', 1], craft: '袋口留一個小洞讓它喘氣。縫得密不透風，它三天就不亮了。', teacher: 'person:n321', from: '麥雨在髓道營地看著同伴的袋子一個一個亮，學會了替新來的人縫。', links: ['place:camp3'] },
+  { id: 'smith.goat-pin', name: '角尖別針', at: 'forge', in: [['thing:raw.shed-horn', 1], ['thing:raw.street-nail', 1], ['thing:raw.tumble-burr', 1]], out: ['gear:charms.goat-pin', 1], craft: '釘子燒紅了穿過角尖，聞到焦味就停。滾刺團拿來刷亮。', teacher: 'person:n449', need: [{ has: 'thing:raw.shed-horn' }], from: '葉尾不教空手來的人，要先看到你真的上去過。', links: ['place:camp1'] },
+  { id: 'smith.bird-call', name: '三節鳥哨', at: 'camp', in: [['thing:raw.pipe-grass', 2], ['thing:raw.bird-down', 1]], out: ['thing:tool.bird-call', 1], craft: '長的套短的，絨羽塞在第二節。塞緊像乘風鳶，塞鬆像岩尾家那隻。', teacher: 'person:n187', from: '石丘送信到岩下營地，等回信時沒事做，就坐在崖邊一節一節試。', links: ['place:camp1', 'person:n111'] },
+];
