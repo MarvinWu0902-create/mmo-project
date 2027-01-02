@@ -1,4 +1,4 @@
-import { type Happen, beyond, biome, foot, fromTitan, GARDEN, land, noise, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
+import { apart, berths, type Bird, Coveys, type Happen, beyond, biome, foot, fromTitan, GARDEN, land, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { air, many } from '../look.ts';
@@ -72,16 +72,25 @@ class TitanView {
 
 interface Beast { x: number; z: number; y: number; yaw: number; v: number; ox: number; oz: number; c: number; t: number; eat: number }
 interface Herd { x: number; z: number; gx: number; gz: number; rest: number; flee: number; list: Beast[]; kind: 0 | 1; home: [number, number] }
+/** 各種鳥怎麼飛：翅色與身色、大小、往上與往前多快、散得多開、拍翅多快、轉彎、之後往上還是落回草裡、飛多久、起飛參差多少、聲音。 */
+const FLIGHT: Record<Bird, { tint: [string, string][]; size: number; up: number; v: number; fan: number; flap: number; turn: number; rise: number; last: number; ragged: number; loud: number; pitch: number }> = {
+  finch: { tint: [['#d8b878', '#b08a54'], ['#c8a468', '#8f7048'], ['#e8d8a8', '#c89a4c']], size: 0.62, up: 3.6, v: 6.5, fan: 1.2, flap: 36, turn: 2.6, rise: 1.3, last: 6.5, ragged: 0.7, loud: 0.8, pitch: 1.35 },
+  quail: { tint: [['#8a5f42', '#6f4a38'], ['#a87850', '#7a5240']], size: 1.35, up: 3.2, v: 8.5, fan: 0.5, flap: 27, turn: 0.5, rise: -1.4, last: 4, ragged: 0.9, loud: 1.2, pitch: 0.72 },
+  egret: { tint: [['#f4f0e4', '#fffaf0'], ['#c8d0d4', '#e4e8e8']], size: 2.5, up: 2.2, v: 4.2, fan: 0.5, flap: 8, turn: 0.35, rise: 1.5, last: 12, ragged: 1.6, loud: 0.8, pitch: 0.5 },
+  swift: { tint: [['#3f3a44', '#2f2a34'], ['#5a4a48', '#3f3438']], size: 0.72, up: 2.4, v: 12, fan: 0.5, flap: 30, turn: 3.4, rise: 0.8, last: 6, ragged: 0.35, loud: 0.6, pitch: 1.6 },
+  dove: { tint: [['#9aa4a8', '#7f8a92'], ['#b8b0a4', '#928a84']], size: 1.05, up: 5.4, v: 4.4, fan: 1.6, flap: 24, turn: 0.9, rise: 2.4, last: 5, ragged: 0.5, loud: 1.2, pitch: 0.95 },
+  daw: { tint: [['#3a3444', '#2c2834'], ['#4a4458', '#3a3646']], size: 1.45, up: 3.4, v: 5.4, fan: 1.9, flap: 13, turn: 1.3, rise: 1.9, last: 9, ragged: 1.3, loud: 1, pitch: 0.65 },
+};
 /** 城外會動的東西：馱山獸、營火、獸群、滾甲獸，以及被腳步驚起的鳥。 */
 export class Roamers {
   readonly titan: TitanView;
   private readonly herds: Herd[] = []; private readonly rolls: { x: number; z: number; vx: number; vz: number; r: number; a: number; c: number; home: [number, number] }[] = [];
-  private readonly mesh: Record<'deerBody' | 'goatBody' | 'leg' | 'ball' | 'crawl' | 'wing' | 'flame' | 'puff', THREE.InstancedMesh>;
+  private readonly mesh: Record<'deerBody' | 'goatBody' | 'leg' | 'ball' | 'crawl' | 'bird' | 'wing' | 'flame' | 'puff', THREE.InstancedMesh>;
   private readonly tents: THREE.Object3D[] = [];
-  private readonly burst: { p: THREE.Vector3; v: THREE.Vector3; t: number }[] = []; private ran = 0; private readonly last = new THREE.Vector3(); private t = 0;
+  private readonly burst: { p: THREE.Vector3; v: THREE.Vector3; t: number; s: number; c: [string, string]; flap: number; turn: number; rise: number; out: number }[] = []; private readonly coveys = new Coveys(); private readonly last = new THREE.Vector3(); private t = 0;
   constructor(root: THREE.Object3D, trees: GLTF, private readonly camps: readonly Camp[], private readonly low: boolean) {
     this.titan = new TitanView(root, trees, low);
-    const r = new Rng(61), make = (x: number, z: number, n: number, kind: 0 | 1) => this.herds.push({ x, z, gx: x, gz: z, rest: r.range(4, 20), flee: 0, kind, home: [x, z], list: Array.from({ length: low ? Math.ceil(n * 0.7) : n }, (): Beast => { const a = r.range(0, TAU), d = r.range(2, kind ? 7 : 12); return { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y: 0, yaw: r.range(0, TAU), v: 0, ox: Math.cos(a) * d, oz: Math.sin(a) * d, c: r.next(), t: r.range(0, 9), eat: 0 }; }) });
+    const r = new Rng(61), make = (x: number, z: number, n: number, kind: 0 | 1) => this.herds.push({ x, z, gx: x, gz: z, rest: r.range(4, 20), flee: 0, kind, home: [x, z], list: berths(low ? Math.ceil(n * 0.7) : n, kind ? 2.9 : 3.8, r).map(([ox, oz]): Beast => { return { x: x + ox, z: z + oz, y: 0, yaw: r.range(0, TAU), v: 0, ox, oz, c: r.next(), t: r.range(0, 9), eat: 0 }; }) });
     make(300, 60, 9, 0); make(20, -150, 8, 0); make(-60, 150, 8, 0); make(210, -170, 7, 0); make(410, -110, 6, 1); make(430, 90, 6, 1); make(470, -10, 5, 1);
     for (let i = 0; i < 60 && this.rolls.length < (low ? 7 : 14); i++) { const a = r.range(0, TAU), d = r.range(170, 400), x = 100 + Math.cos(a) * d, z = -20 + Math.sin(a) * d; if (beyond(x, z) < 25 || wild(x, z) < WATER + 0.5 || biome(x, z).forest > 0.6) continue; this.rolls.push({ x, z, vx: 0, vz: 0, r: 0, a: r.range(0, TAU), c: r.next(), home: [x, z] }); }
     const inst = (g: THREE.BufferGeometry, n: number, mat: THREE.Material = many.toon, tint = true) => { const m = new THREE.InstancedMesh(g, mat, Math.max(1, n)); m.frustumCulled = false; m.castShadow = mat === many.toon && !low; m.count = 0; if (tint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3).fill(1), 3); root.add(m); return m; };
@@ -96,8 +105,8 @@ export class Roamers {
     });
     this.mesh = { deerBody: inst(body(0), beasts), goatBody: inst(body(1), beasts), leg: inst(geo((m) => m.tube([[0, 0, 0], [0, -0.45, 0.03], [0, -0.92, 0], [0, -0.98, 0.05]], [0.085, 0.05, 0.035, 0.05], '#e8dccc', 6)), beasts * 4),
       ball: inst(geo((m) => m.lathe([[0.001, -0.34], [0.24, -0.25], [0.35, 0], [0.24, 0.25], [0.001, 0.34]], (i, j) => ((i + j) % 2 ? '#b88a58' : '#8a6040'), 12)), 16), crawl: inst(geo((m) => { m.at(0, 0.2, 0, () => { for (let i = 0; i < 6; i++) { const z = -0.38 + i * 0.13, q = 0.25 * Math.sin(((i + 0.8) / 6.6) * Math.PI); m.lathe([[q * 0.4, -0.1], [q, 0.02], [q * 0.94, 0.1], [0.001, 0.2]].map(([a, b]) => [a!, b!] as [number, number]), i % 2 ? '#b88a58' : '#8a6040', 9, 1, 0.5); void z; } m.lathe([[0.3, -0.12], [0.33, 0], [0.24, 0.16], [0.001, 0.24]], (i, j) => (j % 2 ? '#b88a58' : '#9a6c48'), 10, 1, 1.5); }); m.at(0, 0.14, 0.46, () => m.lathe([[0.1, -0.08], [0.11, 0.02], [0.04, 0.12]], '#d8b890', 7, 1, 1.4)); }), 16),
-      wing: inst(geo((m) => { m.face([[0, 0, 0.07], [0.26, 0.02, 0], [0.2, 0, -0.1], [0, 0, -0.08]], '#ffffff'); m.face([[0, 0, -0.08], [0.2, 0, -0.1], [0.26, 0.02, 0], [0, 0, 0.07]], '#d8d0c8'); }), 60), flame: inst(geo((m) => { void m; m.lathe([[0.001, 0], [0.16, 0.1], [0.13, 0.28], [0.001, 0.62]], (i) => ['#fff0b0', '#ffc050', '#ff8a30'][i]!, 7); }), 40, many.glow), puff: inst(geo((m) => m.lathe([[0.001, -0.5], [0.42, -0.24], [0.5, 0.1], [0.3, 0.42], [0.001, 0.5]], '#ffffff', 7)), 90) };
-    this.mesh.puff.castShadow = this.mesh.wing.castShadow = false;
+      bird: inst(geo((m) => m.at(0, 0, 0, () => { m.lathe([[0.001, -0.17], [0.03, -0.1], [0.045, 0], [0.034, 0.08], [0.03, 0.11], [0.001, 0.16]], '#ffffff', 6, 1, 0.9); m.box(0, -0.17, 0, 0.07, 0.11, 0.008, '#e0d8d0', 0, 'fb'); }, 0, Math.PI / 2)), 30), wing: inst(geo((m) => { m.face([[0, 0, 0.07], [0.26, 0.02, 0], [0.2, 0, -0.1], [0, 0, -0.08]], '#ffffff'); m.face([[0, 0, -0.08], [0.2, 0, -0.1], [0.26, 0.02, 0], [0, 0, 0.07]], '#d8d0c8'); }), 60), flame: inst(geo((m) => { void m; m.lathe([[0.001, 0], [0.16, 0.1], [0.13, 0.28], [0.001, 0.62]], (i) => ['#fff0b0', '#ffc050', '#ff8a30'][i]!, 7); }), 40, many.glow), puff: inst(geo((m) => m.lathe([[0.001, -0.5], [0.42, -0.24], [0.5, 0.1], [0.3, 0.42], [0.001, 0.5]], '#ffffff', 7)), 90) };
+    this.mesh.puff.castShadow = this.mesh.bird.castShadow = this.mesh.wing.castShadow = false;
     for (const c of camps) {
       const y = wild(c.x, c.z), g = shape((m) => {
         for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; m.at(Math.cos(a) * 0.52, 0.06, Math.sin(a) * 0.52, () => m.lathe([[0.001, -0.12], [0.16, 0], [0.1, 0.13], [0.001, 0.15]], i % 2 ? '#9a8c80' : '#857a72', 6)); }
@@ -128,6 +137,7 @@ export class Roamers {
         if ((scare < (tame ? 0 : noisy) && Math.abs(eye.y - wild(eye.x, eye.z)) < 22) || big) { const sx = big ? town.titan.x : eye.x, sz = big ? town.titan.z : eye.z, l = Math.hypot(h.x - sx, h.z - sz) || 1; if (h.flee <= 0) for (let i = 0; i < 5; i++) setTimeout(() => sound('step-dirt-1', 0.7, P.set(h.x, wild(h.x, h.z), h.z).clone(), 0.7 + Math.random() * 0.3), i * 90); h.flee = 3.2; h.gx = h.x + ((h.x - sx) / l) * 46; h.gz = h.z + ((h.z - sz) / l) * 46; if (this.bad(h.gx, h.gz, h.kind)) { const a = Math.atan2(h.gz - h.z, h.gx - h.x) + (h.list[0]!.c > 0.5 ? 1.5 : -1.5); h.gx = h.x + Math.cos(a) * 40; h.gz = h.z + Math.sin(a) * 40; if (this.bad(h.gx, h.gz, h.kind)) { h.gx = h.home[0]; h.gz = h.home[1]; } } h.rest = 14; }
         else if (h.rest < 0) { h.rest = 16 + h.list[0]!.c * 22; const a = (this.t * 1.7 + h.home[0]) % TAU, x = h.home[0] + Math.cos(a) * 26, z = h.home[1] + Math.sin(a) * 26; if (!this.bad(x, z, h.kind)) { h.gx = x; h.gz = z; } }
         const dx = h.gx - h.x, dz = h.gz - h.z, d = Math.hypot(dx, dz), v = h.flee > 0 ? 9.5 : d > 1 ? 1.1 : 0; if (d > 0.5) { h.x += (dx / d) * Math.min(d, v * dt); h.z += (dz / d) * Math.min(d, v * dt); }
+        apart(h.list, h.kind ? 1.7 : 2.2, dt);
         for (const b of h.list) {
           const tx = h.x + b.ox, tz = h.z + b.oz, ex = tx - b.x, ez = tz - b.z, e = Math.hypot(ex, ez), want = h.flee > 0 ? Math.min(11, e * 1.4 + 2) : e > 1.2 ? Math.min(1.5, e * 0.5) : 0; b.v += (want - b.v) * Math.min(1, dt * (h.flee > 0 ? 5 : 2)); b.t += dt * (0.6 + b.v * 1.15);
           if (b.v > 0.15) { const a = Math.atan2(ex, ez); b.yaw += Math.atan2(Math.sin(a - b.yaw), Math.cos(a - b.yaw)) * Math.min(1, dt * 5); b.x += Math.sin(b.yaw) * b.v * dt; b.z += Math.cos(b.yaw) * b.v * dt; }
@@ -152,11 +162,20 @@ export class Roamers {
         if (b.r > 0) { b.vx -= ((wild(b.x + e, b.z) - h) / e) * 11 * dt; b.vz -= ((wild(b.x, b.z + e) - h) / e) * 11 * dt; const f = Math.exp(-0.7 * dt); b.vx *= f; b.vz *= f; const v = Math.hypot(b.vx, b.vz); if (v > 11) { b.vx *= 11 / v; b.vz *= 11 / v; } if (v > 1.5) b.r = Math.max(b.r, 1.5); b.a += v * dt * 2.9; if (v > 0.1) { const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (beyond(nx, nz) < 3 || wild(nx, nz) < WATER) { b.vx *= -0.4; b.vz *= -0.4; } else { b.x = nx; b.z = nz; } } set(X.ball, b.x, h + 0.34, b.z, b.a, Math.atan2(b.vx, b.vz), 0, 1 + b.c * 0.3); }
         else { const a = b.c * TAU + this.t * 0.06; if (Math.sin(this.t * 0.4 + b.c * 20) > 0) { b.x += Math.sin(a) * 0.3 * dt; b.z += Math.cos(a) * 0.3 * dt; } b.vx = b.vz = 0; set(X.crawl, b.x, h, b.z, 0, a, Math.sin(this.t * 6 + b.c * 9) * 0.04, 1 + b.c * 0.3); }
       }
-      // ---- 草叢裡被驚起的鳥 ----
-      if (p.mode === 'walk' && beyond(eye.x, eye.z) > 12) { this.ran += Math.hypot(eye.x - this.last.x, eye.z - this.last.z); if (this.ran > 46 && Math.hypot(p.vel[0], p.vel[2]) > 2 && night < 0.5) { this.ran = 0; const a = Math.atan2(p.vel[0], p.vel[2]) + (noise(eye.x, eye.z) * 0.7), x = eye.x + Math.sin(a) * 7, z = eye.z + Math.cos(a) * 7; if (wild(x, z) > WATER) { sound('flap', 1, P.set(x, wild(x, z) + 1, z).clone(), 1.1); for (let i = 0; i < (this.low ? 6 : 11); i++) { const g = a + Math.sin(i * 7.1) * 1.1; this.burst.push({ p: new THREE.Vector3(x + Math.sin(i * 4) * 1.6, wild(x, z) + 0.3, z + Math.cos(i * 5) * 1.6), v: new THREE.Vector3(Math.sin(g) * (5 + (i % 3)), 3.4 + (i % 4) * 0.8, Math.cos(g) * (5 + (i % 3))), t: 0 }); } } } }
+      // ---- 草叢裡被驚起的鳥：有沒有、是哪一種、幾隻，都由規則決定 ----
+      const pace = Math.hypot(p.vel[0], p.vel[2]), loud = p.mode !== 'walk' || pace < 0.5 ? 0 : p.crouched > 0.5 ? 0.4 : pace > 4 ? 1.6 : 1;
+      for (const q of this.coveys.step(dt, eye.x, eye.z, loud, town.day, town.hour, town.rain)) {
+        const f = FLIGHT[q.kind], r = new Rng(q.seed), y = wild(q.x, q.z), away = Math.atan2(q.x - eye.x, q.z - eye.z) + r.range(-0.9, 0.9), n = this.low ? Math.ceil(q.n * 0.6) : q.n; sound('flap', f.loud * Math.min(1.5, 0.55 + n * 0.08), P.set(q.x, y + 1, q.z).clone(), f.pitch * r.range(0.9, 1.1));
+        for (let i = 0; i < n && this.burst.length < 30; i++) { const a = away + r.range(-f.fan, f.fan), v = f.v * r.range(0.8, 1.2), d = r.range(0.2, 0.5 + n * 0.17), e = r.range(0, TAU), x = q.x + Math.sin(e) * d, z = q.z + Math.cos(e) * d; this.burst.push({ p: new THREE.Vector3(x, Math.max(wild(x, z), WATER) + 0.25, z), v: new THREE.Vector3(Math.sin(a) * v, f.up * r.range(0.75, 1.25), Math.cos(a) * v), t: -r.range(0, f.ragged), s: f.size * r.range(0.9, 1.1), c: f.tint[r.int(0, f.tint.length - 1)]!, flap: f.flap * r.range(0.9, 1.1), turn: r.range(-1, 1) * f.turn, rise: f.rise, out: f.last }); }
+      }
     }
     this.last.copy(eye);
-    for (let i = this.burst.length - 1; i >= 0; i--) { const b = this.burst[i]!; b.t += dt; if (b.t > 7) { this.burst.splice(i, 1); continue; } b.p.addScaledVector(b.v, dt); b.v.y += (1.2 - b.v.y) * dt * 0.4; const yaw = Math.atan2(b.v.x, b.v.z), f = Math.sin(b.t * 30 + i * 2) * 0.9; for (const s of [0, 1]) set(X.wing, b.p.x, b.p.y, b.p.z, 0, yaw + s * Math.PI, s ? -f : f, 0.85, i % 2 ? '#e8dcc8' : '#8a6a58'); }
+    for (let i = this.burst.length - 1; i >= 0; i--) {
+      const b = this.burst[i]!; b.t += dt; if (b.t > b.out) { this.burst.splice(i, 1); continue; } if (b.t < 0) continue;
+      const w = b.turn * Math.sin(b.t * 1.3 + b.s * 20) * dt, c9 = Math.cos(w), s9 = Math.sin(w), vx = b.v.x * c9 + b.v.z * s9; b.v.z = b.v.z * c9 - b.v.x * s9; b.v.x = vx; b.p.addScaledVector(b.v, dt); b.v.y += (b.rise - b.v.y) * dt * 0.7; const low = wild(b.p.x, b.p.z) + 0.5; if (b.p.y < low) { if (b.rise < 0) { this.burst.splice(i, 1); continue; } b.p.y = low; }
+      // 拍幾下、滑一段
+      const yaw = Math.atan2(b.v.x, b.v.z), glide = Math.sin(b.t * 2.1 + i) > 0.55 && b.t > 1.2, f = glide ? 0.18 : Math.sin(b.t * b.flap + i * 2) * 0.9; for (const s of [0, 1]) set(X.wing, b.p.x, b.p.y, b.p.z, 0, yaw + s * Math.PI, s ? -f : f, b.s, b.c[0]); set(X.bird, b.p.x, b.p.y, b.p.z, -Math.atan2(b.v.y, Math.hypot(b.v.x, b.v.z)) * 0.6, yaw, 0, b.s, b.c[1]);
+    }
     for (const m of Object.values(X)) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     void land;
   }
