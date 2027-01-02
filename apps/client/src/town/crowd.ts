@@ -99,11 +99,13 @@ export class Crowd {
     const list: { r: Resident; c: Citizen; d: number; g?: Guest }[] = [];
     for (const g of this.guests) { const d = Math.hypot(g.r.pos[0] - eye.x, g.r.pos[2] - eye.z); if (d < far) list.push({ r: g.r, c: g.c, d: d < 3 ? d : Math.max(3, d * 0.7), g }); }
     const distant: { r: Resident; c: Citizen; d: number }[] = [];
+    // 隔著牆的人（屋裡看街上、街上看屋裡）多半看不見，超過七八步就讓他退成遠處的人影
+    const room = town.roomAt(eye.x, eye.z, eye.y - 1.5) ?? null, walled = (r: Resident, d: number): number => (d > 2.5 && d < near && (town.roomAt(r.pos[0], r.pos[2], r.pos[1]) ?? null) !== room ? 12 : 0);
     for (const r of town.residents) {
       if (r.away) continue;
       const dx = r.pos[0] - eye.x, dz = r.pos[2] - eye.z, d = Math.hypot(dx, dz), c = this.who.get(r.id);
       if (!c) { if (d > 26 && d < far) distant.push({ r, c: this.named.get(r.id)!, d }); continue; }
-      if (d < far) list.push({ r, c, d: d < 4 ? d : d * (c.fellow ? 0.72 : 1) + ((dx * fx + dz * fz) / d < 0 ? 12 : 0) });
+      if (d < far) list.push({ r, c, d: d < 4 ? d : d * (c.fellow ? 0.72 : 1) + Math.max((dx * fx + dz * fz) / d < 0 ? 12 : 0, walled(r, d)) });
     }
     list.sort((a, b) => a.d - b.d);
     const want = new Set<string>();
