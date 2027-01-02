@@ -91,7 +91,7 @@ try {
     const c = [...t.who.values()].find((q) => t.resident(q.id).act !== 'home'), w = t.resident(c.id);
     w.act = 'idle'; w.path = []; w.seat = null; w.task = { at: 'plaza', act: 'idle', time: 99 }; w.pos = [-0.5, 0, 8]; t.place([-0.5, 0, 9], 0);
     t.say(c.id); for (let i = 0; i < 8 && t.chat; i++) { t.use(); run(0.4); }
-    if (!t.offer) log.push('說完話沒有送禮的選項'); else { t.gift(c.id); rows()[0].click(); run(0.5); if (!(t.purse.bond[c.id] >= 2)) log.push('送禮沒有增加交情'); }
+    if (!t.offer) log.push('說完話沒有送禮的選項'); else { const was = t.purse.bond[c.id] ?? 0; t.gift(c.id); rows()[0].click(); run(0.5); if (!(t.purse.bond[c.id] > was)) log.push('送禮沒有增加交情'); }
     for (let i = 0; i < 6 && t.chat; i++) { t.use(); run(0.4); }
     // 收件人已經回家，在門口敲門也送得到
     { t.setHour(2); const s = [...t.who.values()].find((q) => t.resident(q.id).away ), r = t.resident(s.id), coins = t.purse.coins; t.parcel = { item: '信', from: 'x', to: s.id, room: false, pay: 5 }; t.place([r.pos[0], r.pos[1], r.pos[2] + 0.1], 0); run(0.1); t.targets().find((q) => q.id === 'parcel')?.go(); if (t.purse.coins !== coins + 5) log.push('敲門送不到'); t.setHour(12); }
