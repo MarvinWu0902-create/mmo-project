@@ -11,6 +11,8 @@ export interface Street extends World { /** 板子上今天貼著哪幾張。 */
 export class Counter extends Local {
   private cut: { from: daily.View; key: string; view: daily.View } | null = null;
   constructor(private readonly street: Street, book: daily.Book) { super(street, undefined, undefined, book); }
+  /** 帳房裡原本的樣子，不管貼不貼。決定要貼什麼的人只能問這個，問 view() 會繞回自己。 */
+  whole(): daily.View { return super.view(); }
   /** 這句話、這個選項現在成不成立。 */
   meets(need: readonly daily.Need[] | undefined): boolean { return !need?.length || daily.meets(this['s'], 'me', need, this['c']); }
   /** 沒有先問板子的樣子；板子自己要看的時候用這個，不然會繞圈子。 */

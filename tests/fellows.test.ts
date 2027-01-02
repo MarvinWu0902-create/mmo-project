@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { Counter, Purse, shelves } from '../apps/client/src/town/purse.ts';
+import { Doings, type Stagehand } from '../apps/client/src/town/doings.ts';
 import { beyond, buildCity, Company, openDay, populate, posted, ROSTER, TEAMS, torn, Town, trips, yardOf, type Stroll, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown, parts = json('city') as Record<string, Template>;
@@ -48,4 +50,14 @@ test('布告欄：同一天固定，隔天換幾張，別人接走的會消失�
     if (c.some((q) => !a.includes(q)) && a.some((q) => c.includes(q))) changed++;
   }
   expect(changed).toBeGreaterThan(30); expect(all.size).toBeGreaterThan(40); expect(posted(['quest:a'], 3, 12)).toEqual(['quest:a']); expect(posted([], 3, 12)).toEqual([]);
+});
+test('第一天：板子上有寫給你的那一張，禾鈴與芽豆會開口拜託；問板子不會繞圈', () => {
+  const store = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, q: string) => { store.set(k, q); } } });
+  const clock = { day: 1, hour: 8, weather: 'clear' as const }, me: [number, number, number] = [-8, 0, 6.5], bag: { d?: Doings } = {}, notes: string[] = [], where = (k: string): [number, number, number] | null => (k.startsWith('thing:') || k.startsWith('nook:') ? null : [...me]);
+  const port = new Counter({ clock: () => clock, at: () => me, where, posted: (r) => bag.d?.pinned().includes(r) ?? true }, shelves().book(people)), purse = new Purse(port, () => '1');
+  const offers: { label: string; go: () => void }[] = [], h: Stagehand = { purse, clock: () => clock, at: () => me, where, front: () => ({}) as never, ground: () => 0, note: (t) => { notes.push(t); }, page: () => {}, sheet: () => () => {}, open: () => false, speak: () => false, near: () => null, tap: (_a, _b, run) => run(), chime: () => {}, offer: (_i, label, go) => { offers.push({ label, go }); } };
+  const d = (bag.d = new Doings(h)), first = 'quest:gate.first-line' as const; expect(d.pinned()[0]).toBe(first); expect(d.free()).toContain(first); expect(port.view().open.filter((q) => q.board).every((q) => d.pinned().includes(q.ref))).toBe(true);
+  expect(d.send({ k: 'accept', ref: first })).toBe(true); expect(d.pinned()).not.toContain(first); expect(port.view().doing[0]?.ref).toBe(first); expect(notes.length).toBeGreaterThan(0);
+  for (const [id, quest] of [['heling', 'gate.warm-seat'], ['yadou', 'gate.read-aloud']] as const) { const q = d.says(id, 0); expect(q?.text.length, id).toBeGreaterThan(0); q!.done!(); offers.at(-1)!.go(); expect(port.view().doing.map((o) => o.ref)).toContain(`quest:${quest}`); }
+  expect(purse.coins).toBe(12); purse.earn(5, 'x:1'); purse.earn(5, 'x:1'); expect(purse.coins).toBe(17); purse.warm('n37', 2); expect(purse.bond.n37).toBe(2);
 });
