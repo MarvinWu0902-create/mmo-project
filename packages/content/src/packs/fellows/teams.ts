@@ -172,7 +172,7 @@ export const fellows: Fellow[] = [
     } },
   { id: 'teams.sold-climb', body: 'n293', name: '苔線', aim: '把一件賣掉的東西拿回來。是什麼，他不肯說。', wont: '怕人看他。被盯著會忘記手要放哪裡，所以寧可把自己做過的事讓給別人講。', shuns: ['place:fang'], style: 'lure', kit: ['gear:wear.split-tail', 'thing:tool.bird-call'], team: 'order:orders.borrowed-feet',
     day: [{ from: 7, at: 'place:lane.west-wall', do: '練到有人來就停' }, { from: 9, at: 'place:town.board', do: '用斗篷擋著，看有沒有人找人帶路' }, { from: 14, at: 'place:camp4', do: '爬到樹上看水' }, { from: 18, at: 'place:town.square', do: '站在柱子的影子裡' }, { from: 20, at: 'place:inn', do: '從旁邊的門進來' }],
-    from: '真正爬上獨牙頂的是他。爬到一半撿到別人掉的水壺，順手放在頂上，壺嘴朝著塔。回來以後露影出十二枚買下「第一個」，他缺錢修母親的窗，就賣了。露影只付了六枚。他不後悔，只是每次聽露影講，都會在心裡改兩個字。', links: ['quest:meadow.half-way', 'thing:keep.borrowed-flask', 'fellow:teams.three-carts'],
+    from: '真正爬上獨牙頂的是他。爬到一半撿到別人掉的水壺，順手放在頂上，壺嘴朝著塔。回來以後露影出十二枚買下「第一個」，他缺錢修母親的窗，就賣了。露影只付了六枚，照規矩又被燈朮抽走，變成一塊船板，窗到現在還沒修。他不後悔，只是每次聽露影講，都會在心裡改兩個字。', links: ['quest:meadow.half-way', 'thing:keep.borrowed-flask', 'fellow:teams.three-carts'],
     lines: {
       hail: [{ mood: 4, text: ['你聲音小一點。', '我沒有在躲。我在站著。'] }, { mood: 0, text: ['要看塔的話，站這裡。從這裡看，它是斜的。'] }, { mood: 6, text: ['我們只寫客人的名字。你要去哪裡寫這邊，別寫我。'] }, { mood: 3, text: ['這個壺，你在頂上拿的？灰的中間，壺嘴朝塔？', '我猜的。'], need: [{ has: 'thing:keep.borrowed-flask' }] }, { mood: 1, text: ['木枝跟榛尾說，爬上去的不是他們。', '嗯。上面的風，很好聽。'], need: [{ did: 'quest:meadow.half-way' }] }, { mood: 1, text: ['你不問我是不是。', '這樣很好。再問，我就要說了。'], need: [{ bond: ['person:n293', 3] }] }],
       ready: [{ mood: 0, text: ['我先去看一眼。你們數到五十再來。'] }, { mood: 4, text: ['路上別說是我帶的。說你們自己找到的。'] }, { mood: 7, text: ['露影在啊。那我今天，話再少一點。'], need: [{ with: 'fellow:teams.three-carts' }] }],
@@ -214,7 +214,7 @@ export const fellows: Fellow[] = [
     } },
   { id: 'teams.third-knock', body: 'n197', name: '棉針', aim: '問出那晚關根門的是誰。有沒有聽見。', wont: '看到人在門外就趕，不聽理由。誰跟他道謝他就兇誰。', shuns: ['place:camp6'], style: 'flank', kit: ['gear:blades.wheat-hook', 'gear:wear.two-year-boots'], team: 'order:orders.last-call',
     day: [{ from: 7, at: 'place:town.forestgate', do: '看守衛開門' }, { from: 10, at: 'place:lane.west-wall', do: '用沒受傷的那隻手練' }, { from: 11, at: 'place:b29', do: '磨刀，不付現，記帳' }, { from: 16, at: 'place:caps', do: '沿路趕人回城' }, { from: 19, at: 'place:inn', do: '算今天撿了幾個人' }],
-    from: '北坡走散的三個人之一。那夜他丟下另外兩個往回跑，跑到根門，門已經關了。他敲三下，沒有人應，手是那時候凍傷的。天亮混進城，沒有去登記，所以燈堂到現在還把他的名字跟歸根的人一起唸。現在他每天傍晚出去把人趕回來，一個三枚，賺的錢放在北坡營地的石頭底下，請別人帶去的。', links: ['fellow:teams.gate-bell', 'quest:lamp.north-lamps', 'person:n273', 'quest:gate.standing-in-line', 'person:n74'],
+    from: '北坡走散的三個人之一。那夜他丟下另外兩個往回跑，跑到根門，門已經關了。他敲三下，沒有人應，手是那時候凍傷的。天亮混進城，沒有去登記，所以燈堂到現在還把他的名字跟歸根的人一起唸。現在他每天傍晚出去把人趕回來，一個三枚，賺的錢存在一個罐子裡，問他要做什麼，他就發脾氣。', links: ['fellow:teams.gate-bell', 'quest:lamp.north-lamps', 'person:n273', 'quest:gate.standing-in-line', 'person:n74'],
     lines: {
       hail: [{ mood: 6, text: ['還在門口晃。要出去就出去，光凝以前給我回來。'] }, { mood: 0, text: ['我們收人。一個三枚，自己走回來的不收。'] }, { mood: 6, text: ['手？根門留下來的。', '那晚我敲了三下。三下，夠清楚了吧。'] }, { mood: 5, text: ['四本簿子，你都看過？', '有我的名字嗎。……沒有。沒有就對了。'], need: [{ did: 'quest:gate.standing-in-line' }] }, { mood: 6, text: ['門自己會敲？', '那它那天晚上，怎麼不幫我敲大聲一點。'], need: [{ did: 'legend:a.knock-back' }] }, { mood: 6, text: ['你跟綁繩子的很熟。', '跟他們說，繩子放得遠，人就敢走得遠。走遠的是我在揹。'], need: [{ bond: ['person:n193', 3] }] }],
       ready: [{ mood: 6, text: ['走。邊走邊繫鞋帶。'] }, { mood: 0, text: ['出去就一條規矩：看到人就帶，不聽理由。'] }, { mood: 6, text: ['你也站過根門？站多久？', '我問每一個站過的人。不差你一個。'], need: [{ with: 'fellow:teams.gate-bell' }] }],
