@@ -1,5 +1,5 @@
-import { CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
-import { awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, biome, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
+import { SPIRE_SAY, SPIRE_TALK, CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
+import { DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, biome, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { Grasp } from '../game/hero.ts';
 import { shape } from './gear.ts';
@@ -20,7 +20,7 @@ export interface Host {
   chime(voice: string, pitch: number, g: number, p: THREE.Vector3): void; rune(c: Circle, i: number): void;
   bag(): Record<string, number>; keep(): void; night(): number; low: boolean;
 }
-interface Save { songs: string[]; crafts: Record<string, number>; lit: string[]; gate: boolean; grains: string[]; places: string[]; notes: string[]; seen: string; told: string[] }
+interface Save { spire: string[]; songs: string[]; crafts: Record<string, number>; lit: string[]; gate: boolean; grains: string[]; places: string[]; notes: string[]; seen: string; told: string[] }
 interface Spot { id: string; pos: THREE.Vector3; label: string; range: number; go(): void }
 const KEY = 'hengmu-wild';
 
@@ -39,7 +39,7 @@ export class Outing {
   speech: { text: string; at: THREE.Vector3 } | null = null;
 
   constructor(private readonly h: Host) {
-    try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>; for (const c of CRAFTS) { const n = Number(s.crafts?.[c]); if (Number.isFinite(n) && n > 0) this.crafts.sum[c] = n; } for (const c of CIRCLES) if (s.songs?.includes(c.land)) this.songs.done.add(c.land); for (const g of s.lit ?? []) if (OLD_LAMPS.some((q) => q.id === g)) this.lit.add(g); this.gate = s.gate === true; for (const g of s.grains ?? []) if (GRAINS.some((q) => q.id === g)) this.grains.add(g); for (const g of s.places ?? []) if (PLACES.some((q) => q.id === g)) this.places.add(g); for (const g of s.notes ?? []) if (RUMORS.some((q) => q.place === g) && !this.notes.includes(g)) this.notes.push(g); for (const g of s.told ?? []) this.told.add(String(g)); if (typeof s.seen === 'string') for (let i = 0; i < Math.min(s.seen.length * 4, this.seen.length); i++) this.seen[i] = (parseInt(s.seen[i >> 2]!, 16) >> (i & 3)) & 1; } catch { /* 無法讀取時從頭開始 */ }
+    try { const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Save>; for (const c of CRAFTS) { const n = Number(s.crafts?.[c]); if (Number.isFinite(n) && n > 0) this.crafts.sum[c] = n; } for (const c of CIRCLES) if (s.songs?.includes(c.land)) this.songs.done.add(c.land); for (const t of TIERS) if (s.spire?.includes(t.land)) h.town.spire.woken.add(t.land); h.town.ajar = this.songs.done.size === 6; for (const g of s.lit ?? []) if (OLD_LAMPS.some((q) => q.id === g)) this.lit.add(g); this.gate = s.gate === true; for (const g of s.grains ?? []) if (GRAINS.some((q) => q.id === g)) this.grains.add(g); for (const g of s.places ?? []) if (PLACES.some((q) => q.id === g)) this.places.add(g); for (const g of s.notes ?? []) if (RUMORS.some((q) => q.place === g) && !this.notes.includes(g)) this.notes.push(g); for (const g of s.told ?? []) this.told.add(String(g)); if (typeof s.seen === 'string') for (let i = 0; i < Math.min(s.seen.length * 4, this.seen.length); i++) this.seen[i] = (parseInt(s.seen[i >> 2]!, 16) >> (i & 3)) & 1; } catch { /* 無法讀取時從頭開始 */ }
     this.lungs(); this.h.town.player.soar = this.gate ? 1 : 0; this.fit();
     this.ring = document.createElement('i'); this.ring.id = 'breath'; this.ring.hidden = true; document.getElementById('hud')!.append(this.ring);
     this.wing = shape((m) => {
@@ -56,7 +56,7 @@ export class Outing {
   /** 解開的石歌。 */
   readonly songs = new Songs();
   /** 氣息的長度：根粒與石歌都會讓它變長。 */
-  private lungs(): void { this.h.town.player.breath = breathOf(this.grains.size) + this.songs.done.size * 0.08; }
+  private lungs(): void { this.h.town.player.breath = breathOf(this.grains.size) + this.songs.done.size * 0.08 + this.h.town.spire.woken.size * 0.05; }
   /** 敲響一顆立石。 */
   private strike(c: Circle, i: number): void {
     const s = c.stones[i]!, at = v(s.x, s.y + 1.4, s.z), t = this.h.town, got = this.songs.strike(c, i, performance.now() / 1000, t.hour), say = SONG_SAY[c.land]!;
@@ -67,7 +67,26 @@ export class Outing {
     if (got !== 'done') return;
     this.lungs(); this.save(); this.h.mark('song'); this.train('listen', 2); const n = this.songs.done.size;
     setTimeout(() => { this.h.arrive(c.x, c.z); this.h.call(say.name); this.h.note(say.done); }, 900);
-    setTimeout(() => { this.h.hear('bell-big', 2, at.clone().add(v(0, 20, 0)), 0.42); this.h.note(n === 6 ? '六首歌都醒了。遠處的塔從底到頂都亮著。' : `遠處的塔亮起一圈光。${n} / 6　你的氣息也變長了一些。`); }, 6200);
+    setTimeout(() => { this.h.hear('bell-big', 2, at.clone().add(v(0, 20, 0)), 0.42); if (n === 6) { this.h.town.ajar = true; setTimeout(() => { this.h.hear('winch', 2.4, this.h.camera.position, 0.4); this.h.note(SPIRE_TALK.open); }, 5200); } this.h.note(n === 6 ? '六首歌都醒了。遠處的塔從底到頂都亮著。' : `遠處的塔亮起一圈光。${n} / 6　你的氣息也變長了一些。`); }, 6200);
+  }
+  /** 塔腹裡剛剛發生的事。 */
+  private stir(list: Stir[]): void {
+    const s = this.h.town.spire, eye = this.h.camera.position;
+    for (const q of list.splice(0)) {
+      if (q.type === 'woke') {
+        const t = q.tier, at = v(...t.heart), n = s.woken.size, c = CIRCLES.find((k) => k.land === t.land)!; this.lungs(); this.save(); this.h.mark('bud'); this.train('glide', 20);
+        c.order.forEach((d, i) => setTimeout(() => this.h.chime(STYLES[c.land].lead, pitchOf(c, d), 1.7, at), 300 + i * 340)); setTimeout(() => { this.h.hear('bell-big', 2, at, 0.5 + n * 0.06); this.h.call(t.name); this.h.note(SPIRE_SAY[t.land]!.woke); }, 300); setTimeout(() => { this.h.hear('winch', 1.4, v(SPIRE.x, eye.y, SPIRE.z), 0.35); this.h.note(s.whole ? SPIRE_TALK.whole : `中央的風又吹高了一層。${n} / 6`); }, 5200);
+      } else if (q.type === 'seed') { const k = s.got.filter(Boolean).length; for (let i = 0; i < 3; i++) setTimeout(() => this.h.chime('flute', [0, 4, 7, 12][k - 1]! + i * 5, 1.2, eye), i * 80); }
+      else if (q.type === 'scatter') { this.h.hear('flap', 1.4, v(...TIERS[3]!.heart), 1.3); this.h.note(SPIRE_SAY.high!.ask); } else if (q.type === 'lost') { this.h.note(SPIRE_TALK.lost); }
+      else if (q.type === 'turn') this.h.hear('hit-stone', 1, v(...POSTS[q.i]!), 0.5); else if (q.type === 'hush') { this.h.chime('glass', q.k * 2 - 7, 0.7, v(...TIERS[5]!.heart)); if (q.k % 2 === 0) this.h.note(SPIRE_TALK.hush[q.k - 1] ?? '……'); }
+    }
+  }
+  /** 塔門與塔腹裡能做的事。 */
+  private inner(at: THREE.Vector3, out: Spot[]): void {
+    const s = this.h.town.spire;
+    if (!inSpire(at.x)) { const d = v(DOOR.x, at.y + 1.3, DOOR.z); if (!this.h.town.ajar && Math.hypot(at.x - d.x, at.z - d.z) < 6) out.push({ id: 'towergate', pos: d, label: '把耳朵貼上去', range: 6, go: () => this.h.tap(d, 1.2, () => { const n = this.songs.done.size; this.h.hear('bell-big', 0.9, d, 0.3); this.h.note(SPIRE_TALK.door(n)); }) }); return; }
+    for (const t of TIERS) { if (s.woken.has(t.land)) continue; const pos = v(t.heart[0], t.heart[1] + 1.1, t.heart[2]); if (pos.distanceTo(at) > 5) continue; const say = SPIRE_SAY[t.land]!; out.push({ id: `heart-${t.land}`, pos, label: say.label, range: 4.2, go: () => this.h.tap(pos, 1.1, () => { const got = s.touch(t); if (got.length) this.h.town.stirs.push(...got); else if (say.ask && s.left <= 0) { this.h.hear('hit-wood', 0.5, pos, 0.6); this.h.note(say.ask); } }) }); }
+    if (!s.woken.has('ruin')) for (const [i, p] of POSTS.entries()) { const pos = v(p[0], p[1] + 1.3, p[2]); if (pos.distanceTo(at) < 3.6) out.push({ id: `post-${i}`, pos, label: '轉動石柱', range: 2.9, go: () => this.h.tap(pos, 0.7, () => { this.h.town.stirs.push(...s.turn(i)); }) }); }
   }
   readonly all = GRAINS;
   get count(): number { return this.grains.size; }
@@ -81,7 +100,7 @@ export class Outing {
     const s = CRAFT_SAY[c]!; this.save(); this.h.hear('ready', 0.9, this.h.camera.position, 0.7); this.h.call(`${s.name}　第${'一二三'[up - 1]}階`); this.h.mark('craft'); setTimeout(() => this.h.note(s.gain[up - 1]!.replace('{聚風}', this.h.input.touch ? '點「聚風」' : `按 ${this.h.key()}`)), 1700);
   }
   private fit(): void { const p = this.h.town.player; p.grip = this.crafts.of('climb'); p.feather = this.crafts.of('glide'); this.h.blade(this.crafts.of('sword')); }
-  private save(): void { let s = ''; for (let i = 0; i < this.seen.length; i += 4) s += (this.seen[i]! | (this.seen[i + 1]! << 1) | (this.seen[i + 2]! << 2) | (this.seen[i + 3]! << 3)).toString(16); try { localStorage.setItem(KEY, JSON.stringify({ songs: [...this.songs.done], crafts: this.crafts.sum, lit: [...this.lit], gate: this.gate, grains: [...this.grains], places: [...this.places], notes: this.notes, told: [...this.told], seen: s } satisfies Save)); } catch { /* 無法儲存時只保留到離開 */ } }
+  private save(): void { let s = ''; for (let i = 0; i < this.seen.length; i += 4) s += (this.seen[i]! | (this.seen[i + 1]! << 1) | (this.seen[i + 2]! << 2) | (this.seen[i + 3]! << 3)).toString(16); try { localStorage.setItem(KEY, JSON.stringify({ spire: [...this.h.town.spire.woken], songs: [...this.songs.done], crafts: this.crafts.sum, lit: [...this.lit], gate: this.gate, grains: [...this.grains], places: [...this.places], notes: this.notes, told: [...this.told], seen: s } satisfies Save)); } catch { /* 無法儲存時只保留到離開 */ } }
   private how(k: string): void { if (this.told.has(k)) return; this.told.add(k); this.h.note(HOW[k]![this.h.input.touch ? 1 : 0]); this.save(); }
 
   // ---- 移動的手感 ----
@@ -141,7 +160,8 @@ export class Outing {
   private frame = 0;
   /** 走到哪裡、看到哪裡。 */
   private scout(at: THREE.Vector3): void {
-    if (++this.frame % 20) return;
+    if (this.h.town.stirs.length) this.stir(this.h.town.stirs);
+    if (++this.frame % 20) return; if (inSpire(at.x)) this.h.mark('spire');
     const out = beyond(at.x, at.z);
     if (out > 2 || at.y > 14) { if (reveal(this.seen, at.x, at.y, at.z) && this.frame % 120 === 0) this.save(); if (out > 3) this.how('gate'); }
     if (out > 0) for (const q of PLACES) if (!this.places.has(q.id) && Math.hypot(q.x - at.x, q.z - at.z) < q.r && at.y >= (q.y ?? -99)) {
@@ -189,7 +209,7 @@ export class Outing {
   }
   private find(g: Grain, at: THREE.Vector3): void {
     if (this.grains.has(g.id)) return;
-    this.grains.add(g.id); const n = this.grains.size; this.h.town.player.breath = breathOf(n); this.h.town.player.stamina = 1;
+    this.grains.add(g.id); const n = this.grains.size; this.lungs(); this.h.town.player.stamina = 1;
     const o = shape((m) => { m.lathe([[0.001, 0], [0.1, 0.03], [0.13, 0.12], [0.1, 0.22], [0.001, 0.26]], (i) => mix('#e8c890', '#c89858', i * 0.15), 9); m.lathe([[0.15, 0.2], [0.11, 0.27], [0.001, 0.31]], '#8a5a3a', 9); for (const s of [-1, 1]) { m.at(s * 0.045, 0.14, 0.118, () => m.lathe([[0.001, -0.016], [0.014, 0], [0.001, 0.016]], '#3a2230', 6)); m.tube([[s * 0.1, 0.1, 0], [s * 0.17, 0.14, 0.03]], 0.012, '#8a5a3a', 4); m.tube([[s * 0.04, 0.02, 0], [s * 0.05, -0.05, 0.02]], 0.014, '#8a5a3a', 4); } for (const [a, l] of [[0.4, 0.2], [2.6, 0.15]] as const) { const q: V[] = [[0, 0.3, 0], [Math.cos(a) * l * 0.5 - 0.04, 0.38, Math.sin(a) * l * 0.5], [Math.cos(a) * l, 0.38, Math.sin(a) * l], [Math.cos(a) * l * 0.5 + 0.04, 0.36, Math.sin(a) * l * 0.5]]; m.face(q, '#a8c85a'); m.face([...q].reverse(), '#8aa84a'); } }, n);
     o.position.copy(at); this.h.root.add(o); this.sprite = { o, t: 0, at: at.clone(), say: GRAIN_SAY[n % GRAIN_SAY.length]! };
     this.h.hear('say-3', 0.8, at, 1.9); this.h.hear('bell', 0.35, at, 2); this.h.mark('grain'); this.train('listen', 1);
@@ -204,7 +224,8 @@ export class Outing {
       if (Math.hypot(c.x - at.x, c.z - at.z) < 3.4) { const pos = v(c.x, y + 0.7, c.z); out.push({ id: `song-${c.land}`, pos, label: '把手放上去聽', range: 2.8, go: () => this.h.tap(pos, 1.2, () => { const up = awake(c, this.h.town.hour); this.h.mark('hearken'); this.h.note(up ? say.hear : '石頭是涼的。它睡著了。'); setTimeout(() => this.h.note(`底下刻著一行字：${say.hint}`), 3600); if (up && c.twist !== 'mute') this.h.rune(c, -1); }) }); }
       for (const [i, s] of c.stones.entries()) { const pos = v(s.x, s.y + Math.min(1.5, tallOf(s) * 0.95), s.z); if (pos.distanceTo(at) < 3.6) out.push({ id: `stone-${c.land}-${i}`, pos, label: '敲響它', range: 2.9, go: () => this.h.tap(pos, 0.55, () => this.strike(c, i)) }); }
     }
-    if (isDeep(at.x)) {
+    this.inner(at, out);
+    if (isDeep(at.x) && !inSpire(at.x)) {
       for (const [i, l] of OLD_LAMPS.entries()) { const y = i === 4 ? SKULL.at[1] - 3.4 : floorAt(l.x, l.z), pos = v(l.x, y + 1.7, l.z); if (pos.distanceTo(at) > 5 || this.lit.has(l.id)) continue; out.push({ id: l.id, pos, label: '點亮舊燈', range: 3.6, go: () => this.h.tap(pos, 1.6, () => { this.lit.add(l.id); this.save(); this.h.hear('lamp-on', 1, pos); this.h.hear('bell-big', 2.2, pos, 0.5 + this.lit.size * 0.1); this.h.mark('lamp5'); const n = this.lit.size; this.h.note(DEEP_SAY.lamps[n - 1]!); if (n === 5) setTimeout(() => { this.h.call('髓門開了'); this.h.hear('winch', 2.4, v(PITH_GATE.x, 14, PITH_GATE.z), 0.45); }, 3600); }) }); }
       const g = v(PITH_GATE.x, 10.4, PITH_GATE.z + 3); if (g.distanceTo(at) < 9) { if (this.lit.size < 5) out.push({ id: 'gate', pos: v(PITH_GATE.x, Math.min(12, at.y + 1.4), PITH_GATE.z + 0.9), label: '摸摸這扇門', range: 6, go: () => this.h.note(this.lit.size ? `門上有五個凹槽，${this.lit.size} 個亮著。` : DEEP_SAY.gate) }); else if (!this.gate) out.push({ id: 'gate', pos: g, label: '伸手碰那道光', range: 7, go: () => this.h.tap(g, 1.8, () => { this.gate = true; this.h.town.player.soar = 1; this.save(); this.h.hear('bell', 1, g, 0.6); this.h.mark('pith'); this.h.page('門的另一邊', DEEP_SAY.beyond); setTimeout(() => this.h.note('葉翼長出了風的紋路。你會飛得更久、更遠。'), 1200); }) }); }
     }

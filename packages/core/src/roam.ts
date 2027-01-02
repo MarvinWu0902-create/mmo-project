@@ -1,11 +1,12 @@
 import { clamp, type V3 } from './vec.ts';
 import { away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
 import { inShaft, isDeep, wellAt } from './deep.ts';
+import { gale, inSpire, SPIRE } from './spire.ts';
 
 /** 城外的移動：走、爬、滑翔、彈跳與游水。 */
 export type Gait = 'walk' | 'climb' | 'glide';
-export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean; /** 葉翼長出風紋：1 時下沉得慢。 */ soar: number; /** 攀爬與滑翔的熟練階數。 */ grip: number; feather: number; /** 這次滑翔已經聚過幾次風。 */ puffs: number }
-export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true, soar: 0, grip: 0, feather: 0, puffs: 0 });
+export interface Rover { pos: V3; vel: V3; ground: boolean; crouched: number; still: number; mode: Gait; /** 體力 0 到 1。 */ stamina: number; /** 體力上限，找到根粒會增加。 */ breath: number; /** 貼著的牆面朝外的方向。 */ wall: V3; /** 離地多久。 */ air: number; leap: number; tired: boolean; /** 踩在水裡多深。 */ wade: number; wing: boolean; /** 葉翼長出風紋：1 時下沉得慢。 */ soar: number; /** 攀爬與滑翔的熟練階數。 */ grip: number; feather: number; /** 這次滑翔已經聚過幾次風。 */ puffs: number; /** 塔腹中央的風吹到多高。 */ lift: number }
+export const rover = (pos: V3): Rover => ({ pos, vel: [0, 0, 0], ground: true, crouched: 0, still: 0, mode: 'walk', stamina: 1, breath: 1, wall: [0, 0, 1], air: 0, leap: 0, tired: false, wade: 0, wing: true, soar: 0, grip: 0, feather: 0, puffs: 0, lift: 0 });
 export interface Steps { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; /** 滑翔時聚一陣風。 */ gust?: boolean }
 export interface Footing { /** 一般的障礙物（城牆、營地）。 */ push(x: number, z: number, y: number): [number, number]; /** 一般的平台高度。 */ deck(x: number, z: number, y: number): number; rain: number; wind: number; time: number; say(type: 'land' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired', at: V3): void; /** 會動的東西的表面。 */ extra?(x: number, y: number, z: number): number; /** 會動的東西可以站的高度。 */ top?(x: number, z: number, y: number): number }
 
@@ -19,7 +20,8 @@ export function stand(x: number, z: number, y: number): number {
 }
 const bouncy = (x: number, z: number, y: number): number => { for (const s of shapesAt(x, z)) if (s.bounce) { const t = topOf(s, x, z); if (t !== null && Math.abs(t - y) < 0.5) return s.bounce; } return 0; };
 /** 在氣流裡的強度，0 表示不在。 */
-export function draft(x: number, y: number, z: number): number {
+export function draft(x: number, y: number, z: number, lift = 0): number {
+  if (inSpire(x)) return gale(x, y, z, lift);
   for (const [a, b, r, top] of DRAFTS) { const d = Math.hypot(a - x, b - z); if (d < r && y < top) return Math.min(1, (r - d) / 2.2) * Math.min(1, (top - y) / 7); }
   return 0;
 }
@@ -60,10 +62,10 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
 
   if (p.mode === 'glide') {
     const look = clamp(-i.pitch - 0.28, 0, 1), fast = (i.z < -0.2 ? 5.2 : 8.4) + look * 11, turn = 1 - Math.exp(-2.1 * dt);
-    const lift = draft(...p.pos), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
+    const lift = draft(...p.pos, p.lift), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
     p.vel[0] += (-sin * fast * rest + i.x * cos * 2.4 + gust * 0.8 - p.vel[0]) * turn; p.vel[2] += (-cos * fast * rest - i.x * sin * 2.4 + gust * 0.5 - p.vel[2]) * turn;
     // 氣流會把人輕輕往中間帶，不用一直轉圈；往前推搖桿就能離開
-    if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
+    if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of inSpire(p.pos[0]) ? [[SPIRE.x, SPIRE.z, SPIRE.wind, p.lift] as const] : DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
     const sink = lift > 0 ? 7.2 * lift : -(i.z < -0.2 ? 1.15 : 1.5) * (1 - 0.35 * p.soar) - look * 8;
     p.vel[1] += (sink - p.vel[1]) * (1 - Math.exp(-(lift > 0 ? 2.6 : 3.4) * dt));
     // 聚風：翔的第二階起，一次滑翔可以自己往上躍一段

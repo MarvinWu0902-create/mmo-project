@@ -57,7 +57,7 @@ test('在野外亂走不會穿進地裡、卡住或掉出世界', () => {
 }, 60000);
 test('每個地方、每顆根粒都到得了，說路的內容齊全', () => {
   const ids = PLACES.map((p) => p.id); expect(new Set(RUMORS.map((r) => r.place))).toEqual(new Set(ids));
-  for (const p of PLACES) { let top = -99; for (let a = 0; a < 6.28; a += 0.3) for (let d = 0; d < p.r; d += 1.5) top = Math.max(top, stand(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 400)); expect(top, p.name).toBeGreaterThan((p.y ?? -99) + 1); }
+  for (const p of PLACES) { let top = -99; for (let a = 0; a < 6.28; a += 0.3) for (let d = 0; d < p.r; d += 1.5) top = Math.max(top, stand(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 600)); expect(top, p.name).toBeGreaterThan((p.y ?? -99) + 1); }
   expect(GRAINS.length).toBeGreaterThan(55); expect(new Set(GRAINS.map((g) => g.id)).size).toBe(GRAINS.length);
   for (const g of GRAINS) { for (const q of [g.at, ...(g.kind === 'chime' ? [] : g.more)]) { expect(Math.abs(stand(q[0], q[2], q[1] + 0.2) - q[1]), `${g.id} ${q}`).toBeLessThan(0.5); expect(q[1], g.id).toBeGreaterThan(WATER - 0.2); expect(Math.hypot(q[0] - RING.x, q[2] - RING.z), g.id).toBeLessThan(RING.r - 18); } }
   for (const k of ['stone', 'petal', 'chime', 'ring', 'bowl', 'glow'] as const) expect(GRAINS.filter((g) => g.kind === k).length, k).toBeGreaterThan(3);
