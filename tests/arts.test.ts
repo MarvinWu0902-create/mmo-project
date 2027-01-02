@@ -1,5 +1,5 @@
 import { Arena, ARTS, buildCity, CHARGE, crownTop, daily, heft, IDLE, PLAIN, Player, Prowl, Rng, SKILLS, SWINGS, TELL, TOWER, Town, wield, Wolf, type GameEvent, type Input, type SkillId } from '@hengmu/core';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { bouts, delayed, FLAT, masher, scholar, spammer, strafer } from './bots.ts';
 
@@ -57,6 +57,17 @@ describe('伏草', () => {
     expect(leg('stoop')).toEqual([false]); expect(leg('gale')).toEqual([true]);
   });
 });
+
+describe('每招的主要用法，晚 200 毫秒按也成立', () => {
+  /** 剛好的時候是 best；從那一刻起晚 slack 秒以內都要成立。 */
+  const WINDOW: Record<SkillId, { best: number; at: number[]; set: (w: Wolf) => void; ok: (e: GameEvent[], a: Arena) => boolean }> = {
+    dawn: { best: 0.1, at: [1.8], set: (w) => w.reel(1.5), ok: (e) => sum(e) > 80 }, gale: { best: 0.1, at: [1.9, 1.9, 1.9], set: (w) => { w.to('crouch'); w.t = 0.3; w.tell = 1.2; }, ok: (e, a) => hits(e).length === 3 && a.player.hp === 100 },
+    chase: { best: 0.35, at: [5], set: (w) => { w.to('crouch'); w.tell = TELL.leap; }, ok: (e, a) => e.some((q) => q.lift) && a.player.hp === 100 }, trefoil: { best: 0.1, at: [1.7], set: (w) => w.reel(1.5), ok: (e) => hits(e).length > 0 },
+    bough: { best: 0.1, at: [1.9], set: (w) => { w.to('bite'); w.tell = TELL.bite; }, ok: (e, a) => e.some((q) => q.lured) && a.player.hp === 100 }, stoop: { best: 0.4, at: [3.6], set: (w) => { w.to('crouch'); w.tell = TELL.leap; }, ok: (_e, a) => a.player.hp === 100 },
+  };
+  for (const k of ARTS) test(SKILLS[k].name, () => { const { best, at, set, ok } = WINDOW[k]; for (const late of [0, 0.1, 0.2, SKILLS[k].slack]) { const { a, ws } = field(at.map((d, i): [number, number] => [at.length > 1 ? (i - 1) * 1.2 : 0, -d])); for (const w of ws) { w.yaw = 0; set(w); } const e = run(a, best + late + 1.2, (t) => { if (Math.abs(t - best - late) < DT / 2) primed(a, k); return {}; }); expect(ok(e, a), `晚 ${late}`).toBe(true); } });
+});
+test('劍技與換手的聲音檔都在', () => { for (const n of [...ARTS.map((k) => SKILLS[k].tell.cue), 'swap-open', 'swap-call', 'swap-take', 'taunt']) expect(existsSync(new URL(`../apps/client/public/audio/${n}.mp3`, import.meta.url)), n).toBe(true); });
 
 describe('每一把劍都不一樣', () => {
   const heavy = { ...PLAIN, windup: 0.12, recover: 0.12, weight: 2, ruin: 1.3 }, light = { ...PLAIN, windup: -0.03, recover: -0.06, weight: -1 }, long = { ...PLAIN, windup: 0.1, recover: 0.08, reach: 0.5, weight: 1 };

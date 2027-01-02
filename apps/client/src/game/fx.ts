@@ -1,9 +1,11 @@
-import { height, Rng, SKILLS, type Arena, type GameEvent, type SkillId, type Stuff, type V3 } from '@hengmu/core';
+import { ARTS, height, Rng, SKILLS, type Arena, type GameEvent, type SkillId, type Stuff, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** 換手的顏色。別的東西不用這個顏色，看到就知道可以換。 */
-export const RELAY_LIGHT = '#6ff5c6';
+export const RELAY_LIGHT = '#3fe0ad';
+/** 新四招的光用蓋的，顏色才分得出來。 */
+const INK = new Set([...ARTS.slice(2).map((k) => SKILLS[k].tell.light), RELAY_LIGHT]);
 
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; t: number; life: number; size: number; kind: 'spark' | 'chip' | 'shard'; spin: number; home?: THREE.Vector3 }
 const SPARK: Record<Stuff | 'parry', { color: string; n: number; speed: number; chip?: string }> = {
@@ -21,18 +23,19 @@ export class Trail {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage));
     for (let i = 0; i < Trail.SEG - 1; i++) { const o = i * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() }, k: { value: 1 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color() }, k: { value: 1 }, s: { value: 0 } },
       vertexShader: 'attribute vec2 a; varying vec2 w; void main(){ w = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec2 w; uniform vec3 c; uniform float k; void main(){ float e = smoothstep(0.0, 1.0, w.x); gl_FragColor = vec4(mix(c, vec3(1.0), pow(e, 6.0) * 0.7), 1.0) * w.y * e * e * k; }',
+      fragmentShader: 'varying vec2 w; uniform vec3 c; uniform float k, s; void main(){ float e = smoothstep(0.0, 1.0, w.x); if (s > 0.5) { gl_FragColor = vec4(mix(c, vec3(1.0), smoothstep(0.86, 1.0, e) * 0.8), min(1.0, w.y * 1.5) * smoothstep(0.1, 0.7, e) * 0.85); return; } gl_FragColor = vec4(mix(c, vec3(1.0), pow(e, 6.0) * 0.7), 1.0) * w.y * e * e * k; }',
     })); this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
-  sweep(now: number, blade: [THREE.Vector3, THREE.Vector3] | null, color: string, strength: number): void {
-    const keep = 0.15;
+  /** solid：像顏料一樣蓋上去，在很亮的草地上也看得出是什麼顏色。 */
+  sweep(now: number, blade: [THREE.Vector3, THREE.Vector3] | null, color: string, strength: number, solid = false): void {
+    const keep = solid ? 0.2 : 0.15;
     if (blade) {
       const last = this.past[this.past.length - 1];
       // 補上中間點，慢速裝置的弧線也保持圓滑
       if (last && now - last[2] < 0.1) for (let k = 1; k < 4; k++) { const t = k / 4; this.past.push([last[0].clone().lerp(blade[0], t), last[1].clone().lerp(blade[1], t), last[2] + (now - last[2]) * t]); }
-      this.past.push([...blade, now]); this.mesh.material.uniforms.c!.value.set(color); this.mesh.material.uniforms.k!.value = strength;
+      this.past.push([...blade, now]); this.mesh.material.uniforms.c!.value.set(color); this.mesh.material.uniforms.k!.value = strength; this.mesh.material.uniforms.s!.value = solid ? 1 : 0; this.mesh.material.blending = solid ? THREE.NormalBlending : THREE.AdditiveBlending;
     }
     this.past = this.past.filter((q) => now - q[2] < keep).slice(-Trail.SEG);
     const p = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, a = this.mesh.geometry.getAttribute('a') as THREE.BufferAttribute;
@@ -75,8 +78,8 @@ export class Fx {
 
   /** 落地揚起的草屑或塵土。 */
   dust(at: [number, number, number], color: string, n: number, power: number): void { const r = this.rng, c = new THREE.Vector3().setFromColor(new THREE.Color(color)); for (let i = 0; i < n; i++) { const a = r.range(0, 6.283), v = power * r.range(0.4, 1); this.push({ p: new THREE.Vector3(at[0] + Math.cos(a) * 0.3, at[1] + 0.05, at[2] + Math.sin(a) * 0.3), v: new THREE.Vector3(Math.cos(a) * v, r.range(0.5, 1.4) * power * 0.7, Math.sin(a) * v), t: 0, life: r.range(0.4, 0.8), size: r.range(0.015, 0.045), kind: 'chip', spin: r.range(-10, 10), home: c }); } }
-  ring(at: [number, number, number], color: string, size: number, life: number, flat = false): void {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  ring(at: [number, number, number], color: string, size: number, life: number, flat = false, solid = false): void {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending }));
     m.position.set(...at);
     if (flat) m.rotation.x = -Math.PI / 2;
     this.scene.add(m);
@@ -110,7 +113,7 @@ export class Fx {
   private push(b: Bit): void { if (this.bits.length < Fx.N) this.bits.push(b); }
 
   /** 劍身每一格都記錄，連成劍光。 */
-  sweep(now: number, blade: [THREE.Vector3, THREE.Vector3] | null, color: string, strength: number): void { this.trail.sweep(now, blade, color, strength); }
+  sweep(now: number, blade: [THREE.Vector3, THREE.Vector3] | null, color: string, strength: number): void { this.trail.sweep(now, blade, color, strength, INK.has(color)); }
 
   // ---- 劍技與換手 ----
   /** 出手那一刻腳下與周圍的樣子，六招各不相同。鏡頭不動。 */
@@ -118,21 +121,21 @@ export class Fx {
     const r = this.rng, f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), side = new THREE.Vector3(-f.z, 0, f.x), c = new THREE.Vector3().setFromColor(new THREE.Color(SKILLS[k].tell.light)), p = new THREE.Vector3(...at);
     const mote = (pos: THREE.Vector3, v: THREE.Vector3, size: number, life: number, kind: 'spark' | 'chip' = 'spark'): void => this.push({ p: pos, v, t: 0, life: life * r.range(0.7, 1.2), size: size * r.range(0.7, 1.3), kind, spin: r.range(-9, 9), home: c });
     // 逐風：兩側的風往後拉成一條條長線
-    if (k === 'chase') { for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; mote(p.clone().addScaledVector(f, r.range(1, 5.4)).addScaledVector(side, s * r.range(0.45, 1.3)).add(new THREE.Vector3(0, r.range(0.25, 1.7), 0)), f.clone().multiplyScalar(-r.range(5, 9)), 0.014, 0.42); } this.dust(at, '#e8efb0', 8, 2); }
+    if (k === 'chase') { for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; mote(p.clone().addScaledVector(f, r.range(1, 5.4)).addScaledVector(side, s * r.range(0.45, 1.3)).add(new THREE.Vector3(0, r.range(0.25, 1.7), 0)), f.clone().multiplyScalar(-r.range(5, 9)), 0.026, 0.42); } this.dust(at, '#e8efb0', 8, 2); }
     // 三葉：一劍一片葉子，落在三個不同的方向
-    else if (k === 'trefoil') { const a = [0.7, -0.7, 0][stage] ?? 0, d = f.clone().applyAxisAngle(UP, a), o = p.clone().addScaledVector(d, 1.25); this.ring([o.x, at[1] + 0.06, o.z], SKILLS[k].tell.light, stage === 2 ? 0.75 : 0.5, 0.5, true); for (let i = 0; i < 9; i++) mote(o.clone().add(new THREE.Vector3(0, 0.1, 0)), d.clone().multiplyScalar(r.range(0.6, 2)).add(new THREE.Vector3(r.range(-0.7, 0.7), r.range(1, 2.4), r.range(-0.7, 0.7))), 0.034, 0.7, 'chip'); }
+    else if (k === 'trefoil') { const a = [0.7, -0.7, 0][stage] ?? 0, d = f.clone().applyAxisAngle(UP, a), o = p.clone().addScaledVector(d, 1.25); this.ring([o.x, at[1] + 0.06, o.z], SKILLS[k].tell.light, stage === 2 ? 0.75 : 0.5, 0.5, true, true); for (let i = 0; i < 9; i++) mote(o.clone().add(new THREE.Vector3(0, 0.1, 0)), d.clone().multiplyScalar(r.range(0.6, 2)).add(new THREE.Vector3(r.range(-0.7, 0.7), r.range(1, 2.4), r.range(-0.7, 0.7))), 0.034, 0.7, 'chip'); }
     // 回枝：原來站的地方留下一圈光，那就是牠會撲進去的空門
-    else if (k === 'bough') { const o = p.clone().addScaledVector(f, 0.4); this.ring([o.x, at[1] + 0.06, o.z], SKILLS[k].tell.light, 0.95, 0.7, true); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; mote(o.clone().add(new THREE.Vector3(Math.cos(a) * 0.9, 0.08, Math.sin(a) * 0.9)), new THREE.Vector3(-Math.cos(a) * 1.3, 0.9, -Math.sin(a) * 1.3), 0.02, 0.55); } }
+    else if (k === 'bough') { const o = p.clone().addScaledVector(f, 0.4); this.ring([o.x, at[1] + 0.06, o.z], SKILLS[k].tell.light, 0.95, 0.7, true, true); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; mote(o.clone().add(new THREE.Vector3(Math.cos(a) * 0.9, 0.08, Math.sin(a) * 0.9)), new THREE.Vector3(-Math.cos(a) * 1.3, 0.9, -Math.sin(a) * 1.3), 0.02, 0.55); } }
     // 伏草：貼地一道半圓，草屑往兩邊倒
     else if (k === 'stoop') { for (let i = 0; i < 30; i++) { const a = -1.25 + (i / 29) * 2.5, d = f.clone().applyAxisAngle(UP, -a); mote(p.clone().addScaledVector(d, r.range(0.9, 1.9)).add(new THREE.Vector3(0, 0.07, 0)), side.clone().multiplyScalar(r.range(1.4, 3)).addScaledVector(UP, r.range(0.4, 1.4)), 0.03, 0.55, i % 3 ? 'chip' : 'spark'); } }
   }
   private brew = 0;
   /** 蓄勢時，那一招顏色的光往劍尖聚。 */
   gather(dt: number, k: SkillId | null, blade: [THREE.Vector3, THREE.Vector3]): void {
-    if (!k || k === 'dawn' || k === 'gale') return; this.brew -= dt; if (this.brew > 0) return; this.brew = 0.035; const r = this.rng, o = blade[0].clone().lerp(blade[1], r.range(0.35, 1)), d = new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).multiplyScalar(0.13);
-    this.push({ p: o.clone().add(d), v: d.multiplyScalar(-5), t: 0, life: 0.2, size: 0.007, kind: 'spark', spin: 0, home: new THREE.Vector3().setFromColor(new THREE.Color(SKILLS[k].tell.light)) });
+    if (!k || k === 'dawn' || k === 'gale') return; this.brew -= dt; if (this.brew > 0) return; this.brew = 0.02; const r = this.rng, o = blade[0].clone().lerp(blade[1], r.range(0.35, 1)), d = new THREE.Vector3(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).multiplyScalar(0.13);
+    this.push({ p: o.clone().add(d), v: d.multiplyScalar(-5), t: 0, life: 0.22, size: 0.011, kind: 'spark', spin: 0, home: new THREE.Vector3().setFromColor(new THREE.Color(SKILLS[k].tell.light)) });
   }
-  private readonly beacon = [1, 0.9].map((w) => new THREE.Mesh(new THREE.RingGeometry(w - 0.1, w, 48), new THREE.MeshBasicMaterial({ color: RELAY_LIGHT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+  private readonly beacon = [1, 0.9].map((w) => new THREE.Mesh(new THREE.RingGeometry(w - 0.1, w, 48), new THREE.MeshBasicMaterial({ color: RELAY_LIGHT, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
   /** 換手窗口：地上一個固定的圈，外面一圈往內縮；縮到一起就是時間到了。顏色只有換手用。 */
   relay(a: Arena): void {
     const w = a.window, foe = w?.wolf ? a.wolves.find((q) => q.id === w.wolf) : null, at = !w ? null : foe?.pos ?? (w.kind === 'open' ? a.player.pos : null); for (const m of this.beacon) m.visible = !!at; if (!w || !at) return;
@@ -144,8 +147,8 @@ export class Fx {
     if (e.type === 'skill') { this.art(e.skill!, e.stage ?? 0, a.player.pos, o.yaw); return false; }
     if (e.type === 'swap') {
       if (e.word === 'open') hear('swap-open', 0.5, undefined, 0);
-      else if (e.word === 'call') { hear('swap-call', 1, up, 0); this.ring([e.at![0], e.at![1] + 0.08, e.at![2]], RELAY_LIGHT, 2.6, 0.5, true); }
-      else if (e.word === 'take' || e.word === 'trade') { hear('swap-take', 0.9, undefined, 0); this.ring([a.player.pos[0], a.player.pos[1] + 0.08, a.player.pos[2]], RELAY_LIGHT, 1.7, 0.45, true); }
+      else if (e.word === 'call') { hear('swap-call', 1, up, 0); this.ring([e.at![0], e.at![1] + 0.08, e.at![2]], RELAY_LIGHT, 2.6, 0.5, true, true); }
+      else if (e.word === 'take' || e.word === 'trade') { hear('swap-take', 0.9, undefined, 0); this.ring([a.player.pos[0], a.player.pos[1] + 0.08, a.player.pos[2]], RELAY_LIGHT, 1.7, 0.45, true, true); }
       else if (e.word === 'cover') { hear('dodge', 0.7, up); this.dust(e.at!, '#dcb98c', 8, 1.6); }
       return true;
     }

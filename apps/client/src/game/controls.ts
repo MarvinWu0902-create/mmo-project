@@ -29,6 +29,8 @@ export class Controls {
       if (this.paper) { if (!e.repeat && WALK.some((a) => this.set.keys[a] === e.code)) this.down.add(e.code); return; }
       if (Object.values(this.set.keys).includes(e.code) || e.code in ARROWS) e.preventDefault();
       if (!e.repeat) this.press(e.code);
+      // 剛才沒鎖上：下一個按鍵就再試，不必特地去點畫面
+      if (!this.locked && e.code !== 'Escape') this.lock();
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     document.addEventListener('pointerlockchange', () => this.changed());
@@ -65,12 +67,14 @@ export class Controls {
   }
   unlock(): void {
     this.want = false;
-    if (this.locked) { this.leaving = true; document.exitPointerLock(); }
+    // 還在放開的路上就不要再放一次：瀏覽器會當成玩家自己按了 Esc，之後就不准鎖回來
+    if (this.locked && !this.leaving) { this.leaving = true; document.exitPointerLock(); }
   }
   private ask(): void {
     this.asking = true;
     const fail = () => { this.asking = false; };   // 無法鎖定時改用按住拖曳轉向
-    try { void Promise.resolve(this.canvas.requestPointerLock() as unknown).catch(fail); } catch { fail(); }
+    // 畫面慢的時候，「鎖上了」的通知會跟下一次放開的通知併成一個，所以以承諾為準；舊瀏覽器沒有承諾，就等通知
+    try { const r = this.canvas.requestPointerLock() as Promise<void> | undefined; r?.then(() => { this.asking = false; if (!this.want) this.unlock(); }, fail); } catch { fail(); }
   }
   private changed(): void {
     if (this.locked) { this.asking = false; if (!this.want) this.unlock(); return; }

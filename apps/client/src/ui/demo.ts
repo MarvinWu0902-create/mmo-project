@@ -1,5 +1,4 @@
 import { daily } from '@hengmu/core';
-import { BASE, PACKS } from '@hengmu/content';
 import type { Craftable, Doing, LegendPage, Port, View, Ware } from '../daily/port.ts';
 import type { Host } from './host.ts';
 
@@ -41,11 +40,13 @@ const A = (id: string, name: string, uses: string[], teacher: daily.Ref, say: st
 const arts = [A('dawn', '曦斬', ['蓄滿再放，把架勢整個掀開。', '彈反之後接著放，不必等它亮。', '對著跳起來的東西往上放，會把牠挑翻。'], 'person:azhen', '像把門推開，讓光進來。'), A('gale', '橫嵐', ['一次掃過三個。', '背靠著牆放，兩邊都顧得到。', '掃草。藏在裡面的會自己跳出來。'], 'person:azhen', '不要想著砍誰。'), A('demo.chase', '逐風', ['退開的對手，追得上。', '從側面穿過去，停在牠背後。', '崖邊別用。'], 'person:n11', '不要想怎麼揮，想它要去哪。'), A('demo.leaves', '三葉', [], 'person:n11', ''), A('demo.branch', '回枝', [], 'person:n1', ''), A('demo.grass', '伏草', [], 'person:zhudan', '')];
 const titles: daily.Title[] = [{ ...no, id: 'demo.knock', name: '敲門的', who: 'person:azhen', say: '欸，敲門的，今天也要出去？' }, { ...no, id: 'demo.soup', name: '喝兩碗的', who: 'person:heling', say: '' }];
 const letters: daily.Letter[] = [{ ...no, id: 'demo.page', title: '石碑的拓印', sort: 'carving', by: 'person:n14', at: 'place:town.tablet', text: ['三十五行名字。第三十六行是一片刮痕。', '刮得很慢。每一刀都停在同一個地方。'] }];
-const mine: daily.Pack = { things, gear, quests, legends, fellows, orders, recipes, arts, titles, letters };
+// 名字自己列，不載入正式的分冊：那會把所有內容拉進主程式
+const people = Object.entries({ heling: '禾鈴', muchuan: '木川', zhudan: '竹擔', yadou: '芽豆', azhen: '阿榛', n1: '棉歌', n2: '竹籃', n3: '杉籃', n4: '霧尾', n9: '木灰', n11: '柚橋', n14: '苔根', n33: '松雨', n46: '木安', n50: '藍窗', n61: '陶尾' }).map(([id, name]): daily.Person => ({ ...no, id, body: id, name, job: 'carrier', want: '', hides: '', knows: [], lines: { hail: [], again: [], close: [], night: [], rain: [], secret: [] } }));
+const places = ([['inn', '餘燈', 'shop'], ['b29', '三聲鐵砧', 'shop'], ['hollow', '含聲洞', 'deep'], ['den.reed', '蘆葦邊的狼窩', 'wild'], ['town.board', '餘燈街角的布告欄', 'town'], ['town.meadowgate', '草原門', 'gate'], ['town.square', '根心廣場', 'town'], ['town.stalls', '廣場的攤子', 'town'], ['town.chapel', '燈堂', 'town'], ['town.tablet', '遠征隊石碑', 'town'], ['lane.west-wall', '西牆巷', 'town']] as const).map(([id, name, kind]): daily.Place => ({ ...no, id, name, x: 0, z: 0, r: 9, kind, ...(id === 'b29' ? { shop: 'smithy' as const } : {}) }));
+const mine: daily.Pack = { people, places, things, gear, quests, legends, fellows, orders, recipes, arts, titles, letters };
 
 export function demo(host: Host): Port {
-  const keep = <E extends { id: string }>(l: readonly E[] | undefined, m: readonly E[] = []) => (l ?? []).filter((q) => !m.some((o) => o.id === q.id));
-  const book = daily.makeBook([{ ...BASE, arts: keep(BASE.arts, arts) }, ...Object.values(PACKS).map((p) => ({ ...p, arts: [] })), mine]), hear = new Set<(f: daily.Fact) => void>(), who = 'me';
+  const book = daily.makeBook([mine]), hear = new Set<(f: daily.Fact) => void>(), who = 'me';
   const bag = new Map<daily.Item, number>((Object.entries({ tear: 14, moss: 6, mane: 23, ore: 2, petal: 5, bark: 9, feather: 1, bread: 3, soup: 1, bun: 2, tea: 4, stone: 2, needle: 1, lamp: 1, rope: 2, letter: 1, toy: 1, bell: 1 }) as [string, number][]).map(([k, n]) => [`thing:demo.${k}`, n])); for (const g of ['swallow', 'cloak', 'wraps']) bag.set(`gear:demo.${g}`, 1);
   const worn: View['worn'] = { blade: { gear: 'gear:demo.guard', left: 52 }, coat: { gear: 'gear:demo.coat', left: 170 }, feet: { gear: 'gear:demo.boots', left: 120 }, wing: { gear: 'gear:demo.wing', left: 188 }, charm: { gear: 'gear:demo.scarf', left: 200 } };
   const s = { leaf: 63, on: new Map<daily.Ref, Partial<Doing>>([['quest:demo.count', {}], ['quest:demo.wolves', { n: 1, of: 3 }], ['quest:demo.oil', { until: 21 + 24 }]]), done: ['quest:demo.song'] as daily.Ref[], party: ['fellow:demo.shield', 'fellow:demo.bait'] as daily.Ref[], trust: { 'legend:demo.pillar': 1 } as Record<string, number>, seek: new Set<daily.Ref>(['legend:demo.pillar']) };
