@@ -3,7 +3,7 @@ import { ERA, hatchShapes, oldShapes } from './old.ts';
 import { CROWN, spireShapes } from './spire.ts';
 import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
 import { CARDS, pickTree, weigh, type Land } from './lands.ts';
-import { floorIn, gap, hollowAt, hollowShapes, mouthAt, worn, type Hollow } from './hollow.ts';
+import { floorIn, gap, hollowAt, hollowNear, hollowShapes, mouthAt, worn, type Hollow } from './hollow.ts';
 import { clamp, type V3 } from './vec.ts';
 
 /** 城外的初環：地勢、巨根、蕈傘、氣流。畫面與規則用同一份公式。北是 -z，與地圖一致。 */
@@ -261,6 +261,8 @@ export function field(x: number, y: number, z: number): number {
 }
 /** 在高度 y 時腳下的那一層地：在洞裡是洞底，否則是地表。 */
 export const soil = (x: number, z: number, y: number): number => (isDeep(x) ? wild(x, z) : floorIn(x, z, y, wild(x, z)));
+/** 腳下的地表在這裡是不是破的：植物問這個，才不會浮在天井上面。 */
+export const opened = (x: number, z: number): boolean => hollowNear(x, z) && [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([a, b]) => gap(x + a!, wild(x + a!, z + b!) - 0.1, z + b!) > 0);
 /** 身在哪個洞裡。 */
 export const hollowOf = (x: number, y: number, z: number): Hollow | null => (isDeep(x) ? null : hollowAt(x, y, z, wild(x, z)));
 /** 表面朝外的方向。 */

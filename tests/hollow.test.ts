@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { FLORA, spotAt } from '../apps/client/src/town/flora.ts';
 import { carve } from '../apps/client/src/town/carve.ts';
-import { buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, covey, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, landAt, mouthAt, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, WATER, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
+import { away, biome, buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, mouthAt, opened, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), ground = new Ground(buildCity(json('street'), json('city')).map);
 const foot = { push: (x: number, z: number, y: number): [number, number] => ground.push(x, z, y, 1.62, 0.25), deck: (x: number, z: number, y: number) => ground.height(x, z, y), rain: 0, wind: 0.3, time: 0, say: () => {} };
@@ -74,9 +75,21 @@ test('樹、石頭、氣流、彈傘菇與石柱都不擋在洞口；草與驚�
     for (const [x, z, r] of DRAFTS) expect(Math.hypot(x - m.x, z - m.z)).toBeGreaterThan(r + 4); for (const [x, z, r] of CAPS) expect(Math.hypot(x - m.x, z - m.z), m.id).toBeGreaterThan(r + 2); for (const q of PILLARS) expect(Math.hypot(q[0] - m.x, q[1] - m.z)).toBeGreaterThan(m.r);
   }
   for (const t of GROVE) expect(gap(t.x, wild(t.x, t.z) - 0.1, t.z), `${t.x},${t.z} 的樹懸空`).toBeLessThan(0);
-  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0 && Math.hypot(wild(x + 0.8, z) - wild(x, z), wild(x, z + 0.8) - wild(x, z)) < 0.72) expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.9); }
-  void covey; void landAt; void WATER;
+  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0 && Math.hypot(wild(x + 0.8, z) - wild(x, z), wild(x, z + 0.8) - wild(x, z)) < 0.72) { expect(opened(x, z)).toBe(true); expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.9); }; }
 });
+test('從門口外面到洞的另一頭，沒有樹、石頭、柱子或植物擋路；換了樹種、加了新植物也一樣', () => {
+  for (const w of HOLLOWS) {
+    const walk: V3[] = w.ways.flatMap((way) => way.slice(0, -1).flatMap((a, i) => { const b = way[i + 1]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.5); return Array.from({ length: n }, (_, k): V3 => { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t; return [x, soil(x, z, a[1] + (b[1] - a[1]) * t + 0.4), z]; }); }));
+    // 從門外五公尺走到門檻的那一段也算
+    for (const m of w.mouths) if (m.kind === 'door') for (let d = 2.4; d < 8; d += 0.5) { const x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d; walk.push([x, soil(x, z, m.y + 0.6), z]); }
+    for (const [x, y, z] of walk) {
+      for (const h of [0.5, 1, 1.6]) for (const s of SHAPES) if (Math.abs(s.a[0] - x) < 12 && Math.abs(s.a[2] - z) < 12) expect(away(s, x, y + h, z), `${w.name} ${x.toFixed(1)},${z.toFixed(1)} 被 ${s.kind} 擋住`).toBeGreaterThan(0.35);
+      if (y < wild(x, z) - 0.5) continue; const b = biome(x, z);
+      for (const t of GROVE) expect(Math.hypot(t.x - x, t.z - z), `${w.name} 門口有 ${t.kind}`).toBeGreaterThan(0.38 * t.s + 0.6);
+      for (const f of FLORA) expect(f.grow(x, z, () => 0, spotAt(x, z, b, 1)), `${w.name} 門口 ${x.toFixed(1)},${z.toFixed(1)} 長了 ${f.kind}`).toBeNull();
+    }
+  }
+}, 60000);
 test('包住的程度：洞口是 0，越走越深；腳步聲認得洞裡的地', () => {
   for (const w of HOLLOWS) { const way = w.ways[0]!, at = (q: V3) => shut(q[0], q[1] + 1.2, q[2], wild(q[0], q[2])); expect(at(way[0]!)).toBe(0); expect(Math.max(...way.map(at)), w.name).toBeGreaterThan(0.7); }
   expect(soilAt(-189.5, 1.9, -191.6)).toBe('stone'); expect(soilAt(-196.6, 1.3, -201.4)).toBe('water'); expect(soilAt(422, 12.7, 113)).toBe('dirt'); expect(soilAt(253, 1.3, 262)).toBe('wood'); expect(soilAt(-165, 3, -176)).toBe('grass');

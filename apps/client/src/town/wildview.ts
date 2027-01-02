@@ -1,4 +1,4 @@
-import { beyond, biome, type Biome, CAPS, CARDS, canal, DRAFTS, GROVE, land, landAt, march, meadowy, noise, plot, RING, ROOTS, SHAPES, SHROOMS, SIZE, spanned, TOWER, trail, WATER, wellAt, wild, type Shape, type Tree, WILDS, type Wilds } from '@hengmu/core';
+import { beyond, biome, type Biome, CAPS, CARDS, canal, DRAFTS, GROVE, land, landAt, march, meadowy, noise, opened, plot, RING, ROOTS, SHAPES, SHROOMS, SIZE, spanned, TOWER, trail, WATER, wellAt, wild, type Shape, type Tree, WILDS, type Wilds } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { many, toon, water } from '../look.ts';
@@ -237,7 +237,7 @@ export class WildView {
     const mesh = g.children.map((q) => { const me = q as THREE.Mesh, m = new THREE.InstancedMesh(me.geometry, o.gust ? this.gusty() : me.material as THREE.Material, max); m.name = name; m.frustumCulled = false; m.count = 0; m.visible = false; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); this.stuff.add(m); return m; });
     this.layers.push({ land: o.land, mesh, cell, near: 0, far, max, low: this.low, cache: new Map(), last: new THREE.Vector3(1e9, 0, 0), make: (i, j) => {
       const h = (k: number) => { const s = Math.sin(i * 91.7 + j * 271.3 + k * 53.1 + cell * 17) * 43758.5453; return s - Math.floor(s); }, x = (i + h(1)) * cell, z = (j + h(2)) * cell;
-      if (beyond(x, z) < 2) return null;
+      if (beyond(x, z) < 2 || opened(x, z)) return null;
       const q = grow(x, z, h); if (!q) return null;
       const y = q.y ?? wild(x, z); return { x, y, z, k: 1, c: new THREE.Color(q.c), m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.yaw ?? h(7) * TAU), new THREE.Vector3(q.s, q.s * (q.tall ?? 0.8 + 0.4 * h(8)), q.s)) };
     } });
