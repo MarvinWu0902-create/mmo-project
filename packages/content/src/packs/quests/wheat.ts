@@ -79,7 +79,7 @@ export const quests: Quest[] = [
   { id: 'wheat.thumb', kind: 'quest', name: '底下那個印子', who: 'person:n262', from: '藍蜜的祖母的祖母是從昨日街上來的人之一。第一批在廣場醒來的人記得手藝，不記得來處；麵包底下按拇指印就是其中一樣手藝。', links: ['quest:river.under-address', 'quest:forest.orange-move', 'legend:a.thirteenth'],
     ask: ['祖母烤的麵包，底下都有一個拇指印。', '我想再摸一次。店裡賣的，底下都是平的。'], why: '她快要想不起祖母的手有多大了。', turn: '地底那條街的爐磚上，有一個剛好放得進她拇指的印子。', snag: 'distance', plight: 'old', drop: '不急。我都等到頭髮白了。',
     beats: [
-      { id: 'down', do: 'go', at: 'place:old', hint: '舊環北邊有個長在地上的屋頂。窗子開著，底下也許有爐子。', say: [{ who: 'me', text: ['一整條街，門都關著。', '有一家的門楣特別黑，是煙燻出來的。'] }], next: 'tile' },
+      { id: 'down', do: 'go', at: 'place:old', hint: '有人說舊環北邊埋著一條街。有街，就有麵包爐。', say: [{ who: 'me', text: ['一整條街，門都關著。', '有一家的門楣特別黑，是煙燻出來的。'] }], next: 'tile' },
       { id: 'tile', do: 'take', at: 'place:old', what: 'thing:keep.oven-tile', hint: '爐口有一塊磚鬆了。', say: [{ who: 'me', text: ['「粉兩杯，鹽一把，底下按一下。」', '磚角有個燒進去的拇指印。你的放不進去，太大了。'] }], next: 'bake' },
       { id: 'bake', do: 'make', what: 'thing:food.every-one-loaf', hint: '拿磚去問木針怎麼烤，然後自己烤一爐。底下要按。', say: [{ who: 'person:n0', text: ['按的時候想一個人。', '你想誰都行，麵粉不會說出去。'] }], next: 'loaf' },
       { id: 'loaf', do: 'give', at: 'person:n262', what: 'thing:food.every-one-loaf', hint: '把麵包拿給藍蜜，也讓她看看那塊磚。', say: [{ who: 'me', text: ['藍蜜沒有吃。她把拇指放進磚角的印子裡。', '剛剛好。'] }], next: 'where' },
@@ -88,7 +88,7 @@ export const quests: Quest[] = [
         { id: 'craft', pick: '「很舊的爐子。手藝大概傳得很遠。」', to: null, say: [{ text: ['手也會傳的。你看，我孫女的也一樣大。', '麵包我們一人一半。底下有印子的那半給你。'] }], after: [{ k: 'bond', who: 'person:n0', n: 2 }, { k: 'give', item: 'thing:food.every-one-loaf', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'wheat.two-dumplings', kind: 'quest', name: '兩份霧餃', who: 'person:n23', from: '棉籃的搭檔某個霧雨天在橋頭街的橋上跟他換班，說去買兩份霧餃就回來，沒有再出現過。栗安只在雨天和霧天出攤，就是為了棉籃。', links: ['quest:wheat.loud-board', 'thing:raw.fog-moss'],
-    ask: ['缺一個撐棚子的。只在看不清路的日子。', '工錢是一顆霧餃。我看它，它也在看我。'], why: '他想讓棉籃吃到熱的，可是當年先看到那個搭檔走掉的人是他，他不敢講。', turn: '棉籃買的第二份，每次都擺在橋欄上，擺到涼。', snag: 'weather', plight: 'lonely', board: 'place:lane.bridgehead', drop: '好。棚子歪一點也能撐。',
+    ask: ['缺一個撐棚子的。下雨或起霧才要來。', '工錢是一顆霧餃。我看它，它也在看我。'], why: '他想讓棉籃吃到熱的，可是當年先看到那個搭檔走掉的人是他，他不敢講。', turn: '棉籃買的第二份，每次都擺在橋欄上，擺到涼。', snag: 'weather', plight: 'lonely', board: 'place:lane.bridgehead', drop: '好。棚子歪一點也能撐。',
     beats: [
       { id: 'stall', do: 'guard', at: 'place:lane.bridgehead', n: 8, when: { weather: ['rain', 'fog'] }, hint: '下雨或起霧的時候，去橋頭街替栗安撐棚子。', say: [{ text: ['第一個來的一定是棉籃。買兩份，罵我一句。', '……你看，往橋那邊走了。'] }], next: 'rail' },
       { id: 'rail', do: 'look', at: 'place:town.bridge3', hint: '跟到橋頭街的橋上看看。', say: [{ who: 'me', text: ['橋欄上擺著一份霧餃，還在冒煙。', '底下的木頭有一圈一圈的油印，全在同一個位置。'] }], next: 'bridge' },
@@ -100,7 +100,7 @@ export const quests: Quest[] = [
   { id: 'wheat.cut-string', kind: 'quest', name: '線是自己剪的', who: 'person:n153', from: '露鹽的姊姊楓鈴在望風營地跑信，很少回家。露鹽等順風的日子剪斷風箏線，讓風箏飛到望風丘那棵樹上，姊姊會去拿。', links: ['quest:wheat.outgrown-coat', 'quest:meadow.lamp-ahead', 'gear:wear.kite-wing'],
     ask: ['我的風箏飛走了。線斷的。', '不用撿。你順便看一下它停在哪，就這樣。'], why: '他想知道姊姊有沒有收到。', turn: '風箏線是他自己剪的，背面寫著給姊姊的話。', snag: 'height', plight: 'child', drop: '我就說不用撿。',
     beats: [
-      { id: 'hill', do: 'go', at: 'place:wind', when: { weather: ['wind'] }, hint: '起風的日子，順著風一直走到望風丘頂。', say: [{ who: 'me', text: ['丘頂只有一棵樹，樹上掛著半張笑臉。', '從這裡看得到高地腳下有一條黑縫，草屑都往那裡飄。'] }], next: 'back' },
+      { id: 'hill', do: 'go', at: 'place:wind', when: { weather: ['wind'] }, hint: '起風的日子，順著風一直走到望風丘頂。', say: [{ who: 'me', text: ['丘頂只有一棵樹，樹上掛著半張笑臉。', '草屑從你腳邊往東飄，飄進崖腳一道黑黑的縫。'] }], next: 'back' },
       { id: 'back', do: 'look', at: 'place:wind', hint: '爬上樹，把風箏翻過來看。', say: [{ who: 'me', text: ['尾線的切口很平，是剪的。', '背面寫著：「營地有沒有糖？」', '底下另一種字：「沒有。寫大一點，姊姊看不清。」'] }], next: 'kite' },
       { id: 'kite', do: 'choose', at: 'place:wind', hint: '風還在吹，往營地那邊。', next: [
         { id: 'again', pick: '讓它再飛一次', to: 'fly' },
@@ -108,15 +108,16 @@ export const quests: Quest[] = [
       { id: 'fly', do: 'try', how: 'raise', at: 'place:wind', when: { weather: ['wind'] }, hint: '站到風裡，把它舉高，再放手。', say: [{ who: 'me', text: ['它歪了兩下，朝營地的煙飛過去。'] }], next: 'sister' },
       { id: 'sister', do: 'talk', at: 'person:n356', hint: '楓鈴在望風營地。看看她收到了沒有。', say: [{ text: ['又來了！你看，「糖」字寫得比人還大。', '這包幫我帶回去。就說是路上撿到的。'] }], after: [{ k: 'bond', who: 'person:n356', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
-  { id: 'wheat.stool-at-dusk', kind: 'quest', name: '傍晚搬凳子的人', who: 'person:n81', from: '松橋的兒子是登環者，有一天沒有回來。隔壁苔影搬來之後每天出城，松橋就每天傍晚坐到他的靴子進巷口為止。', links: ['quest:wheat.outgrown-coat', 'quest:wheat.comb', 'thing:tool.fold-stool'],
-    ask: ['隔壁松橋每天傍晚搬凳子出來，坐一下又搬回去，你說怪不怪？', '我賭他在等人。你去看，我輸了請你喝湯。'], why: '他就是好奇，沒想過跟自己有關。', turn: '松橋等的是苔影自己的靴子。', snag: 'doubt', plight: 'curious', drop: '欸，別走啊，我湯錢都準備好了。',
+  { id: 'wheat.stool-at-dusk', kind: 'quest', name: '傍晚搬凳子的人', who: 'person:n81', from: '松橋守過根門，改不掉數人頭的習慣。沾白灰的靴子是石碑上刮掉自己名字的那個人：他住在爐灰巷底的夾牆裡，每天傍晚回去，凝最深的時候才出門添油，所以松橋從來沒看過他出來。', links: ['legend:a.last-slot', 'quest:wheat.comb', 'thing:tool.fold-stool'],
+    ask: ['隔壁的松橋每天傍晚搬凳子出來，坐一下又搬回去，你說怪不怪？', '我賭他在等人。你去看，我輸了請你喝湯。'], why: '他在巷子裡住了很久，覺得大家都知道一件事，只有他不知道。', turn: '松橋在數靴子。有一雙每天進來，從來沒有出去過。', snag: 'doubt', plight: 'curious', drop: '欸，別走啊，我湯錢都準備好了。',
     beats: [
-      { id: 'sit', do: 'try', how: 'sit', at: 'place:lane.ash', when: { hour: [17, 20] }, hint: '傍晚去爐灰巷，在松橋旁邊坐下，看他看什麼。', say: [{ who: 'me', text: ['松橋不看臉，只看每一雙經過的靴子。', '有一雙沾著草原的泥。他呼出一口氣，起身收凳子。'] }], next: 'tally' },
-      { id: 'tally', do: 'look', at: 'place:lane.ash', hint: '凳子收走了，地上留著幾道記號。', say: [{ who: 'me', text: ['鐵釘劃的短線，一天一道。', '昨天那道拖得很長，像等了很久才肯劃。'] }], next: 'ask' },
-      { id: 'ask', do: 'talk', at: 'person:n374', hint: '問松橋，他數的是什麼。', say: [{ text: ['……他話多。可是每天都有回來。', '別跟他講。講了他會跑來給我看。'] }], next: 'bet' },
-      { id: 'bet', do: 'choose', at: 'person:n81', hint: '苔影還在等你報告賭局。', next: [
-        { id: 'tell', pick: '「他等的就是你。」', to: null, say: [{ mood: 3, text: ['我？我們只打過招呼耶。', '那我昨天繞去喝湯，害他坐了多久？'] }], after: [{ k: 'bond', who: 'person:n81', n: 2 }, { k: 'give', item: 'thing:food.heling-soup', n: 1 }] },
-        { id: 'shout', pick: '「你贏了。以後進巷口，喊一聲我回來了。」', to: null, say: [{ text: ['這算哪門子規矩？喊給誰聽？', '好啦好啦，喊就喊。反正我嗓門大。'] }], after: [{ k: 'bond', who: 'person:n374', n: 4 }] } ] },
+      { id: 'sit', do: 'try', how: 'sit', at: 'place:lane.ash', when: { hour: [17, 20] }, hint: '傍晚去爐灰巷，在松橋旁邊坐下，看他看什麼。', say: [{ who: 'me', text: ['松橋不看臉，只看靴子。進巷子一雙，他腳尖點一下。', '有一雙沾著白灰的走過去。他沒有點。'] }], next: 'tally' },
+      { id: 'tally', do: 'look', at: 'place:lane.ash', hint: '凳子收走了，地上留著兩排短線。', say: [{ who: 'me', text: ['一排是出去的，一排是回來的。', '回來的那排，每天都多一道。'] }], next: 'ask' },
+      { id: 'ask', do: 'talk', at: 'person:n374', hint: '問松橋，多的那一道是誰。', say: [{ text: ['白灰那雙。天天進來，沒有一天出去過。', '我守過根門。帳對不起來，我睡不著。'] }], next: 'boots' },
+      { id: 'boots', do: 'choose', at: 'person:n374', hint: '巷底傳來靴子聲，很慢，往裡面走。', next: [
+        { id: 'follow', pick: '跟著那雙靴子走到巷底', to: 'end' },
+        { id: 'bet', pick: '先回去跟苔影說，他賭輸了', to: null, say: [{ who: 'person:n81', text: ['數靴子？我還以為有什麼愛情故事。', '願賭服輸，湯給你。……欸，那雙靴子，多大號？'] }], after: [{ k: 'bond', who: 'person:n374', n: 1 }, { k: 'bond', who: 'person:n81', n: 2 }, { k: 'give', item: 'thing:food.heling-soup', n: 1 }] } ] },
+      { id: 'end', do: 'listen', at: 'place:lane.ash', when: { hour: [17, 22] }, hint: '跟在後面，別出聲。', say: [{ who: 'me', text: ['聲音停在巷底那面牆前面。牆邊擺著一雙靴子，還是暖的。', '牆後面，有人把油壺放到地上。'] }], after: [{ k: 'bond', who: 'person:n374', n: 3 }, { k: 'talk', rumor: 'rumor:city.white-boots' }], next: null },
     ], after: [{ k: 'pay', n: 4 }] },
   { id: 'wheat.bowing-wheat', kind: 'quest', name: '低頭的麥子', who: 'person:n16', from: '馱山獸每晚從水門外慢慢走過時，地底的細根會跟著牠的腳步動。麥子倒向牠走的那一邊。種田的棉丘以為田被什麼東西看上了。', links: ['quest:meadow.nothing-post', 'gear:blades.wheat-hook', 'legend:b.drag-marks'],
     ask: ['有人把鐮刀拿來，說明年不種了。我把它打成劍。', '打完我睡不著。你去問問棉丘，那塊田怎麼了。'], why: '他覺得自己幫忙毀掉了一件不該毀的東西。', turn: '麥子每晚自己低頭，全朝同一邊，過一會兒又站起來。', snag: 'dark', plight: 'afraid', board: 'place:b452', drop: '沒事，我去掃鐵屑。掃一掃就會想睡。',

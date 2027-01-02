@@ -3,10 +3,10 @@ import type { Nook, Place, Quest } from '../kit.ts';
 /** 委託・琥珀草原與東邊的路。編號以 `meadow.` 開頭。氣味：路上與等待。走到之後，總看得到下一個想去的地方。 */
 export const quests: Quest[] = [
   { id: 'meadow.other-side', kind: 'quest', name: '右邊有什麼', who: 'person:n203', from: '寫信的人一個人走遍了兩條岔路，還是把信寫成在問路，因為他想要有人跟他一起走。栗圓撿到信三紋了，沒有回，也沒有丟。', links: ['quest:meadow.one-pot', 'quest:wheat.cut-string', 'place:camp0'],
-    ask: ['撿到一封信：「我走了左邊。請幫我看看右邊有什麼。」', '我撿到三紋了。每天送貨都經過，每天都沒去看。'], why: '他覺得欠那個寫信的人一個回答，拖得越久越不敢去。', turn: '寫信的人兩邊都去過了，他要的不是答案。', snag: 'doubt', plight: 'curious', board: 'place:camp0', drop: '嗯。那我再放回口袋。這口袋就是放它的。',
+    ask: ['撿到一封信。寫的人在岔路走左邊，想知道右邊有什麼。', '我撿到三紋了。每天送貨都經過，每天都沒去看。'], why: '他覺得欠那個寫信的人一個回答，拖得越久越不敢去。', turn: '寫信的人兩邊都去過了，他要的不是答案。', snag: 'doubt', plight: 'curious', board: 'place:camp0', drop: '嗯。那我再放回口袋。這口袋就是放它的。',
     beats: [
-      { id: 'fork', do: 'look', at: 'place:meadow.fork', hint: '草原門出去，小路分岔的地方。找他留下的石頭。', say: [{ who: 'me', text: ['三顆石頭疊在一起，最上面那顆尖的朝左。', '草底下還蓋著第四顆。'] }], next: 'way' },
-      { id: 'way', do: 'choose', at: 'place:meadow.fork', hint: '左邊的路往望風丘，右邊的往高地。先走哪邊？', next: [
+      { id: 'fork', do: 'look', at: 'place:wild.split-stump', hint: '草原門出去，小路在一棵劈成兩半的樹頭分開。找他留下的石頭。', say: [{ who: 'me', text: ['路中間疊著三顆石頭，頂上那顆的尖端朝左。', '草底下還蓋著第四顆。'] }], next: 'way' },
+      { id: 'way', do: 'choose', at: 'place:wild.split-stump', hint: '左邊的路往望風丘，右邊的往高地。先走哪邊？', next: [
         { id: 'left', pick: '走左邊，看那個人走到哪', to: 'hill', after: [{ k: 'place', nook: 'nook:meadow.fork-stones', state: 'left' }] },
         { id: 'right', pick: '走右邊，替他看一眼', to: 'root', after: [{ k: 'place', nook: 'nook:meadow.fork-stones', state: 'right' }] } ] },
       { id: 'hill', do: 'go', at: 'place:wind', hint: '沿左邊的小路，一直走到丘頂那棵樹。', say: [{ who: 'me', text: ['樹下疊著一樣的三顆石頭。', '最底下那顆刻著：「右邊我後來也去了。有一條根可以走到天上。」'] }], next: 'tell' },
@@ -26,8 +26,8 @@ export const quests: Quest[] = [
   { id: 'meadow.wrong-way-flowers', kind: 'quest', name: '花在看誰', who: 'person:n95', from: '風喉會吸氣。倒向花其實一直朝著最近的一口氣，只是別的地方那口氣剛好就是風。風喉後面通到哪裡，沒有人知道。', links: ['quest:meadow.goodnight', 'quest:wheat.dont-touch', 'legend:b.wind-keeps', 'place:camp0'],
     ask: ['倒向花背著風開，大家都曉得。', '營地後面那一叢偏偏反過來。起風的時候替我看一眼，別摘喔。'], why: '他種了一輩子花，受不了有一叢不照規矩。', turn: '那叢花朝著一道會吸氣的縫。', snag: 'distance', plight: 'stubborn', drop: '好，那我明天再去跟它們講道理。',
     beats: [
-      { id: 'patch', do: 'look', at: { near: 'place:camp0', r: 45 }, when: { weather: ['wind'] }, hint: '起風時去望風營地後面的坡，找那叢反過來的花。', say: [{ who: 'me', text: ['整片坡的花都背著風，只有這一叢迎著。', '順著它們看過去，高地腳下有一條黑縫。'] }], next: 'crack' },
-      { id: 'crack', do: 'go', at: 'place:throat', hint: '逆著風，往高地西邊的崖腳走。', say: [{ who: 'me', text: ['草屑和絨毛貼著你的臉飛過去，全都進了縫裡。', '它在吸。'] }], next: 'pipes' },
+      { id: 'patch', do: 'look', at: { near: 'place:camp0', r: 45 }, when: { weather: ['wind'] }, hint: '起風時去望風營地後面的坡，找那叢反過來的花。', say: [{ who: 'me', text: ['整片坡的花都背著風，只有這一叢迎著。', '它們看著的地方，是崖腳一條黑縫。'] }], next: 'crack' },
+      { id: 'crack', do: 'go', at: 'place:throat', hint: '迎著花的臉走，走到崖腳那條縫。', say: [{ who: 'me', text: ['草屑和絨毛貼著你的臉飛過去，全都進了縫裡。', '它在吸。'] }], next: 'pipes' },
       { id: 'pipes', do: 'listen', at: 'place:throat', hint: '裡面有一排石管。別出聲，聽它響完。', say: [{ who: 'me', text: ['石管從短的響到長的。', '最後一根響完，停住了。像話到了嘴邊。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:throat', hint: '風還在往裡面走。', next: [
         { id: 'petal', pick: '放一朵倒向花進去', to: 'offer' }, { id: 'block', pick: '用背擋住縫口，看看會怎樣', to: 'stop' } ] },
@@ -46,7 +46,7 @@ export const quests: Quest[] = [
       { id: 'whole', do: 'talk', at: 'person:n123', hint: '把半片鍋蓋放到望風營地的鍋上。', say: [{ text: ['……合起來了。', '那以前到底為什麼分開？不要跟我說是洗鍋子。'] }, { who: 'me', text: ['鍋蓋內側刻著一行字，剛好被鋸成兩半：「今天輪到你洗」。'] }], after: [{ k: 'bond', who: 'person:n123', n: 3 }], next: null },
       { id: 'feast', do: 'go', at: 'place:knee', when: { hour: [17, 21] }, hint: '傍晚到膝蓋拱底下等兩邊的人。', say: [{ who: 'me', text: ['兩鍋擺在一起，兩邊的人輪流嫌了一遍。', '最後剩的倒成一鍋，沒有人講得出哪一口是誰的。'] }], after: [{ k: 'bond', who: 'person:n187', n: 2 }, { k: 'bond', who: 'person:n123', n: 1 }, { k: 'give', item: 'thing:food.camp-porridge', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
-  { id: 'meadow.seven-snares', kind: 'quest', name: '七個套', who: 'person:n405', from: '斷耳就是被木丘的套索夾掉半邊耳朵的。牠把剩下的套一個一個咬開，叼到窩口排好，讓小狼認得這個東西。', links: ['quest:forest.gathered-down', 'foe:old.far', 'person:n229'],
+  { id: 'meadow.seven-snares', kind: 'quest', name: '七個套', who: 'person:n405', from: '斷耳就是被木丘的套索夾掉半邊耳朵的。牠把剩下的套一個一個咬開，叼到窩口排好，讓小狼認得這個東西。', links: ['quest:forest.gathered-down', 'foe:more.one-ear', 'foe:old.far'],
     ask: ['遠丘那邊有七個套，放很久了。去收回來。', '……別人放的。我只是剛好知道有七個。'], why: '那是他放的，傷到了誰他心裡有數。', turn: '七個套都被咬開，整整齊齊排在狼窩口。', snag: 'beast', plight: 'guilty', board: 'place:town.rootgate', drop: '……嗯。反正套子自己會爛。會吧。',
     beats: [
       { id: 'find', do: 'search', at: { near: 'place:den.far', r: 45 }, hint: '草原東南的遠丘，沿著獸徑找套子。', say: [{ who: 'me', text: ['第一個木樁上只剩半截繩。第二個也是。', '第七個不用找了。七個都排在窩口，一個挨著一個。'] }], next: 'ear' },
@@ -108,7 +108,7 @@ export const quests: Quest[] = [
         { id: 'show', pick: '「給我一根歪的。我拿去給棉歌看。」', to: 'master' } ] },
       { id: 'master', do: 'talk', at: 'person:n1', hint: '把歪釘放到三聲鐵砧的砧上。', say: [{ text: ['他打的？……掛得住人？', '我那年只說歪，沒說不好。', '跟他說，鉗子還掛在原來那裡。不用急。'] }], after: [{ k: 'bond', who: 'person:n1', n: 3 }, { k: 'bond', who: 'person:n353', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
-  { id: 'meadow.goodnight', kind: 'quest', name: '傍晚的晚安', who: 'person:n426', from: '風會把高地的話原封不動帶到草原門。豆燈每天對著風跟家裡的老人家槐根說晚安，槐根耳朵不好又關著窗，所以聽到的一直是門口的守衛。', links: ['quest:forest.late-echo', 'quest:meadow.downwind', 'place:lane.lamp-rise'],
+  { id: 'meadow.goodnight', kind: 'quest', name: '傍晚的晚安', who: 'person:n426', from: '風會把高地的話原封不動帶到草原門。豆燈每天對著風跟家裡的老人家槐根說晚安，槐根耳朵不好又關著窗，所以聽到的一直是門口的守衛。', links: ['quest:meadow.wrong-way-flowers', 'quest:forest.late-echo', 'quest:meadow.downwind', 'place:lane.lamp-rise'],
     ask: ['傍晚起風的時候，有人在跟我說晚安。', '我每次都回頭，每次都沒有人。你耳朵年輕，幫我聽聽？'], why: '她一個人值傍晚的班，已經開始等那句話了。', turn: '晚安是說給別人的，只是剛好經過她站的地方。', snag: 'wrong-person', plight: 'lonely', board: 'place:town.meadowgate', drop: '沒關係呀，那我繼續聽。挺好聽的。',
     beats: [
       { id: 'hear', do: 'listen', at: 'place:town.meadowgate', when: { hour: [16, 21], weather: ['wind'] }, hint: '傍晚起風時，站在草原門的門洞裡聽。', say: [{ who: 'me', text: ['風從高地那邊來。', '「晚安。今天有吃嗎？窗戶記得關。」聲音很年輕，也很累。'] }], next: 'source' },
@@ -121,9 +121,9 @@ export const quests: Quest[] = [
   { id: 'meadow.half-way', kind: 'quest', name: '爬到一半', who: 'person:n401', from: '木枝跟榛尾借了水壺，兩個人都吹牛說爬上過獨牙頂，其實都停在同一個高度。水壺是誰放上牙頂的，兩人都不知道。', links: ['quest:forest.other-half', 'quest:meadow.left-turning', 'place:fang'],
     ask: ['幫我拿一個水壺。在獨牙頂上。', '我有去爬喔。爬到……滿高的地方。'], why: '他欠榛尾一個水壺，又欠自己一次真的爬上去。', turn: '借的人跟要債的人，都只爬到一半。', snag: 'height', plight: 'cheating', board: 'place:inn', drop: '好。那我再想一個說法。',
     beats: [
-      { id: 'inside', do: 'go', at: 'place:tooth', hint: '獨牙不用爬外面。東邊底下有個透著暖光的洞。', say: [{ who: 'me', text: ['牙是空的，一層疊著一層。', '每隔一陣，底下就吐一口暖氣上來，把你的衣角掀起來。'] }], next: 'marks' },
+      { id: 'inside', do: 'go', at: 'place:tooth', hint: '別從外面爬。繞到獨牙東側，找發暖光的洞。', say: [{ who: 'me', text: ['牙是空的，一層疊著一層。', '每隔一陣，底下就吐一口暖氣上來，把你的衣角掀起來。'] }], next: 'marks' },
       { id: 'marks', do: 'look', at: 'place:tooth', hint: '牆上好像有人刻字。', say: [{ who: 'me', text: ['三個人高的地方：「木枝到此。」', '再高一個手掌：「榛尾到此。」就是那個催他還水壺的。'] }], next: 'flask' },
-      { id: 'flask', do: 'take', at: 'place:fang', what: 'thing:keep.borrowed-flask', hint: '等它吐氣時張開葉翼，上到牙頂。', say: [{ who: 'me', text: ['水壺擺在一圈灰的正中間，壺嘴朝著塔。', '旁邊有半截石柱。這兩樣，都不是他們搬上來的。'] }], next: 'say' },
+      { id: 'flask', do: 'take', at: 'place:fang', what: 'thing:keep.borrowed-flask', hint: '底下要吐氣了。葉翼張開，讓它把你送上去。', say: [{ who: 'me', text: ['水壺擺在一圈灰的正中間，壺嘴朝著塔。', '旁邊有半截石柱。這兩樣，都不是他們搬上來的。'] }], next: 'say' },
       { id: 'say', do: 'choose', hint: '水壺上刻著「借的」。要拿去給誰？', next: [
         { id: 'branch', pick: '給木枝，順便說榛尾也停在那裡', to: 'give' }, { id: 'tail', pick: '直接還給榛尾，不提牆上的字', to: 'owner' } ] },
       { id: 'give', do: 'give', at: 'person:n401', what: 'thing:keep.borrowed-flask', hint: '木枝住城門區。把水壺交給他。', say: [{ text: ['他也停在那裡？他跟我說上面風景很好。', '……那我們兩個可以一起去。停高一點點就好。'] }], after: [{ k: 'bond', who: 'person:n401', n: 3 }, { k: 'bond', who: 'person:n417', n: 1 }], next: null },
@@ -143,15 +143,14 @@ export const quests: Quest[] = [
 
 /** 原本就走得到、只是沒有名字的地方。 */
 export const places: Place[] = [
-  { id: 'meadow.fork', name: '岔路口', x: 262, z: 22, r: 10, kind: 'wild', from: '草原門出去，小路分成兩條的地方。', links: ['quest:meadow.other-side', 'place:wind', 'place:cross'] },
   { id: 'meadow.short-grass', name: '草比較矮的地方', x: 236, z: 46, r: 9, kind: 'wild', from: '守衛從大凝那紋起就在這裡站哨，理由沒有人記得。', links: ['quest:meadow.nothing-post', 'person:n229', 'place:town.meadowgate'] },
   { id: 'meadow.honey-foot', name: '蜜階第一階', x: -98, z: 168, r: 12, kind: 'wild', from: '西南小路的盡頭，樹脂從這裡開始。', links: ['quest:meadow.yellow-shoe', 'thing:raw.wick-stem', 'place:town.watergate'] },
   { id: 'meadow.honey-crust', name: '蜜階結殼的地方', x: -134, z: 188, r: 14, kind: 'wild', from: '蜜階中段，夜裡最先結殼、也最早長出痂菇的那一圈。', links: ['quest:river.fourth-bitter', 'thing:raw.crust-cap', 'place:wellC'] },
 ];
 
 export const nooks: Nook[] = [
-  { id: 'meadow.fork-stones', set: 'cairn', fits: ['path'], zone: ['meadow'], rare: 2, from: '寫信的人沿路留下的石頭。', links: ['quest:meadow.other-side', 'person:n203', 'place:meadow.fork'],
-    verbs: [{ label: '看疊起來的石頭', say: ['三顆，最上面那顆尖的指著路。', '底下壓著乾掉的花，換過很多次。'] }], states: { left: { verbs: [{ label: '看疊起來的石頭', say: ['多了一顆。四顆石頭，尖的那顆朝左。', '有人用炭寫：「我也走左邊。」'] }] }, right: { verbs: [{ label: '看疊起來的石頭', say: ['多了一顆。四顆石頭，尖的那顆朝右。', '有人用炭寫：「右邊有一條走得上去的根。」'] }] } } },
+  { id: 'meadow.fork-stones', set: 'cairn', fits: ['path'], zone: ['meadow'], rare: 2, from: '寫信的人沿路留下的石頭。', links: ['quest:meadow.other-side', 'person:n203', 'place:wild.split-stump'],
+    verbs: [{ label: '看疊起來的石頭', say: ['三顆，最上面那顆尖的指著路。', '底下壓著乾掉的花，換過很多次。'] }], states: { left: { verbs: [{ label: '看疊起來的石頭', say: ['有人添了一顆新的，還帶著泥。尖端朝左。', '有人用炭寫：「我也走左邊。」'] }] }, right: { verbs: [{ label: '看疊起來的石頭', say: ['疊到第四層了。尖的換了邊，朝高地那頭。', '有人用炭寫：「右邊有一條走得上去的根。」'] }] } } },
   { id: 'meadow.goat-slab', set: 'carving', fits: ['rock', 'cliff'], zone: ['high'], rare: 3, from: '岩羊磨角的平石。高地上不只一塊。', links: ['quest:meadow.goat-words', 'thing:raw.horn-dust', 'place:top'],
     verbs: [{ label: '摸石頭上的字', say: ['磨得只剩一個「不」字。', '石粉還是溫的，羊剛走。'] }], states: { older: { verbs: [{ label: '摸石頭上的字', say: ['「不」磨掉了。底下那一行露出來：「慢慢上，別數。」'], tells: 'place:pith' }] } } },
   { id: 'meadow.stuck-shoes', set: 'shoes', fits: ['shore', 'slope'], zone: ['honey'], rare: 2, from: '白天走進蜜階的人留下的鞋。', links: ['quest:meadow.yellow-shoe', 'quest:river.fourth-bitter', 'person:n10'],
