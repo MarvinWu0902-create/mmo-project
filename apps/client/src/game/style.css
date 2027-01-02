@@ -17,7 +17,7 @@ button[aria-pressed=true] { background: #ffe5a8; border-color: var(--ink); color
 #menu { position: fixed; inset: 0; z-index: 2; display: grid; align-items: center; justify-items: start; padding: 16px max(16px, 6vw); font-size: calc(16px * var(--t) * var(--s)); }
 #menu.over { background: #3a223055; }
 #panel { position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(29em, 100%); max-height: 100%; padding: 1.3em 1.5em 1.4em; }
-#panel::before, #page article::before { content: ''; position: absolute; inset: -4px; z-index: -1; border: 16px solid transparent; border-image: var(--frame) 14 fill / 16px stretch; } #panel::after, #page article::after { content: ''; position: absolute; inset: 10px; z-index: -1; background: var(--fibre); pointer-events: none; }
+#panel::before, #page article::before { content: ''; position: absolute; inset: -4px; z-index: -1; border: 16px solid transparent; border-image: var(--frame) 14 fill / 16px stretch; } #page article::before { inset: 0; } #panel::after, #page article::after { content: ''; position: absolute; inset: 10px; z-index: -1; background: var(--fibre); pointer-events: none; }
 #panel header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1em; } #back { flex: none; min-height: 2.5em; white-space: nowrap; } #body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px 5px 3px 3px; scrollbar-width: thin; scrollbar-color: #b79a6a transparent; }
 #title { font-size: 2.3em; letter-spacing: .06em; }
 #lead { flex: none; white-space: pre-line; margin: .25em 0 .9em; color: var(--soft); }
