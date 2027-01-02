@@ -43,6 +43,7 @@ h2 { font-size: 21px; margin: 20px 0 8px; }
 #foe { position: absolute; left: 50%; top: 34px; width: min(300px, 46vw); translate: -50% 0; text-align: center; opacity: 0; transition: opacity .25s; }
 #foe.on { opacity: 1; } #foe b { font-size: 15px; }
 #foe.broken .bar i { background: #fff0a8; }
+#foe.giant { width: min(460px, 62vw); } #foe.giant b { font-size: 19px; letter-spacing: .2em; } #foe.giant .bar { height: 11px; background-image: linear-gradient(90deg, transparent 33.6%, #2b1d1a 33.6% 34.2%, transparent 34.2% 67.6%, #2b1d1a 67.6% 68.2%, transparent 68.2%); } #foe.giant .bar i { background: #e8963c; } #foe.giant.broken .bar i { background: #fff0a8; }
 #tip { position: absolute; left: 50%; top: 74px; translate: -50% 0; width: max-content; max-width: 82vw; text-align: center; font-size: 18px; font-weight: 600; }
 #call { position: absolute; left: 50%; top: 31%; translate: -50% 0; font: 700 40px/1.1 "LXGW WenKai TC", "Kaiti TC", serif; white-space: nowrap; opacity: 0; }
 #call.show { animation: call 1.9s both; }
