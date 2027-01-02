@@ -5,12 +5,14 @@ import { beyond, DRAFTS, HILLS, PILLARS, RING, ROOTS, SHROOMS, trail, WATER, wil
 /** 有名字的地方。走到附近才會寫上地圖。 */
 export interface Place { id: string; name: string; x: number; z: number; r: number; /** 至少要站這麼高才算到，用在根頂與山頂。 */ y?: number }
 export const PLACES: Place[] = [
+  { id: 'crown', name: '斷冠', x: 130, z: -462, r: 70, y: 420 },
   { id: 'wind', name: '望風丘', x: 300, z: 150, r: 20 }, { id: 'fingers', name: '三指岩', x: 361, z: -83, r: 27 }, { id: 'cross', name: '橫渡根', x: 366, z: -18, r: 24, y: 24 }, { id: 'knee', name: '膝蓋拱', x: 258, z: -46, r: 17 },
   { id: 'fang', name: '獨牙', x: 252, z: 262, r: 19, y: 34 }, { id: 'circle', name: '舊環', x: -70, z: -290, r: 33 }, { id: 'climb', name: '攀天根的盡頭', x: -52, z: -270, r: 13, y: 66 }, { id: 'pith', name: '髓門', x: 130, z: -420, r: 24 },
   { id: 'watch', name: '望城台', x: 322, z: -246, r: 36, y: 28 }, { id: 'caps', name: '巨蕈林', x: -258, z: 62, r: 40 }, { id: 'mother', name: '母根之巔', x: -182, z: 62, r: 26, y: 46 }, { id: 'table', name: '林中石台', x: -190, z: 20, r: 22, y: 18 },
   { id: 'deep', name: '深林孤石', x: -205, z: -205, r: 32, y: 26 }, { id: 'mirror', name: '鏡水心', x: 105, z: 365, r: 26 }, { id: 'span', name: '水上根', x: 88, z: 340, r: 20, y: 20 }, { id: 'south', name: '南台', x: -40, z: 300, r: 28, y: 20 },
   { id: 'top', name: '高地之頂', x: 508, z: 10, r: 40 }, { id: 'broken', name: '斷柱', x: 171, z: -247, r: 20 }, { id: 'snap', name: '斷根口', x: 251, z: 218, r: 9, y: 32 },
   { id: 'wellA', name: '林井', x: -140, z: -160, r: 13 }, { id: 'wellB', name: '高井', x: 470, z: 40, r: 13 }, { id: 'wellC', name: '草井', x: -130, z: 280, r: 13 },
+  { id: 'spire', name: '塔腹', x: 2300, z: 0, r: 60 },
   { id: 'under', name: '根底', x: 1500, z: 0, r: 185 }, { id: 'bones', name: '巨獸之骨', x: 1440, z: 4, r: 17 }, { id: 'lake', name: '底湖', x: 1552, z: 48, r: 14 }, { id: 'gate', name: '髓門', x: 1500, z: -138, r: 15 },
 ];
 /** 根粒藏身的方式。 */

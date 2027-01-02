@@ -1,4 +1,5 @@
 import { canal, land, SIZE } from './land.ts';
+import { CROWN, spireShapes } from './spire.ts';
 import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
 import { clamp, type V3 } from './vec.ts';
 
@@ -67,7 +68,7 @@ export function wild(x: number, z: number): number {
 }
 
 /** 立體的東西：巨根（一節一節的圓柱）與蕈傘、巨石（橢球）。都可以踩、可以爬。 */
-export interface Shape { a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk'; bounce?: number }
+export interface Shape { a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk' | 'shelf' | 'post'; bounce?: number }
 export interface Root { name: string; r0: number; r1: number; pts: V3[] }
 const ROOT: [string, number, number, [number, number, number][]][] = [
   ['母根', 5.2, 3.6, [[-38, -4, -66], [-62, 9, -48], [-96, 27, -18], [-136, 45, 22], [-182, 53, 62], [-226, 44, 92], [-262, 24, 112], [-292, -3, 126]]],
@@ -154,14 +155,14 @@ export const GROVE: Tree[] = (() => {
 })();
 export const TOWER = { x: 130, z: -462, r: 26, top: 430 };
 export const SHAPES: Shape[] = [
-  { a: [TOWER.x, 40, TOWER.z], b: [TOWER.x, TOWER.top, TOWER.z], ra: TOWER.r, rb: TOWER.r - 5, kind: 'tower' },
+  { a: [TOWER.x, 40, TOWER.z], b: [TOWER.x, TOWER.top - 24, TOWER.z], ra: TOWER.r, rb: TOWER.r - 5, kind: 'tower' }, { a: [TOWER.x, CROWN.y - 2.4, TOWER.z], b: [TOWER.x, CROWN.y - 2.4, TOWER.z], ra: CROWN.r, rb: CROWN.r, flat: 0.1, kind: 'tower' },
   ...PILLARS.map(([x, z, r, h, u, v]): Shape => { const y = wild(x, z); return Math.hypot(u, v) > 5 ? { a: [x - u / 2, wild(x - u / 2, z - v / 2) + r * 0.6, z - v / 2], b: [x + u / 2, wild(x + u / 2, z + v / 2) + r * 0.6, z + v / 2], ra: r, rb: r, kind: 'pillar' } : { a: [x, y - 1, z], b: [x + u, y + h, z + v], ra: r, rb: r * 0.92, kind: 'pillar' }; }),
   ...GROVE.filter((t) => t.s > 0.9).map((t): Shape => ({ a: [t.x, t.y - 0.5, t.z], b: [t.x, t.y + 2.7 * t.s, t.z], ra: (t.kind === 'pine' ? 0.28 : 0.38) * t.s, rb: 0.26 * t.s, kind: 'trunk' })),
   ...ROOTS.flatMap((r) => r.pts.slice(0, -1).map((a, i): Shape => { const n = r.pts.length - 1, k = (t: number) => r.r0 + (r.r1 - r.r0) * t; return { a, b: r.pts[i + 1]!, ra: k(i / n), rb: k((i + 1) / n), kind: 'root' }; })),
   ...CAPS.flatMap(([x, z, r, t, v]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 0.5, z], b: [x, y + t, z], ra: r * 0.3, rb: r * 0.22, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.42, kind: 'cap', bounce: v }]; }),
   ...SHROOMS.flatMap(([x, z, r, t]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 1, z], b: [x, y + t, z], ra: r * 0.24, rb: r * 0.17, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.34, kind: 'cap' }]; }),
   ...BOULDERS.map(([x, z, s, f]): Shape => ({ a: [x, wild(x, z) + s * f * 0.35, z], b: [x, wild(x, z) + s * f * 0.35, z], ra: s, rb: s, flat: f, kind: 'rock' })),
-  ...deepShapes(),
+  ...deepShapes(), ...spireShapes(),
 ];
 const CELL = 14, grid = new Map<number, Shape[]>();
 for (const s of SHAPES) {

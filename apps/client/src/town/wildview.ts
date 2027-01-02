@@ -158,7 +158,7 @@ export class WildView {
       let a = ring(0);
       for (let j = 0; j < rows; j++) { const b = ring(j + 1); for (let i = 0; i < n; i++) { const e = (i + 1) % n; m.face([a[i]!, b[i]!, b[e]!, a[e]!], mix(mix('#6a4f58', '#4f3c4a', m.r.next()), '#9a745e', (i + j) % 5 === 0 ? 0.4 : 0)); if ((i * 3 + j) % 13 === 0) { const q = [a[i]!, b[i]!].map((v): V => [TOWER.x + (v[0] - TOWER.x) * 1.006, v[1], TOWER.z + (v[2] - TOWER.z) * 1.006]), w = [a[e]!, b[e]!].map((v, k): V => q[k]!.map((u, c) => u + ((c === 1 ? v[1] : c === 0 ? TOWER.x + (v[0] - TOWER.x) * 1.006 : TOWER.z + (v[2] - TOWER.z) * 1.006) - u) * 0.12) as unknown as V); m.face([q[0]!, q[1]!, w[1]!, w[0]!], '#ffb648', 0, 'glow'); } } a = b; }
       const gy = 68, z = TOWER.z + TOWER.r * 1.32;
-      m.at(TOWER.x, gy, z, () => { for (const s of [-1, 1]) { m.lathe([[1.5, -1], [1.2, 9], [0.6, 12]].map(([r, y]) => [r!, y!] as [number, number]), '#8a6a58', 8); m.box(s * 2.6, 5.4, 0.4, 5, 12, 0.7, '#5a4448', 0.04, 'flrt'); m.box(s * 5.8, 5.5, 0.2, 1.5, 13, 1.8, '#8a6a58', 0.05, 'flrt'); for (let k = 0; k < 6; k++) m.box(s * 2.6, 0.6 + k * 1.9, 0.78, 4.3, 0.22, 0.14, '#a88a6a', 0, 'flrtd'); } m.box(0, 12.6, 0.2, 13.4, 1.8, 2, '#8a6a58', 0.04, 'flrtd'); m.box(0, 5.4, 0.8, 0.16, 11.6, 0.05, '#ffb648', 0, 'f', 'glow'); });
+      m.at(TOWER.x, gy, z, () => { for (const s of [-1, 1]) { m.at(s * 7.2, 0, 0, () => m.lathe([[1.7, -4], [1.3, 9], [0.7, 14], [0.001, 15]], '#8a6a58', 8)); m.box(s * 5.8, 5.5, 0.2, 1.5, 13, 1.8, '#8a6a58', 0.05, 'flrt'); } m.box(0, 12.6, 0.2, 13.4, 1.8, 2, '#8a6a58', 0.04, 'flrtd'); });
     }, 5, false);
     for (const o of g.children) { o.castShadow = false; o.frustumCulled = false; } this.stuff.add(g);
   }
