@@ -1,4 +1,5 @@
 import { BRIDGES, canal, head, CORNER, HILL, land, PARK, SIZE, SQUARE, STREETS, zoneAt, type Style } from './land.ts';
+import { CIRCLES, tallOf } from './songs.ts';
 import { outland, type Outland } from './outland.ts';
 import { beyond, GATES, RING, wild } from './wild.ts';
 import { box, gap, hits, into, type Box } from './boxes.ts';
@@ -403,5 +404,6 @@ export function buildCity(base: TownMap, parts: Record<string, Template>, seed =
   for (let i = placed.length - 1; i >= 0; i--) if (jam(placed[i]!.x, placed[i]!.z) && placed[i]!.kind !== 'arch') placed.splice(i, 1);
   map.solids = map.solids.filter((s) => !(jam(s[0]!, s[2]!) && s[3]! < 0.8));
   const out = outland(map, nearest);
+  for (const c of CIRCLES) for (const s of c.stones) map.solids.push([s.x, s.y + tallOf(s) / 2, s.z, 0.42, tallOf(s) / 2, 0.3, (s.yaw * 180) / Math.PI]);
   return { map, placed, outland: out, rooms, homes, names, banks, scenes: [], sites, landmarks, stones, fixed: map.spots.length, hens, paved, curb };
 }
