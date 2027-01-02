@@ -4,6 +4,7 @@ import type { Pack, Prowl } from './prowl.ts';
 import type { Doing, Resident, Town } from './town.ts';
 import { clamp, turn, type V3 } from './vec.ts';
 import { isDeep } from './deep.ts';
+import { mouthAt } from './hollow.ts';
 import { beyond, field, GATES, outward, trail, WATER, wild } from './wild.ts';
 
 /** 路上會遇到的事。沒有標記、沒有任務清單；走過去就能插手，不管它也會有後續。 */
@@ -23,7 +24,7 @@ export interface HappenEvent { cue: Cue; h: Happening }
 const JOBS: Partial<Record<Affair, string[]>> = { siege: ['carrier', 'gardener', 'mason'], stuck: ['carrier', 'mason'], thief: ['carrier', 'gardener', 'climber'], race: ['climber'], lost: ['child'], calf: ['gardener', 'climber'] };
 /** 這些距離內看得到彼此嗎？只看地形。 */
 export function clear(a: V3, b: V3): boolean { const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 4); for (let i = 1; i < n; i++) { const k = i / n; if (wild(a[0] + (b[0] - a[0]) * k, a[2] + (b[2] - a[2]) * k) > a[1] + (b[1] - a[1]) * k) return false; } return true; }
-const flat = (x: number, z: number, r = 2.2): boolean => { const h = wild(x, z); return h > WATER + 0.2 && beyond(x, z) > 9 && field(x, h + r, z) > r * 0.72 && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(wild(x + a!, z + b!) - h) < 0.9); };
+const flat = (x: number, z: number, r = 2.2): boolean => { const h = wild(x, z); return h > WATER + 0.2 && beyond(x, z) > 9 && !mouthAt(x, z, 4) && field(x, h + r, z) > r * 0.72 && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(wild(x + a!, z + b!) - h) < 0.9); };
 /** 從 a 到 b 走得過去。 */
 const level = (ax: number, az: number, bx: number, bz: number): boolean => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2); let y = wild(ax, az); for (let i = 1; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n, h = wild(x, z); if (h < WATER - 0.1 || Math.abs(h - y) > 1.7 || field(x, h + 0.9, z) < 0.5 || beyond(x, z) < 4) return false; y = h; } return true; };
 

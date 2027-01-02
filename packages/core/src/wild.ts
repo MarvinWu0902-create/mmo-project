@@ -3,6 +3,7 @@ import { ERA, hatchShapes, oldShapes } from './old.ts';
 import { CROWN, spireShapes } from './spire.ts';
 import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
 import { CARDS, pickTree, weigh, type Land } from './lands.ts';
+import { floorIn, gap, hollowAt, hollowShapes, mouthAt, worn, type Hollow } from './hollow.ts';
 import { clamp, type V3 } from './vec.ts';
 
 /** 城外的初環：地勢、巨根、蕈傘、氣流。畫面與規則用同一份公式。北是 -z，與地圖一致。 */
@@ -129,7 +130,7 @@ function bare(x: number, z: number): number {
 }
 
 /** 立體的東西：巨根（一節一節的圓柱）與蕈傘、巨石（橢球）。都可以踩、可以爬。 */
-export interface Shape { /** 方塊：半寬、半高、半深，繞 Y 轉 ry。 */ box?: V3; ry?: number; /** 只在昨日街的某個時間存在。 */ era?: 0 | 1; a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk' | 'shelf' | 'post' | 'wall'; bounce?: number }
+export interface Shape { /** 方塊：半寬、半高、半深，繞 Y 轉 ry。 */ box?: V3; ry?: number; /** 只在昨日街的某個時間存在。 */ era?: 0 | 1; a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk' | 'shelf' | 'post' | 'wall' | 'spike' | 'bracket'; bounce?: number }
 export interface Root { name: string; r0: number; r1: number; pts: V3[] }
 const ROOT: [string, number, number, [number, number, number][]][] = [
   ['母根', 5.2, 3.6, [[-38, -4, -66], [-62, 9, -48], [-96, 27, -18], [-136, 45, 22], [-182, 53, 62], [-226, 44, 92], [-262, 24, 112], [-292, -3, 126]]],
@@ -150,9 +151,9 @@ export const ROOTS: Root[] = ROOT.map(([name, r0, r1, p]) => {
   pts.push(q[q.length - 1]!);
   return { name, r0, r1, pts };
 });
-/** 離最近的小路多遠。 */
+/** 離最近的小路多遠；洞口前面被踩出來的那一片也算，草、樹與石頭就不會長進洞裡。 */
 export function trail(x: number, z: number): number {
-  let best = 1e9;
+  let best = worn(x, z);
   for (const t of TRAILS) for (let i = 0; i + 1 < t.length; i++) { const [ax, az] = t[i]!, [bx, bz] = t[i + 1]!, dx = bx - ax, dz = bz - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(ax + dx * k - x, az + dz * k - z); if (d < best) best = d; }
   return best;
 }
@@ -187,7 +188,7 @@ const BOULDERS: [number, number, number, number][] = (() => {
   const out: [number, number, number, number][] = [];
   for (let i = 0; i < 800 && out.length < 190; i++) {
     const x = RING.x + (hash(i, 11) * 2 - 1) * 450, z = RING.z + (hash(i, 23) * 2 - 1) * 450, s = 0.7 + 3.4 * hash(i, 37) ** 2.4, b = biome(x, z);
-    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70 || march(x, z) < 14 || trail(x, z) < s + 2) continue;
+    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70 || march(x, z) < 14 || trail(x, z) < s + 2 || mouthAt(x, z, s + 2)) continue;
     // 石頭會滾下陡坡，不會黏在崖壁上
     const h = wild(x, z), q = s + 0.8; if ([[q, 0], [-q, 0], [0, q], [0, -q]].some(([a, b]) => Math.abs(wild(x + a!, z + b!) - h) > q * 0.55)) continue;
     out.push([x, z, s, 0.6 + 0.35 * hash(i, 41)]);
@@ -229,7 +230,7 @@ export const SHAPES: Shape[] = [
   ...CAPS.flatMap(([x, z, r, t, v]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 0.5, z], b: [x, y + t, z], ra: r * 0.3, rb: r * 0.22, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.42, kind: 'cap', bounce: v }]; }),
   ...SHROOMS.flatMap(([x, z, r, t]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 1, z], b: [x, y + t, z], ra: r * 0.24, rb: r * 0.17, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.34, kind: 'cap' }]; }),
   ...BOULDERS.map(([x, z, s, f]): Shape => { const r = s * 0.8, low = Math.min(wild(x + r, z), wild(x - r, z), wild(x, z + r), wild(x, z - r)), y = Math.min(wild(x, z) + s * f * 0.35, low + s * f * 0.6); return { a: [x, y, z], b: [x, y, z], ra: s, rb: s, flat: f, kind: 'rock' }; }),
-  ...crossShapes(),
+  ...crossShapes(), ...hollowShapes(),
   ...deepShapes(), ...spireShapes(), ...oldShapes(), ...hatchShapes(),
 ];
 const CELL = 14, grids = [new Map<number, Shape[]>(), new Map<number, Shape[]>()] as const;
@@ -249,12 +250,19 @@ export function away(s: Shape, x: number, y: number, z: number): number {
 }
 /** 到最近表面的距離，含地面。 */
 export function field(x: number, y: number, z: number): number {
-  const e = 0.35, h = wild(x, z), gx = (wild(x + e, z) - wild(x - e, z)) / (2 * e), gz = (wild(x, z + e) - wild(x, z - e)) / (2 * e);
-  const pit = isDeep(x) ? null : wellAt(x, z, 1.6);
+  const e = 0.35, h = wild(x, z), hole = isDeep(x) ? -99 : gap(x, y, z);
+  // 人在洞裡時，地表的坡度用不到
+  if (hole > 0 && y < h) { let d = hole; for (const s of shapesAt(x, z)) d = Math.min(d, away(s, x, y, z)); return d; }
+  const gx = (wild(x + e, z) - wild(x - e, z)) / (2 * e), gz = (wild(x, z + e) - wild(x, z - e)) / (2 * e), pit = isDeep(x) ? null : wellAt(x, z, 1.6);
   let d = pit ? Math.max(y - pit.y, SHAFT.r + 0.3 - Math.hypot(x - pit.x, z - pit.z)) : (y - h) / Math.sqrt(1 + gx * gx + gz * gz);
+  d = Math.max(d, hole);
   for (const s of shapesAt(x, z)) d = Math.min(d, away(s, x, y, z));
   return isDeep(x) ? Math.min(d, roofGap(x, y, z)) : d;
 }
+/** 在高度 y 時腳下的那一層地：在洞裡是洞底，否則是地表。 */
+export const soil = (x: number, z: number, y: number): number => (isDeep(x) ? wild(x, z) : floorIn(x, z, y, wild(x, z)));
+/** 身在哪個洞裡。 */
+export const hollowOf = (x: number, y: number, z: number): Hollow | null => (isDeep(x) ? null : hollowAt(x, y, z, wild(x, z)));
 /** 表面朝外的方向。 */
 export function outward(x: number, y: number, z: number, f: (x: number, y: number, z: number) => number = field): V3 {
   const e = 0.08, a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(a, b, c) || 1;

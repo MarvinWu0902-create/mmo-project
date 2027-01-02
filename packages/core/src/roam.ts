@@ -1,5 +1,6 @@
 import { clamp, type V3 } from './vec.ts';
-import { TOWER, away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
+import { TOWER, away, biome, DRAFTS, field, hollowOf, outward, shapesAt, soil, topOf, WATER, wild } from './wild.ts';
+import { brook, draw, headroom, hollowNear } from './hollow.ts';
 import { inShaft, isDeep, wellAt } from './deep.ts';
 import { ERA, inOld } from './old.ts';
 import { CROWN, gale, inSpire, SPIRE } from './spire.ts';
@@ -17,11 +18,13 @@ export const slog = (grade: number): number => (grade > 0.1 ? 1 / (1 + (grade - 
 export const bruise = (speed: number): number => (speed > 22 ? Math.round((speed - 22) * 3) : 0);
 /** 沿著 (ux,uz) 走，腳下的地有多斜。 */
 export const gradeAt = (x: number, z: number, ux: number, uz: number): number => (wild(x + ux * 0.8, z + uz * 0.8) - wild(x - ux * 0.5, z - uz * 0.5)) / 1.3;
-const CHEST = 0.95, HOLD = 0.4, STEP = 0.45, DEEP = 1.15, STEEP = 1.2;
+const CHEST = 0.95, HOLD = 0.4, STEP = 0.45, DEEP = 1.15, STEEP = 1.2, TALL = 1.9;
+/** 洞裡的風。 */
+const drawn = (p: V3, t: number): V3 | null => (hollowNear(p[0], p[2]) ? draw(...p, t, wild(p[0], p[2])) : null);
 
 /** 腳下的高度：地面、形狀頂面、水面。 */
 export function stand(x: number, z: number, y: number): number {
-  let h = wild(x, z); if (h < WATER - DEEP && !(wellAt(x, z, 1) && !isDeep(x))) h = WATER - DEEP;
+  let h = soil(x, z, y); if (h < WATER - DEEP && h === wild(x, z) && !(wellAt(x, z, 1) && !isDeep(x))) h = WATER - DEEP;
   for (const s of shapesAt(x, z)) { const t = topOf(s, x, z); if (t !== null && t > h && t <= y + STEP) h = t; }
   return h;
 }
@@ -72,8 +75,8 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
 
   if (p.mode === 'glide') {
     const look = clamp(-i.pitch - 0.28, 0, 1), fast = p.worn ? 5.4 + look * 5 : (i.z < -0.2 ? 5.2 : 8.4) + look * 11, turn = 1 - Math.exp(-2.1 * dt);
-    const lift = draft(...p.pos, p.lift), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
-    p.vel[0] += (-sin * fast * rest + i.x * cos * 2.4 + gust * 0.8 - p.vel[0]) * turn; p.vel[2] += (-cos * fast * rest - i.x * sin * 2.4 + gust * 0.5 - p.vel[2]) * turn;
+    const blow = drawn(p.pos, w.time), lift = Math.max(draft(...p.pos, p.lift), blow?.[1] ?? 0), gust = w.wind > 0.7 ? 2.2 : 0, rest = lift > 0 && i.z < 0.3 ? 0.06 : 1;
+    p.vel[0] += (-sin * fast * rest + i.x * cos * 2.4 + gust * 0.8 + (blow?.[0] ?? 0) * 6 - p.vel[0]) * turn; p.vel[2] += (-cos * fast * rest - i.x * sin * 2.4 + gust * 0.5 + (blow?.[2] ?? 0) * 6 - p.vel[2]) * turn;
     // 氣流會把人輕輕往中間帶，不用一直轉圈；往前推搖桿就能離開
     if (lift > 0 && i.z < 0.3) for (const [a, b, r, t] of inSpire(p.pos[0]) ? [[SPIRE.x, SPIRE.z, SPIRE.wind, p.lift] as const] : p.pos[1] > CROWN.y - 3 && p.lift > CROWN.y ? [[TOWER.x, TOWER.z, CROWN.hole + 1.4, p.lift] as const] : DRAFTS) if (p.pos[1] < t && Math.hypot(a - p.pos[0], b - p.pos[2]) < r) { const ease = 1 - Math.exp(-3.2 * dt); p.vel[0] += ((a - p.pos[0]) * 0.8 - p.vel[0]) * ease; p.vel[2] += ((b - p.pos[2]) * 0.8 - p.vel[2]) * ease; }
     const sink = lift > 0 ? 7.2 * lift : p.worn ? -4.4 - look * 5 : -(i.z < -0.2 ? 1.15 : 1.5) * (1 - 0.35 * p.soar) - look * 8;
@@ -99,13 +102,16 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   }
 
   // ---- 走路與空中 ----
-  p.crouched += clamp((i.crouch ? 1 : 0) - p.crouched, -dt * 6, dt * 6);
+  // 洞裡：頂太低就自己彎腰；順風走得快，逆風走得慢
+  const cave = hollowNear(p.pos[0], p.pos[2]), blow = cave && s > 0.1 && p.crouched < 0.5 ? drawn(p.pos, w.time) : null;
+  const stoop = cave && headroom(p.pos[0], p.pos[2], p.pos[1], wild(p.pos[0], p.pos[2])) < TALL;
+  p.crouched += clamp((i.crouch || stoop ? 1 : 0) - p.crouched, -dt * 6, dt * 6);
   const depth = WATER - p.pos[1]; p.wade = depth > 0 && wild(p.pos[0], p.pos[2]) < WATER && !wellAt(p.pos[0], p.pos[2], 1) ? depth : 0;
   const pace = (i.sprint && i.z > 0.3 ? 6.4 : 3.1) * (1 - p.crouched * 0.5) * (i.z < -0.2 ? 0.75 : 1) * (p.wade > 0.9 ? 0.5 : p.wade > 0.3 ? 0.72 : 1);
   // 坡度與摔下來之後還沒打直的膝蓋
   { const l = Math.hypot(wx, wz), on = p.ground && l > 0.1 && Math.abs(p.pos[1] - wild(p.pos[0], p.pos[2])) < 0.06; p.slant += ((on ? slog(gradeAt(p.pos[0], p.pos[2], wx / l, wz / l)) : 1) - p.slant) * (1 - Math.exp(-7 * dt)); p.stoop = Math.max(0, p.stoop - dt); }
   const grip = 1 - Math.exp(-(p.ground ? 11 : 1.6) * dt), gait = pace * (p.ground ? p.slant * (p.stoop > 0 ? 0.35 : 1) : 1);
-  p.vel[0] += (wx * gait - p.vel[0]) * grip; p.vel[2] += (wz * gait - p.vel[2]) * grip;
+  p.vel[0] += (wx * gait + (blow?.[0] ?? 0) * 1.3 - p.vel[0]) * grip; p.vel[2] += (wz * gait + (blow?.[2] ?? 0) * 1.3 - p.vel[2]) * grip;
   if (p.ground) { p.stamina = Math.min(1, p.stamina + dt / 2.6); if (p.stamina >= 1) p.tired = false; p.air = 0; p.puffs = 0; } else p.air += dt;
   if (i.jump) {
     if (p.ground && p.wade < 0.9) { p.vel[1] = 4.6; p.ground = false; p.air = 0; w.say('jump', p.pos); }
@@ -133,17 +139,19 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     const n = outward(x, y + CHEST, z, near), l = Math.hypot(n[0], n[2]);
     if (l > 0.25) { if (cling()) return; if (vault()) return; const j = Math.min(0.5, 0.34 - d0); x += (n[0] / l) * j; z += (n[2] / l) * j; }
   }
+  // 往上收窄的縫：頭也要離開洞壁
+  if (cave && p.crouched < 0.5) { const e = near(x, y + 1.6, z); if (e < 0.26) { const n = outward(x, y + 1.6, z, near), l = Math.hypot(n[0], n[2]); if (l > 0.25) { const j = Math.min(0.2, 0.26 - e); x += (n[0] / l) * j; z += (n[2] / l) * j; } } }
   [x, z] = w.push(x, z, y);
   const h0 = Math.max(stand(x, z, y), deck(x, z, y)), run = Math.hypot(x - p.pos[0], z - p.pos[2]);
   if (p.ground && run > 1e-4 && h0 - y > run * STEEP) {
-    const a = 0.7 / run, ahead = wild(p.pos[0] + (x - p.pos[0]) * a, p.pos[2] + (z - p.pos[2]) * a);
+    const a = 0.7 / run, ahead = soil(p.pos[0] + (x - p.pos[0]) * a, p.pos[2] + (z - p.pos[2]) * a, y);
     if (ahead - y > 0.75 && h0 > WATER - 0.2) { if (cling()) return; x = p.pos[0]; z = p.pos[2]; p.vel[0] *= 0.3; p.vel[2] *= 0.3; }
   }
   const h = Math.max(stand(x, z, y), deck(x, z, y)), moved = Math.hypot(x - p.pos[0], z - p.pos[2]) / dt, fast = Math.hypot(p.vel[0], p.vel[2]);
   if (moved < fast * 0.9 && fast > 0.01) { const q = Math.max(moved / fast, 0.1); p.vel[0] *= q; p.vel[2] *= q; }
   if (p.ground) { if (y - h > (p.crouched > 0.5 ? 0.5 : 0.012) + run * (p.crouched > 0.5 ? 2 : 1.12)) { p.ground = false; p.vel[1] = 0; p.air = 0; } else y = h; }
   if (!p.ground) {
-    p.vel[1] = Math.max(-34, p.vel[1] - 13 * dt); y += p.vel[1] * dt;
+    p.vel[1] = Math.max(-34, p.vel[1] - 13 * dt); if (cave && p.vel[1] > 0 && headroom(x, z, y, wild(x, z)) < TALL) p.vel[1] = 0; y += p.vel[1] * dt;
     if (p.air > 0.25 && cling()) return;
     if (y <= h && p.vel[1] <= 0) {
       const hit = p.vel[1], b = bouncy(x, z, h); y = h;
@@ -155,7 +163,8 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
 }
 const flat = (p: V3): [number, number] => [p[0], p[2]];
 /** 野外腳下的材質。 */
-export function soilAt(x: number, y: number, z: number): 'grass' | 'dirt' | 'wood' | 'water' {
+export function soilAt(x: number, y: number, z: number): 'grass' | 'dirt' | 'wood' | 'water' | 'stone' {
+  const cave = hollowOf(x, y + 0.6, z); if (cave) return cave.id === 'lone' ? (brook(x, y, z) < 1 ? 'water' : 'stone') : cave.id === 'throat' ? 'dirt' : 'wood';
   for (const s of shapesAt(x, z)) if (s.kind !== 'rock' && away(s, x, y, z) < 0.3) return 'wood';
   if (wild(x, z) < WATER - 0.02) return 'water';
   return biome(x, z).high > 0.5 ? 'dirt' : 'grass';
