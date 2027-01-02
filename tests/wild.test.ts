@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { DRILL, GRAIN_SAY, HOW, RUMORS, TABOO } from '@hengmu/content';
-import { buildCity, canal, CROSSINGS, decks, footpath, GRADE, SHAPES, TRAILS, trail, Ground, openDay, populate, Town, beyond, biome, DRAFTS, draft, field, GATES, GRAINS, HILLS, MAP_N, PLACES, reveal, land, landAt, RING, roam, ROOTS, rover, SIZE, stand, WATER, wild, type Land, type Rover, type Steps } from '@hengmu/core';
+import { buildCity, canal, CROSSINGS, decks, footpath, GRADE, SHAPES, TRAILS, trail, Ground, openDay, populate, Town, beyond, biome, DRAFTS, draft, field, GATES, GRAINS, hollowOf, HILLS, MAP_N, PLACES, reveal, land, landAt, RING, roam, ROOTS, rover, SIZE, stand, WATER, wild, type Land, type Rover, type Steps } from '@hengmu/core';
 
 const calm = { push: (x: number, z: number): [number, number] => [x, z], deck: () => -99, rain: 0, wind: 0.2, time: 0, say: () => {} };
 const at = (x: number, z: number): Rover => rover([x, wild(x, z), z]);
@@ -59,7 +59,7 @@ test('每個地方、每顆根粒都到得了，說路的內容齊全', () => {
   const ids = PLACES.map((p) => p.id); expect(new Set(RUMORS.map((r) => r.place))).toEqual(new Set(ids));
   for (const p of PLACES) { let top = -99; for (let a = 0; a < 6.28; a += 0.3) for (let d = 0; d < p.r; d += 1.5) top = Math.max(top, stand(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 600)); expect(top, p.name).toBeGreaterThan((p.y ?? -99) + 1); }
   expect(GRAINS.length).toBeGreaterThan(55); expect(new Set(GRAINS.map((g) => g.id)).size).toBe(GRAINS.length);
-  for (const g of GRAINS) { for (const q of [g.at, ...(g.kind === 'chime' ? [] : g.more)]) { expect(Math.abs(stand(q[0], q[2], q[1] + 0.2) - q[1]), `${g.id} ${q}`).toBeLessThan(0.5); expect(q[1], g.id).toBeGreaterThan(WATER - 0.2); expect(Math.hypot(q[0] - RING.x, q[2] - RING.z), g.id).toBeLessThan(RING.r - 18); } }
+  for (const g of GRAINS) { for (const q of [g.at, ...(g.kind === 'chime' ? [] : g.more)]) { expect(Math.abs(stand(q[0], q[2], q[1] + 0.2) - q[1]), `${g.id} ${q}`).toBeLessThan(0.5); if (!hollowOf(q[0], q[1] + 1, q[2])) expect(q[1], g.id).toBeGreaterThan(WATER - 0.2); expect(Math.hypot(q[0] - RING.x, q[2] - RING.z), g.id).toBeLessThan(RING.r - 18); } }
   for (const k of ['stone', 'petal', 'chime', 'ring', 'bowl', 'glow'] as const) expect(GRAINS.filter((g) => g.kind === k).length, k).toBeGreaterThan(3);
   for (const t of [...RUMORS.flatMap((r) => [...r.say, r.note, r.found]), ...GRAIN_SAY, ...Object.values(HOW).flat(), ...Object.values(DRILL).flat()]) { for (const w of TABOO) expect(t).not.toContain(w); expect(t.length, t).toBeLessThanOrEqual(64); }
   const seen = new Uint8Array(MAP_N * MAP_N); reveal(seen, 230, wild(230, 0), 0); const a = seen.reduce((n, v) => n + v, 0); reveal(seen, 230, 60, 0); expect(seen.reduce((n, v) => n + v, 0)).toBeGreaterThan(a * 3);

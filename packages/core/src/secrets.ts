@@ -3,7 +3,7 @@ import { clamp, type V3 } from './vec.ts';
 import { beyond, DRAFTS, HILLS, PILLARS, RING, ROOTS, SHROOMS, trail, WATER, wild } from './wild.ts';
 
 /** 有名字的地方。走到附近才會寫上地圖。 */
-export interface Place { id: string; name: string; x: number; z: number; r: number; /** 至少要站這麼高才算到，用在根頂與山頂。 */ y?: number }
+export interface Place { id: string; name: string; x: number; z: number; r: number; /** 至少要站這麼高才算到，用在根頂與山頂。 */ y?: number; /** 不能高過這裡才算到，用在山裡面的洞。 */ top?: number }
 export const PLACES: Place[] = [
   { id: 'crown', name: '斷冠', x: 130, z: -462, r: 70, y: 420 },
   { id: 'wind', name: '望風丘', x: 300, z: 150, r: 20 }, { id: 'fingers', name: '三指岩', x: 361, z: -83, r: 27 }, { id: 'cross', name: '橫渡根', x: 366, z: -18, r: 24, y: 24 }, { id: 'knee', name: '膝蓋拱', x: 258, z: -46, r: 17 },
@@ -12,6 +12,7 @@ export const PLACES: Place[] = [
   { id: 'deep', name: '深林孤石', x: -205, z: -205, r: 32, y: 26 }, { id: 'mirror', name: '鏡水心', x: 105, z: 365, r: 26 }, { id: 'span', name: '水上根', x: 88, z: 340, r: 20, y: 20 }, { id: 'south', name: '南台', x: -40, z: 300, r: 28, y: 20 },
   { id: 'top', name: '高地之頂', x: 508, z: 10, r: 40 }, { id: 'broken', name: '斷柱', x: 171, z: -247, r: 20 }, { id: 'snap', name: '斷根口', x: 251, z: 218, r: 9, y: 32 },
   { id: 'wellA', name: '林井', x: -140, z: -160, r: 13 }, { id: 'wellB', name: '高井', x: 470, z: 40, r: 13 }, { id: 'wellC', name: '草井', x: -130, z: 280, r: 13 },
+  { id: 'hollow', name: '含聲洞', x: -205, z: -204, r: 12, top: 18 }, { id: 'throat', name: '風喉', x: 408, z: 100, r: 7, top: 22 }, { id: 'tooth', name: '空牙', x: 253, z: 262, r: 8, top: 15 },
   { id: 'spire', name: '塔腹', x: 2300, z: 0, r: 60 }, { id: 'old', name: '昨日街', x: 3200, z: 24, r: 24 }, { id: 'lookout', name: '觀天樓', x: 3250, z: -76, r: 14 },
   { id: 'under', name: '根底', x: 1500, z: 0, r: 185 }, { id: 'bones', name: '巨獸之骨', x: 1440, z: 4, r: 17 }, { id: 'lake', name: '底湖', x: 1552, z: 48, r: 14 }, { id: 'gate', name: '髓門', x: 1500, z: -138, r: 15 },
 ];
@@ -40,6 +41,8 @@ export const GRAINS: Grain[] = (() => {
   for (const [x, z] of [[-84, -276], [172, -238], [120, -404], [30, 388], [-214, 46]] as const) add('bowl', up(...plain(x, z, 1.4)));
   // 只在凝時出現的小光
   for (const [x, z] of [[-170, -40], [-250, 120], [-290, -10], [-220, -120], [80, 350], [140, 380], [470, -40], [20, 250], [300, 40]] as const) add('glow', up(...plain(x, z, 1)));
+  // 每個洞裡各藏一顆：池子後面、窗邊的角落、爬到一半的蕈架上
+  for (const [x, y, z] of [[-223.8, -9.4, -196.4], [393.4, 12.6, 85.6], [246.8, 21.2, 270.6]] as const) add('stone', [x, stand(x, z, y + 0.6), z]);
   return out;
 })();
 /** 每找到幾顆根粒，氣息就變長一些。 */

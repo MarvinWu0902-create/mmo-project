@@ -1,5 +1,5 @@
 import { OLD_SAY, OLD_TALK, WARDEN_TALK, SPIRE_SAY, SPIRE_TALK, CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
-import { at3, BELLS3, ERA, inOld, MOMENTS, type Warden, DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Prowl, type Town, type TownEvent, type V3 } from '@hengmu/core';
+import { at3, BELLS3, ERA, inOld, MOMENTS, type Warden, DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, breathOf, draft, GATES, GRAINS, hollowOf, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Prowl, type Town, type TownEvent, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { Grasp } from '../game/hero.ts';
 import { atlas, paper, type Label } from './atlas.ts';
@@ -180,16 +180,16 @@ export class Outing {
     if (this.h.town.stirs.length) this.stir(this.h.town.stirs);
     if (++this.frame % 20) return; if (inSpire(at.x)) this.h.mark('spire');
     const out = beyond(at.x, at.z);
-    if (out > 2 || at.y > 14) { if (reveal(this.seen, at.x, at.y, at.z) && this.frame % 120 === 0) this.save(); if (out > 3) this.how('gate'); }
+    if (out > 2 || at.y > 14) { if (!hollowOf(at.x, at.y + 1, at.z) && reveal(this.seen, at.x, at.y, at.z) && this.frame % 120 === 0) this.save(); if (out > 3) this.how('gate'); }
     if (out > 3 && !this.told.has('high') && this.h.town.player.ground && this.ledge(at)) this.how('high');
-    if (out > 0) for (const q of PLACES) if (!this.places.has(q.id) && Math.hypot(q.x - at.x, q.z - at.z) < q.r && at.y >= (q.y ?? -99)) {
+    if (out > 0) for (const q of PLACES) if (!this.places.has(q.id) && Math.hypot(q.x - at.x, q.z - at.z) < q.r && at.y >= (q.y ?? -99) && at.y <= (q.top ?? 999)) {
       this.places.add(q.id); this.h.call(q.name); this.h.arrive(q.x, q.z); this.h.mark('place'); this.train('listen', 1);
       const r = RUMORS.find((z) => z.place === q.id)!; if (!this.notes.includes(q.id)) this.notes.push(q.id); setTimeout(() => this.h.note(r.found), 2400); this.save(); break;
     }
   }
   /** 站在高處的邊緣：往外走幾步，底下就深得可以飛。 */
   private ledge(at: THREE.Vector3): boolean { for (let i = 0; i < 8; i++) { const a = i * 0.785; if (at.y - stand(at.x + Math.sin(a) * 7, at.z + Math.cos(a) * 7, at.y) > 9) return true; } return false; }
-  placeAt(x: number, z: number, y: number): string | null { return PLACES.find((q) => this.places.has(q.id) && Math.hypot(q.x - x, q.z - z) < q.r && y >= (q.y ?? -99))?.name ?? null; }
+  placeAt(x: number, z: number, y: number): string | null { return PLACES.find((q) => this.places.has(q.id) && Math.hypot(q.x - x, q.z - z) < q.r && y >= (q.y ?? -99) && y <= (q.top ?? 999))?.name ?? null; }
 
   // ---- 居民說的路 ----
   /** 這個人想不想提起城外的某個地方。n 為聊過幾次。 */

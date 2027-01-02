@@ -1,4 +1,4 @@
-import { apart, berths, type Bird, Coveys, type Happen, beyond, biome, foot, fromTitan, GARDEN, land, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
+import { apart, berths, type Bird, Coveys, type Happen, beyond, biome, foot, fromTitan, GARDEN, land, mouthAt, Rng, WATER, wild, type Camp, type Titan, type Town } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { air, many } from '../look.ts';
@@ -179,5 +179,5 @@ export class Roamers {
     for (const m of Object.values(X)) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     void land;
   }
-  private bad(x: number, z: number, kind: 0 | 1): boolean { const b = biome(x, z); return beyond(x, z) < 14 || wild(x, z) < WATER + 0.3 || b.forest > 0.5 || (kind ? b.high < 0.5 : b.high > 0.3) || Math.hypot(x - 100, z + 40) > 430; }
+  private bad(x: number, z: number, kind: 0 | 1): boolean { const b = biome(x, z); return beyond(x, z) < 14 || mouthAt(x, z, 2) !== null || wild(x, z) < WATER + 0.3 || b.forest > 0.5 || (kind ? b.high < 0.5 : b.high > 0.3) || Math.hypot(x - 100, z + 40) > 430; }
 }

@@ -9,7 +9,7 @@ import { clamp, turn, type V3 } from './vec.ts';
 import { Warden } from './warden.ts';
 import { CROWN } from './spire.ts';
 import { Wolf } from './wolf.ts';
-import { TOWER, beyond, field, landAt, outward, WATER, wild, type Land } from './wild.ts';
+import { TOWER, beyond, field, landAt, outward, soil, WATER, wild, type Land } from './wild.ts';
 
 /** 把野外的地形接給戰鬥規則。timid 為真時不跳下高處、不走進深水，狼用的是這一種。 */
 export function terrain(town: Town, timid = false): Terrain {
@@ -20,7 +20,7 @@ export function terrain(town: Town, timid = false): Terrain {
       const l = Math.hypot(dx, dz);
       const ok = (a: number, b: number): boolean => {
         if (l < 1e-7) return true;
-        const h = height(a, b, y), k = 0.6 / l, far = wild(x + (a - x) * k, z + (b - z) * k);
+        const h = height(a, b, y), k = 0.6 / l, far = soil(x + (a - x) * k, z + (b - z) * k, y);
         return h - y <= climb + l * 1.2 && far - y < 0.72 && !(timid && (y - h > 1.1 || h < WATER - 0.35));
       };
       let nx = x + dx, nz = z + dz;
