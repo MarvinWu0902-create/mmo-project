@@ -35,6 +35,8 @@ export * from './storm.ts';
 export * from './songs.ts';
 export * from './titan.ts';
 export * from './secrets.ts';
+export * from './nooks.ts';
+export * from './fellows.ts';
 export * from './outland.ts';
 export * from './journey.ts';
 /** MMO 日常的規則。名字跟城裡既有的型別會撞（Recipe、Echo），所以放在 daily 底下。 */
