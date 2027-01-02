@@ -46,6 +46,9 @@ try {
 
     // 城外：草地上的字、還沒走過的紙
     await page.evaluate('{ const t = game.town; t.setHour(11); t.setWeather("clear"); t.toGate(0); game.hints.clear(); }'); await page.waitForTimeout(1200); await shot(page, 'meadow'); await page.locator('#mapBtn').tap(); await page.waitForFunction('game.reading'); await page.waitForTimeout(400); await shot(page, 'map-wild'); await page.locator('#shut').tap();
+    // 走到高處的邊緣才教葉翼，第一次蹲下才教傾聽
+    await page.evaluate('{ const t = game.town; game.hints.clear(); t.place([252, t.town.ground.height(252, 272, 99), 272], Math.PI); }'); await page.waitForFunction("/葉翼就會打開/.test(document.getElementById('tip').textContent)"); await shot(page, 'high');
+    await page.evaluate('game.town.toGate(0); game.hints.clear();'); await page.locator('#duck').tap(); await page.waitForFunction("/會回應你/.test(document.getElementById('tip').textContent)"); await page.locator('#duck').tap();
     // 氣力用完時，葉翼仍然打得開，只是沉得快
     await page.evaluate('{ const t = game.town, p = t.town.player; game.hints.clear(); t.place([300, t.city.map.land(300, 158) + 60, 158], 0); p.ground = false; p.air = 1; p.stamina = 0; p.tired = true; }'); await page.locator('#hop').tap(); await page.waitForFunction("game.town.town.player.mode === 'glide' && game.town.town.player.worn"); await page.waitForTimeout(700); assert.ok(await page.evaluate("document.getElementById('breath').classList.contains('empty') && /氣力用完/.test(document.getElementById('tip').textContent)"), '要說明為什麼往下沉'); await shot(page, 'worn'); assert.ok(await page.evaluate('game.town.town.player.vel[1] < -2.5'), '沒力氣時要沉得快');
     // 狼在旁邊時看地圖，血不會少；拔劍後一步一步教，字和血條不打架
