@@ -91,18 +91,20 @@ export function routine(city: City, nook: Nooks, c: Citizen, all: readonly Citiz
   const school = city.rooms.find((q) => q.name === '教書人的家'), teacher = all.find((o) => o.calling === '教書人'), desks = school ? nook.seats.get(school.id)! : [], row = school && teacher && job === 'child' ? by(all.filter((o) => o.job === 'child'), (o) => o.home.node, desks.length, teacher.home.node).indexOf(c) : -1;
 
   // ---- 工作 ----
-  const keeper = c.keeper ? city.rooms.find((q) => q.id === c.keeper)! : null, { camps, trail, gates } = city.outland, camp = r.pick(camps), road = r.pick(trail), abroad = !keeper && !c.calling && row < 0 && (job === 'climber' ? r.next() < 0.62 : r.next() < 0.26 && ['guard', 'carrier', 'gardener', 'mason', 'child'].includes(job));
+  const keeper = c.keeper ? city.rooms.find((q) => q.id === c.keeper)! : null, { camps, trail, gates } = city.outland, abroad = !keeper && !c.calling && row < 0 && (job === 'climber' ? r.next() < 0.62 : r.next() < 0.26 && ['guard', 'carrier', 'gardener', 'mason', 'child'].includes(job));
+  // 城外的去處要當天來回走得到：沿路量，挑最近的兩個營地和附近的小路。住營地的登環者從營地算起
+  const tent = job === 'climber' ? r.pick(camps) : null, out = abroad ? nook.ground.reach(tent?.node ?? door, tent ? 150 : 420) : new Map<string, number>(), dist = (n: string) => out.get(n) ?? 1e9, camp = tent ?? r.pick([...camps].sort((a, b) => dist(a.node) - dist(b.node)).slice(0, 2).filter((q, i) => !i || out.has(q.node))), road = [...new Set(trail.flat())].filter((n) => out.has(n)).sort((a, b) => dist(a) - dist(b)).slice(0, 26); if (!road.length) road.push(camp.node);
   const campSeat = (span: number, act: Task['act'] = 'sit'): Task => ({ at: camp.node, act, time: 60, span, seat: r.pick(camp.seats) }), beside = (n: string, act: Task['act'], span: number): Task => { const [x, z] = pos(n), a = r.range(0, 6.28), d = r.range(2, 3.4); return { at: n, act, time: 20, span, face: [x + Math.cos(a) * 9, z + Math.sin(a) * 9], stand: [[x + Math.cos(a) * d, z + Math.sin(a) * d]] }; };
   let work: Task[] = [], place = '';
   const e = EARLY[job] ?? [5.6, 7.2], up = r.range(...e);
   if (keeper) { work = [{ at: `t${keeper.id}`, act: 'tend', time: 150, span: 3, stand: keeper.way, face: [keeper.till![0], keeper.till![2]] }]; place = keeper.name; }
   else if (abroad) {
     // 這些人的日子在城外：守門、跑遠路、採藥、修路、撒野，或是還沒找到住處的登環者
-    if (job === 'guard') { const i = r.int(0, 3), g = GATES[i]!, k = gates[i]!, s = r.pick([-1, 1]), [x, z] = pos(k); work.push({ at: k, act: 'guard', time: 240, span: 4, stand: [[x + g.out[0] * 5 + g.out[1] * s * 3.1, z + g.out[1] * 5 + g.out[0] * s * 3.1]], face: [g.x + g.out[0] * 40, g.z + g.out[1] * 40] }); place = g.name; }
+    if (job === 'guard') { const i = [0, 1, 2, 3].reduce((a, b) => (dist(gates[a]!) <= dist(gates[b]!) ? a : b)), g = GATES[i]!, k = gates[i]!, s = r.pick([-1, 1]), [x, z] = pos(k); work.push({ at: k, act: 'guard', time: 240, span: 4, stand: [[x + g.out[0] * 5 + g.out[1] * s * 3.1, z + g.out[1] * 5 + g.out[0] * s * 3.1]], face: [g.x + g.out[0] * 40, g.z + g.out[1] * 40] }); place = g.name; }
     else if (job === 'carrier') { const q = r.pick(by(shops, till, 5)), cart = r.next() < 0.7; work.push(cart ? { ...spot(roads(3, till(q))[r.int(0, 2)]!, 'load', 0.3), cart } : { ...shop(q, 0.3), carry: true }, { ...spot(camp.node, 'load', 0.4), cart }, campSeat(0.8)); place = camp.name; }
-    else if (job === 'gardener') { for (let k = 0; k < 3; k++) work.push(beside(r.pick(road.slice(0, 14)), 'crouch', r.range(0.6, 1.2)), beside(r.pick(road.slice(0, 14)), 'look', 0.3)); place = '城外的小路'; }
-    else if (job === 'mason') { work.push(beside(r.pick(road.slice(0, 16)), 'hammer', 1), beside(r.pick(road.slice(0, 16)), 'look', 0.3), campSeat(0.8)); place = '城外的小路'; }
-    else if (job === 'child') { for (let k = 0; k < 5; k++) work.push({ ...beside(r.pick(road.slice(0, 5)), r.pick(['play', 'play', 'look', 'crouch'] as const), r.range(0.25, 0.6)), run: true }); place = '城門外'; }
+    else if (job === 'gardener') { for (let k = 0; k < 3; k++) work.push(beside(r.pick(road), 'crouch', r.range(0.6, 1.2)), beside(r.pick(road), 'look', 0.3)); place = '城外的小路'; }
+    else if (job === 'mason') { work.push(beside(r.pick(road), 'hammer', 1), beside(r.pick(road), 'look', 0.3), campSeat(0.8)); place = '城外的小路'; }
+    else if (job === 'child') { for (let k = 0; k < 5; k++) work.push({ ...beside(r.pick(road.slice(0, 9)), r.pick(['play', 'play', 'look', 'crouch'] as const), r.range(0.25, 0.6)), run: true }); place = '城門外'; }
     else { work.push(beside(r.pick(road), 'look', 0.4), campSeat(1.4), beside(r.pick(road), 'chat', 0.5), beside(camp.node, 'chop', 0.6), campSeat(1.1, 'drink')); place = camp.name; }
   }
   else switch (job) {
@@ -114,7 +116,7 @@ export function routine(city: City, nook: Nooks, c: Citizen, all: readonly Citiz
     case 'lampkeeper': for (const n of chapel) work.push(spot(n, r.next() < 0.5 ? 'pray' : 'sweep', r.range(1.2, 1.9))); place = '燈堂'; break;
     case 'mason': { const at = r.pick(by(nook.perches, node, 20)); for (const q of r.next() < 0.5 ? [at] : [at, by(nook.perches, node, 4, at.node)[3]!]) work.push(...(['hammer', 'look', 'hammer', 'load'] as const).slice(0, r.int(2, 4)).map((act) => ({ ...perch(q, act, act === 'look' ? 0.4 : r.range(0.7, 1.3)), face: [q.home.x, q.home.z] as P2 }))); work.push(perch(at, r.pick(['snack', 'chat', 'lean'] as const), 0.6)); } place = '城裡的石牆'; break;
     case 'child': { const yard = by(nook.yards, self, 2); for (let k = 0; k < 5; k++) work.push({ ...spot(k === 4 ? r.pick(roads(7)) : yard[k > 2 ? 1 : 0] ?? door, r.pick(['play', 'play', 'crouch', 'chat', 'listen'] as const), r.range(0.5, 1.1), r.range(0.7, 1.9)), run: true }); break; }
-    default: work.push(...ease(3)); if (r.next() < 0.5) work.push(spot(r.pick(chapel), 'pray', 0.8));
+    default: work.push(...ease(3)); if (walk(door).has('chapelN')) work.push(spot(r.pick(chapel), 'pray', 0.8));
   }
   // ---- 屋裡看得到的人：吃飯、看書、睡覺 ----
   const den = !keeper && c.home.room ? city.rooms.find((q) => q.id === c.home.room)! : null, order = den ? all.filter((o) => o.home === c.home).indexOf(c) : 0, chairs = den ? nook.seats.get(den.id)! : [], bedAt = den ? nook.beds.get(den.id) : undefined, chair = chairs.length ? chairs[order % chairs.length]! : null;
@@ -131,7 +133,7 @@ export function routine(city: City, nook: Nooks, c: Citizen, all: readonly Citiz
     const shut = r.range(18, 19.2); plans.push({ from: shut, tasks: own.length ? [{ ...perch(r.pick(own), r.pick(['stoop', 'lean', 'chat', 'snack'] as const), 0.8) }, { at: `t${keeper.id}`, act: 'sweep', time: 30, span: 0.6 }] : [rest] });
   } else {
     plans.push({ from: up, tasks: job === 'vendor' ? work : den ? [indoors('feast', 0.5), ...morning()] : morning() });
-    if (job !== 'vendor') plans.push({ from: start, tasks: work }, { from: noon, tasks: den && r.next() < 0.5 ? [indoors('feast', 1)] : noonish() }, { from: noon + 1.4, tasks: work });
+    if (job !== 'vendor') plans.push({ from: start, tasks: work }, ...(abroad ? [] : [{ from: noon, tasks: den && r.next() < 0.5 ? [indoors('feast', 1)] : noonish() }, { from: noon + 1.4, tasks: work }]));   // 出城的人在外面吃，不為了午飯走回來
     if (row >= 0 || (c === teacher && desks.length)) { const q = desks[Math.max(0, row)]!; plans.splice(-2, 0, { from: 8.8, sure: true, tasks: [row >= 0 ? { at: `t${school!.id}`, act: 'write', time: 60, span: 3, seat: [q.pos[0], q.pos[2]] } : { at: `t${school!.id}`, act: 'tell', time: 60, span: 3, face: center(school!) as P2 }] }); const keep = plans.at(-2)!; if (keep.from < 11.4) keep.from = 11.4; }
     const eve = Math.min(supper - 1.2, r.range(15.6, 17.4)); plans.push({ from: job === 'vendor' ? Math.max(17, eve) : eve, tasks: job === 'child' ? work : ease(3) });
   }
