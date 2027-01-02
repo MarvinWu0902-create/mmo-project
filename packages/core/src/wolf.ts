@@ -37,6 +37,18 @@ export class Wolf {
   slip = 0;
   private lunge = 6.4;
   scared = false;
+  /** 正衝著誰：0 是玩家，其他是同伴的編號。出手之後不會中途換人。 */
+  prey = 0;
+  /** 被誰惹火了還有多久；這次出手的編號；對玩家記了多少仇；多久後再想一次要追誰。 */
+  spite = 0; born = 0; grudge = 0; mull = 0;
+  /** 被引走、被砍、被擋住去路：改追這個人一陣子。已經撲出去、咬下去的收不回來。 */
+  turnOn(id: number, secs: number): void { if (this.state === 'leap' || (this.state === 'bite' && this.t > this.tell - 0.1)) return; this.prey = id; this.spite = secs; }
+  /** 露出空門引牠：繞著走的那一隻立刻衝上來咬。 */
+  provoke(): void { if (this.state === 'circle' || this.state === 'feint') this.to('close'); }
+  /** 衝出來了、還沒咬到：這時候迎面刺過去，牠收不住。 */
+  get reckless(): boolean { return this.state === 'close' || (this.state === 'bite' && this.t < this.tell); }
+  /** 遲疑一下再出手。 */
+  falter(secs: number): void { this.wait = Math.max(this.wait, 0) + secs; }
   private wait: number;
   private v: [number, number] = [0, 0];
   private push: [number, number] = [0, 0];
@@ -67,7 +79,7 @@ export class Wolf {
     return { a: at(-0.5, 0.74), b: at(0.34, 0.74), head: at(0.72, 0.98 + nod) };
   }
 
-  to(s: WolfState): void { this.state = s; this.t = 0; this.struck = false; if (s === 'leap') this.slip = 0; else this.air = 0; }
+  to(s: WolfState): void { if (s === 'crouch' || s === 'bite') this.born++; this.state = s; this.t = 0; this.struck = false; if (s === 'leap') this.slip = 0; else this.air = 0; }
 
   /** 失去平衡，露出破綻。 */
   reel(secs = 1.5): void { this.to('broken'); this.span = secs; }
