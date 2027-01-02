@@ -30,7 +30,7 @@ export interface TownMap {
 export type Weather = 'clear' | 'fog' | 'rain' | 'wind';
 export const WEATHERS: Weather[] = ['clear', 'fog', 'rain', 'wind'];
 export interface Stroll { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; gust?: boolean }
-export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired'; id?: string; at?: V3; on?: boolean }
+export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired' | 'weary'; id?: string; at?: V3; on?: boolean }
 
 const STEP = 0.42, R = 0.27, RAD = Math.PI / 180;
 
@@ -226,7 +226,7 @@ export class Resident {
   claim: [number, number] | null = null;
   /** 正在看玩家的程度，0 到 1。 */
   notice = 0;
-  private node: string; private index = -1; private plan = -1; private stuck = 0; private wait = 0; private aside = 0; private voice = 0;
+  private node: string; private index = -1; private plan = -1; private stuck = 0; private wait = 0; private aside = 0; private voice = 0; private crowd = 0;
 
   /** 走路時偏離路中央的距離，避免所有人走同一條線。 */
   private readonly lane: number;
@@ -357,7 +357,9 @@ export class Resident {
     const next = this.path[0];
     if (next) {
       const last = this.path.length === 1, gx = next[0] - this.pos[0], gz = next[1] - this.pos[2], g = Math.hypot(gx, gz);
-      if (g < (last ? 0.06 : 0.25)) { this.path.shift(); this.stuck = 0; if (!this.path.length) this.arrive(); return; }
+      // 兩個人要去同一個點：後到的站在旁邊就算到了，不會一直擠
+      this.crowd = last && !this.task.seat && g < 0.8 ? this.crowd + dt : 0;
+      if (g < (last ? 0.06 : 0.25) || this.crowd > 4) { this.crowd = 0; this.path.shift(); this.stuck = 0; if (!this.path.length) this.arrive(); return; }
       let want = this.life.speed * (this.task.run && (town.rain < 0.3 || this.task.act === 'shelter') ? 1.7 : 1) * (last ? clamp(g * 2.2, 0.35, 1) : 1);
       let a = Math.atan2(gx, gz);
       // 玩家擋在前面：先側身讓路，真的過不去就停下來
@@ -405,15 +407,22 @@ export interface Seat { id: string; pos: V3; yaw: number; h: number; by: string 
 export interface Door { id: string; pos: V3; mid: V3; yaw: number; w: number; max: number; open: boolean; k: number; hold: number }
 
 const chair = (s: Spot): Seat => ({ id: s.id!, pos: s.pos, yaw: s.yaw, h: s.h!, by: null });
+/** 一天有多長。以現實分鐘計：全天 42 分鐘，其中「凝」只占四分之一，走得比白天快。店家與作息都照時刻走，所以改這裡不影響他們的順序。 */
+export const DAY = { real: 42, night: 10.5, dusk: 19.8, dawn: 4.8, /** 第一次來的人，從早上開始。 */ first: 7.8 };
+/** 這個時刻，現實一分鐘等於遊戲幾小時。 */
+export const flow = (hour: number): number => (hour >= DAY.dusk || hour < DAY.dawn ? (24 - DAY.dusk + DAY.dawn) / DAY.night : (DAY.dusk - DAY.dawn) / (DAY.real - DAY.night));
+/** 可以存下來再接續的時刻與天氣。 */
+export interface Skies { hour: number; weather: Weather; /** 這種天氣還會持續幾小時。 */ left: number; rain: number; fog: number; wind: number; wet: number }
+
 export class Town {
   readonly ground: Ground;
   readonly rng: Rng;
-  hour = 16.6;
-  /** 現實一分鐘等於遊戲多少小時。正式設定一天兩小時，樣板加快到二十四分鐘。 */
+  hour = DAY.first;
+  /** 時間的快慢，1 為照 DAY 的長度走；測試用來停住或加快。 */
   pace = 1;
   weather: Weather = 'clear';
   rain = 0; fog = 0; wind = 0.25; wet = 0;
-  private next = 7;
+  private next = 5;
   lamp = false;
   readonly player = { ...rover([-0.4, 0, 8.6]), seat: null as number | null };
   /** 玩家是否在城牆外。 */
@@ -547,7 +556,9 @@ export class Town {
     p.pos = [s.pos[0], s.pos[1] - s.h, s.pos[2]];
     this.say('sit', s.id, s.pos);
   }
-  setWeather(w: Weather): void { this.weather = w; this.next = 3 + this.rng.next() * 3; this.say('weather', w); }
+  get skies(): Skies { return { hour: this.hour, weather: this.weather, left: this.next, rain: this.rain, fog: this.fog, wind: this.wind, wet: this.wet }; }
+  resume(m: Skies): void { this.hour = m.hour; this.weather = m.weather; this.next = m.left; this.rain = m.rain; this.fog = m.fog; this.wind = m.wind; this.wet = m.wet; this.lamp = m.hour >= 18 || m.hour < 6.2; }
+  setWeather(w: Weather): void { this.weather = w; this.next = 2 + this.rng.next() * 2.5; this.say('weather', w); }
 
   /** 時間跳動之後，讓所有人先走到該在的地方。 */
   settle(seconds: number): void {
@@ -560,11 +571,12 @@ export class Town {
     this.events = [];
     this.time += dt;
     const before = this.hour;
-    this.hour = (this.hour + (dt / 60) * this.pace) % 24;
+    const pass = (dt / 60) * this.pace * flow(this.hour);
+    this.hour = (this.hour + pass) % 24;
     if (before < 4 && this.hour >= 4) { this.day++; this.say('dawn'); }
     if (before < 18 && this.hour >= 18) this.light(true);
     if (before < 6.2 && this.hour >= 6.2) this.light(false);
-    this.next -= (dt / 60) * this.pace;
+    this.next -= pass;
     if (this.next < 0) this.setWeather(this.rng.pick(this.weather === 'clear' ? ['rain', 'fog', 'wind'] as Weather[] : ['clear', 'clear', this.weather === 'rain' ? 'fog' : 'rain'] as Weather[]));
     const ease = (v: number, to: number, s: number) => v + clamp(to - v, -dt / s, dt / s);
     this.storm = stormAt(this.day, this.hour); this.squall = this.outside && !isDeep(this.player.pos[0]) ? wetAt(this.storm, this.player.pos[0], this.player.pos[2]) : 0;

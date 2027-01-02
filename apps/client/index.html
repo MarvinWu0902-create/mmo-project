@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>恆木試玩</title>
 <meta name="claude:search" content="原創第一人稱遊戲《恆木》的試玩版。可以走進一座有五百名居民的城，逛商店、跑腿、和人說話，感受日夜與天氣；也能揮劍對抗一波波鬃尾狼。支援鍵盤滑鼠與手機觸控，畫面為手繪卡通風格。">
 <link rel="icon" href="data:,">
@@ -18,7 +18,8 @@
   <p id="call" aria-live="polite"></p>
   <div id="me"><span class="bar hp"><i id="hp"></i></span><span class="bar st"><i id="st"></i></span></div>
   <div id="arts"><span id="dawnIcon" class="art"><i></i><b>曦斬</b><small></small></span><span id="galeIcon" class="art"><i></i><b>橫嵐</b><small></small></span></div>
-  <p id="tally"></p>
+  <p id="tally"><span id="where"></span><span id="errand"></span></p>
+  <p id="cap"></p>
   <p id="found"></p>
   <div id="say" hidden><b id="who"></b><p id="words"></p></div>
   <button id="use" type="button" hidden></button>
@@ -34,8 +35,8 @@
   <div id="look"></div>
   <div id="pad"><i id="knob"></i></div>
   <div id="keys">
-    <button type="button" data-hold="gale">橫嵐</button>
-    <button type="button" data-hold="dawn">曦斬</button>
+    <button type="button" data-hold="gale">橫嵐<small>按住</small></button>
+    <button type="button" data-hold="dawn">曦斬<small>按住</small></button>
     <button type="button" data-hold="dodge">閃避</button>
     <button type="button" data-hold="block" class="big">格擋</button>
     <button type="button" id="strike" class="big">揮砍</button>
@@ -43,7 +44,7 @@
     <button type="button" data-hold="jump">跳</button>
   </div>
 </div>
-<div id="page" hidden><article><h2 id="pageTitle"></h2><div id="pageText"></div><button type="button" id="shut">闔上</button></article></div>
+<div id="page" hidden><article><header><h2 id="pageTitle"></h2><button type="button" id="shut">闔上</button></header><div id="pageMap"></div><div id="pageText"></div></article></div>
 <main id="menu">
   <div id="panel">
     <h1 id="title">恆木</h1>
