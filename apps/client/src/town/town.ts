@@ -571,7 +571,8 @@ export class TownView {
   blade(): void {
     // 剛被逼著拔劍時，手快按到的那一下不算收劍
     if (this.prowl.armed) { if (this.prowl.foes && this.prowl.out < 2.5) return; this.prowl.sheath(); return; }
-    if (!this.town.outside) { this.ui.note('城裡不拔劍。守衛的眼睛比劍快。'); this.social.manners.sword(); return; }
+    if (!this.town.outside && !this.prowl.armed) this.social.manners.sword();
+    if (!this.town.outside) { this.ui.note('城裡不拔劍。守衛的眼睛比劍快。'); return; }
     if (this.motion || this.chat) return;
     this.prowl.draw();
   }
@@ -814,7 +815,9 @@ export class TownView {
     this.mark('shop');
     if (!here && this.parcel?.room && this.parcel.to === id) { this.leave(`老闆不在。你把${this.parcel.item}放在櫃檯上，旁邊壓著說好的`); return; }
     if (!here) { this.ui.note(room.kind === 'home' ? '桌上留著一張字條：「去買東西，馬上回來。」' : '老闆不在，櫃檯上蓋著一塊布。白天再來。'); return; }
-    const c = this.who.get(keeper!.id)!; if (this.social.refuses(c)) return;
+    if (keeper) this.voice(keeper.id, keeper.pos);
+    const c = this.who.get(keeper!.id)!;
+    if (this.social.refuses(c)) return;
     this.purse.met[c.id] = (this.purse.met[c.id] ?? 0) + 1;
     const draw = (say: string): void => {
       const nodes: HTMLElement[] = [this.text(`${c.name}：「${say}」`), this.text(`身上有 ${this.purse.coins} 枚銅葉`, 'coins')];

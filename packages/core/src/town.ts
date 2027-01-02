@@ -594,9 +594,9 @@ export class Town {
     this.time += dt;
     const before = this.hour;
     this.hour = (this.hour + (dt / 60) * this.pace) % 24;
-    if (this.hour !== before && dt > 0) this.rate = ((this.hour - before + 24) % 24) / dt;
     if (before < 4 && this.hour >= 4) { this.day++; this.say('dawn'); }
     if (before < 18 && this.hour >= 18) this.light(true);
+    if (this.hour !== before && dt > 0) this.rate = ((this.hour - before + 24) % 24) / dt;
     if (before < 6.2 && this.hour >= 6.2) this.light(false);
     this.next -= (dt / 60) * this.pace;
     if (this.next < 0) this.setWeather(this.rng.pick(this.weather === 'clear' ? ['rain', 'fog', 'wind'] as Weather[] : ['clear', 'clear', this.weather === 'rain' ? 'fog' : 'rain'] as Weather[]));
