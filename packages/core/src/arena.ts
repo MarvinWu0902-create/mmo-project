@@ -213,7 +213,7 @@ export class Arena {
       m.step(dt, s, (word, data) => {
         if (word === 'kill') { this.events.push({ type: 'mate', by: m.id, word: 'hit', ...data }, { type: 'kill', by: m.id, ...data }); return; }
         if (word === 'call') { this.window = { kind: 'call', by: m.id, wolf: data!.id!, left: RELAY.call, span: RELAY.call }; this.events.push({ type: 'swap', by: m.id, word, ...data }); return; }
-        if (word === 'chop' && g) { const dead = g.hurt(data!.damage!, false) === 'dead'; if (dead) this.events.push({ type: 'boss', word: 'kneel', id: g.id, at: [...g.pos] }); }
+        if (word === 'chop' && g && g.hp > data!.damage! + 1) g.hurt(data!.damage!, false);   // 大傢伙的最後一擊一定是你的
         this.events.push({ type: 'mate', by: m.id, word, ...data });
       });
       part(m.pos, p.pos, 0.85, 1); for (const o of this.allies) if (o.id > m.id) part(m.pos, o.pos, 0.9, 0.5);
