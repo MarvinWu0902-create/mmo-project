@@ -71,15 +71,16 @@ export const quests: Quest[] = [
       { id: 'depth', do: 'search', at: 'place:town.well', hint: '拿繩子去水井比一比，看磨細的地方有多深。', say: [{ who: 'me', text: ['磨細的那一段，離水面還有一個人高。', '那裡打不到水。有人每次都故意停在那裡。'] }], next: 'night' },
       { id: 'night', do: 'wait', at: 'place:town.well', n: 20, when: { hour: [21, 3] }, hint: '凝時再來，在井邊站一會兒，別出聲。', say: [{ who: 'me', text: ['井裡有一個音，細得像指甲刮過杯口。附近的窗子在抖。', '一個漁夫提著陶杯走來，裝滿水，慢慢垂下去。', '聲音停了。他打了個呵欠，把繩子繫好。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: 'person:n50', hint: '那是運河邊的苔鹽。回去跟岩蜜怎麼說？', next: [
-        { id: 'tell', pick: '告訴她是苔鹽，井真的會響', to: null, say: [{ mood: 2, text: ['我就說我聽過！三十紋前我就說我聽過！', '那個苔鹽，平常連魚打噴嚏都要講給人聽。', '這件事他倒閉得緊。好，我也閉緊，只跟你一個人說。'] }], after: [{ k: 'bond', who: 'person:n50', n: 3 }, { k: 'talk', rumor: 'rumor:city.well-hum' }] },
+        { id: 'bring', pick: '什麼都不說，扶她一起去井邊聽', to: 'together' },
         { id: 'rope', pick: '只說那條繩子該換粗一點的', to: null, say: [{ mood: 1, text: ['換粗的？你一定看到什麼了。你看你的鼻子。', '好啦，我不問。我搓一條最粗的，掛兩紋都不會斷。'] }], after: [{ k: 'bond', who: 'person:n109', n: 3 }, { k: 'give', item: 'thing:tool.echo-cup', n: 1 }] } ] },
+      { id: 'together', do: 'listen', at: 'place:town.well', when: { hour: [21, 3] }, hint: '凝時扶著岩蜜，再到井邊去一次。', say: [{ mood: 3, text: ['噓。有了。就是這個音！', '三十紋前就是這個音！我媽說我耳朵進水！'] }, { who: 'person:n109', mood: 4, text: ['岩蜜婆婆？你小聲點，我差一格就吊好了。', '要不要換你拿繩子？手別抖。'] }], after: [{ k: 'bond', who: 'person:n50', n: 3 }, { k: 'talk', rumor: 'rumor:city.well-hum' }], next: null },
     ], after: [{ k: 'pay', n: 9 }] },
   { id: 'gate.standing-in-line', kind: 'quest', name: '幫爸爸排隊', who: 'person:n176', from: '石匠櫟遠欠了三家店的錢，跟孩子說去去就回，隔三天就從根門悄悄回城，躲在東牆邊做工，想湊夠了再進家門。四個城門各有一本簿子，從來沒有人把它們擺在一起看。', links: ['quest:gate.two-counts', 'person:azhen', 'rumor:city.four-ledgers'], when: { hour: [5, 14] },
     ask: ['那個，我沒有插隊。', '我在幫我爸爸排。他說他去一下就回來。', '你比較高。你幫我看，他到了沒有？'], why: '他已經想不太起來爸爸的臉，只記得那句「幫我排著」。', turn: '爸爸早就從另一個城門回來了。四個門，四本簿子，沒有人對過。', snag: 'missing', plight: 'child', drop: '沒關係，排隊我會。',
     beats: [
       { id: 'east', do: 'talk', at: 'person:n122', hint: '問問草原門的守衛栗鐘，菱澤的爸爸是哪一天出去的。', say: [{ who: 'person:n122', text: ['石匠櫟遠，揹一把水平尺。出去，有。回來，沒有。', '那個，我只有這一本。別的門，寫別的門的。'] }], next: 'north' },
       { id: 'north', do: 'go', at: 'place:town.rootgate', hint: '草原門的簿子上沒有他。走一趟根門。', next: 'book' },
-      { id: 'book', do: 'talk', at: 'person:n74', hint: '請根門的守衛椿蜜翻一翻她的簿子。', say: [{ who: 'person:n74', mood: 7, text: ['有。隔三天，從我們這邊進來的。', '他叫我不用特別去講。我以為，你們都知道。'] }], next: 'dad' },
+      { id: 'book', do: 'talk', at: 'person:n74', hint: '請根門的守衛椿蜜翻一翻她的簿子。', say: [{ who: 'person:n74', mood: 7, text: ['有。隔三天，從我們這邊進來的。', '他叫我不用特別去講。我以為，你們都知道。'] }, { who: 'me', need: [{ did: 'quest:gate.two-counts' }], text: ['阿榛那兩個對不起來的數字，說不定也少看了三本。'] }], next: 'dad' },
       { id: 'dad', do: 'talk', at: 'person:n439', hint: '櫟遠在城裡補牆。他看到你，就開始講天氣。', say: [{ who: 'person:n439', mood: 4, text: ['今天石頭很乾，乾得好！你要不要看我新砌的？', '……還在排？我以為他排到吃飯就回家了。', '我想說湊夠錢再進那扇門。門一天比一天重啊，朋友。'] }], next: 'face' },
       { id: 'face', do: 'choose', at: 'person:n439', hint: '他手上的灰一直拍不乾淨。', next: [
         { id: 'now', pick: '拉著他現在就去草原門', to: null, say: [{ who: 'person:n439', mood: 4, text: ['現在？我全身都是灰，他會認不得！'] }, { mood: 2, text: ['是爸爸。', '那個，後面的人可以往前了。我們排到了。'] }], after: [{ k: 'bond', who: 'person:n176', n: 3 }] },
