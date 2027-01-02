@@ -1,4 +1,5 @@
 import { clamp, type V3 } from './vec.ts';
+import { inOld, oldFloor, oldGap } from './old.ts';
 import { inSpire, shaftGap, spireFloor } from './spire.ts';
 import { noise, type Shape } from './wild.ts';
 
@@ -39,7 +40,7 @@ export const OLD_LAMPS: { id: string; x: number; z: number; name: string }[] = [
 export const PITH_GATE = { x: 1500, z: -148, yaw: 0 };
 
 export function floorAt(x: number, z: number): number {
-  if (inSpire(x)) return spireFloor(x, z);
+  if (inSpire(x)) return spireFloor(x, z); if (inOld(x)) return oldFloor(x, z);
   const u = x - DEEP.x, v = z - DEEP.z, rr = Math.hypot(u, v), l = Math.hypot(x - DEEP.lake.x, z - DEEP.lake.z);
   let h = 7 + 5 * noise(x / 38, z / 38) + 2.2 * noise(x / 13 + 4, z / 13) + 0.5 * noise(x / 4, z / 4);
   // 東邊高一層，崖下是湖
@@ -53,7 +54,7 @@ export function floorAt(x: number, z: number): number {
 }
 export const roofAt = (x: number, z: number): number => 84 + 9 * noise(x / 30 + 50, z / 30) + 5 * noise(x / 11, z / 11 + 20) - 30 * mix(DEEP.r - 70, DEEP.r, Math.hypot(x - DEEP.x, z - DEEP.z));
 /** 到穹頂與井壁的距離。 */
-export function roofGap(x: number, y: number, z: number): number { if (inSpire(x)) return shaftGap(x, y, z); let d = (roofAt(x, z) - y) * 0.85; for (const q of WELLS) d = Math.max(d, SHAFT.r - Math.hypot(x - q.u, z - q.w)); return d; }
+export function roofGap(x: number, y: number, z: number): number { if (inSpire(x)) return shaftGap(x, y, z); if (inOld(x)) return oldGap(x, y, z); let d = (roofAt(x, z) - y) * 0.85; for (const q of WELLS) d = Math.max(d, SHAFT.r - Math.hypot(x - q.u, z - q.w)); return d; }
 /** 地面上的井口：把地形往下挖。 */
 export function dig(x: number, z: number, h: number): number { for (const q of WELLS) { const d = Math.hypot(q.x - x, q.z - z); if (d > 15) continue; h += (q.y - h) * (1 - mix(8, 15, d)); if (d < SHAFT.r + 0.6) h -= 62 * (1 - mix(SHAFT.r - 0.1, SHAFT.r + 0.6, d)); } return h; }
 /** 掉得夠深或升得夠高，就換到另一邊。回傳移動量。 */

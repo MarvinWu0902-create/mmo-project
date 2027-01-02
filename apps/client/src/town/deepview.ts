@@ -103,7 +103,7 @@ export class DeepView {
   get glow(): number { return this.lit.reduce((a, b) => a + b, 0) / 5; }
 
   update(dt: number, eye: THREE.Vector3, ids: ReadonlySet<string>): void {
-    this.t += dt; const deep = isDeep(eye.x); this.root.visible = deep; this.mouths.visible = !deep;
+    this.t += dt; const deep = isDeep(eye.x); this.root.visible = deep && eye.x < 2000; this.mouths.visible = !deep;
     if (!deep) { for (const [i, g] of this.mouths.children.entries()) { const q = WELLS[i]!; g.visible = Math.hypot(q.x - eye.x, q.z - eye.z) < (this.low ? 160 : 300); } return; }
     OLD_LAMPS.forEach((l, i) => { const want = ids.has(l.id) ? 1 : 0; this.lit[i]! += Math.sign(want - this.lit[i]!) * Math.min(Math.abs(want - this.lit[i]!), dt * 0.45); const k = this.lit[i]!, f = this.flames[i]!; f.visible = k > 0.01; f.scale.set((0.9 + 0.1 * Math.sin(this.t * 9 + i * 2)) * k, k, (0.9 + 0.1 * Math.cos(this.t * 8 + i)) * k); this.slots[i]!.visible = k > 0.5; });
     if (this.lit.every((v) => v > 0.98)) this.open = Math.min(1, this.open + dt * 0.14);

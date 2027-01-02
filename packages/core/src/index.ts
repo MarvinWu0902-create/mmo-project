@@ -18,6 +18,7 @@ export * from './wild.ts';
 export * from './deep.ts';
 export * from './spire.ts';
 export * from './warden.ts';
+export * from './old.ts';
 export * from './roam.ts';
 export * from './prowl.ts';
 export * from './happen.ts';
