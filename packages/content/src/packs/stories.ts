@@ -18,7 +18,7 @@ export const stories: Story[] = [
       { id: 'song', do: 'talk', at: 'person:heling', chapter: 2, hint: '問禾鈴那首歌的後面是什麼。先別說你聽到了。', say: [{ mood: 0, text: ['後面？沒有後面。奶奶教我媽，我媽少記一句。', '我小時候亂接過，接「換橘子喝」。被打。', '你今天怎麼問東問西的？'] }], next: 'hum' },
       // 四　嘴裡有湯味的人
       { id: 'hum', do: 'listen', at: { near: 'place:lane.wheat', r: 40 }, when: { hour: [6, 18] }, chapter: 3, hint: '夜裡的腳步往麥香區去了。白天去麥香街走走，聽聽看誰在哼歌。', say: [{ who: 'me', text: ['麥子的聲音裡夾著一點調子。', '哼到那一句，又接下去了。哼的人好像不知道自己在哼。'] }], next: 'mouth' },
-      { id: 'mouth', do: 'talk', at: 'person:n209', when: { hour: [6, 21] }, chapter: 3, hint: '哼歌的是住在麥香區的登環者栗穗。', say: [{ who: 'person:n209', mood: 0, text: ['你也是那天在廣場醒來的嗎？', '我每天早上嘴裡都有湯的味道。我以為大家都這樣。', '名字是攤販幫我湊的。我只記得後面那個「穗」。'] }], next: 'leaf' },
+      { id: 'mouth', do: 'talk', at: 'person:n209', when: { hour: [6, 21] }, chapter: 3, hint: '哼歌的是住在麥香區的登環者栗穗。', say: [{ who: 'person:n209', mood: 0, text: ['你也是那天早上躺在地上的嗎？', '我每天早上嘴裡都有湯的味道。我以為大家都這樣。', '名字是攤販幫我湊的。我只記得後面那個「穗」。'] }], next: 'leaf' },
       // 五　太鹹了
       { id: 'leaf', do: 'make', what: 'thing:food.hesui-leaf', chapter: 4, hint: '禾穗有一味醃葉，餘燈很久沒有端出來了。燈堂坡的棉灰藏著做法。先混熟，學會了，做一碟。', say: [{ who: 'me', text: ['棉灰說的每一步你都照做了。', '嚐了一片。酸，鹹，葉梗有點硬。好像少了什麼。'] }], next: 'taste' },
       { id: 'taste', do: 'give', what: 'thing:food.hesui-leaf', at: 'person:n209', when: { hour: [6, 21] }, chapter: 4, hint: '帶去給栗穗嚐嚐看。什麼都別說，看栗穗怎麼吃。', say: [{ who: 'person:n209', mood: 3, text: ['太鹹了。葉子要先燙過，鹽留一半，起缸那天再放。', '梗要斜著切，老人家才咬得動。', '……我沒有做過這個。我怎麼會知道？'] }], next: 'bowl' },
