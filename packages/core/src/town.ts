@@ -260,8 +260,13 @@ export class Resident {
   answer(at: [number, number], face: [number, number], time: number): void { if (!this.away) return; this.task = { at: this.node, act: 'chat', time, face }; this.act = 'chat'; this.t = 0; this.yaw = Math.atan2(face[0] - at[0], face[1] - at[1]); this.pos = [at[0], this.town.ground.height(at[0], at[1], this.pos[1] + 0.3), at[1]]; }
   /** 退回屋裡。 */
   retire(): void { const [x, z] = this.town.ground.map.nodes[this.node]!; this.task = { at: this.node, act: 'home', time: 200 }; this.act = 'home'; this.pos = [x, this.town.ground.height(x, z, this.pos[1] + 0.3), z]; this.path = []; this.talking = this.asked = 0; }
-  /** 被驚動：放下手邊的事，面對玩家站一會兒。 */
-  rouse(time: number, act: Doing = 'look'): void { if (this.cast || this.away || this.path.length) return; if (this.seat !== null) return; this.task = { ...this.task, act, time: this.t + time, span: 0 }; this.act = act; }
+  /** 被撞得退開一步。 */
+  shove(dx: number, dz: number): void { if (this.seat !== null || this.cast || this.away) return; const [x, z] = this.town.ground.push(this.pos[0] + dx, this.pos[2] + dz, this.pos[1], 1.5, 0.22); this.pos = [x, this.town.ground.height(x, z, this.pos[1]), z]; }
+  /** 半夜被吵醒：下床，或從樓上下來看看。 */
+  wake(node: string, at: [number, number], time: number): void {
+    if (this.cast || this.path.length) return; const p: [number, number] = this.away ? at : [this.pos[0], this.pos[2]]; this.node = node; this.from = []; this.task = { at: node, act: 'look', time, stand: [at] }; this.act = 'look'; this.t = 0;
+    this.pos = [p[0], this.town.ground.height(p[0], p[1], this.pos[1] + 0.3), p[1]]; this.path = Math.hypot(p[0] - at[0], p[1] - at[1]) > 0.1 ? [at] : []; if (this.path.length) this.act = 'walk';
+  }
   cast: { goal: [number, number]; act: Doing; face: [number, number] | null; pace: number; /** 在馱山獸身上的位置。 */ ride?: [number, number] } | null = null;
   borrow(at: [number, number], act: Doing, face: [number, number]): void {
     this.part(); if (this.seat !== null) { const s = this.town.seats[this.seat]!; if (s.by === this.id) s.by = null; this.seat = null; }
