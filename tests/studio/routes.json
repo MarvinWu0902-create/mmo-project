@@ -1,0 +1,34 @@
+{
+  "A": {
+    "title": "新存檔前 5 分鐘",
+    "segments": [{ "name": "走出最近的城門", "bot": "newcomer", "seconds": 300, "curious": 6, "shots": [2, 30, 90, 150, 210, 300], "best": [2, 150] }]
+  },
+  "B": {
+    "title": "四個城門各朝外直走 3 分鐘",
+    "segments": [
+      { "name": "草原門", "gate": 0, "hour": 10, "weather": "clear", "bot": "straight", "seconds": 180, "shots": [5, 90, 180], "best": [90] },
+      { "name": "根門", "gate": 1, "hour": 10, "weather": "clear", "bot": "straight", "seconds": 180, "shots": [5, 90, 180], "best": [90] },
+      { "name": "水門", "gate": 2, "hour": 10, "weather": "clear", "bot": "straight", "seconds": 180, "shots": [5, 90, 180], "best": [90] },
+      { "name": "林門", "gate": 3, "hour": 10, "weather": "clear", "bot": "straight", "seconds": 180, "shots": [5, 90, 180], "best": [90] }
+    ]
+  },
+  "C": {
+    "title": "五個野外座標各轉一圈",
+    "segments": [
+      { "name": "草原 300,60", "at": [300, 60], "hour": 8, "weather": "clear", "bot": "turn", "seconds": 16 },
+      { "name": "密林 -200,90", "at": [-200, 90], "hour": 11, "weather": "fog", "bot": "turn", "seconds": 16 },
+      { "name": "沼澤 90,300", "at": [90, 300], "hour": 17.5, "weather": "clear", "bot": "turn", "seconds": 16 },
+      { "name": "高地 440,-40", "at": [440, -40], "hour": 13, "weather": "wind", "bot": "turn", "seconds": 16 },
+      { "name": "舊環 -60,-250", "at": [-60, -250], "hour": 21, "weather": "clear", "bot": "turn", "seconds": 16 }
+    ]
+  },
+  "D": {
+    "title": "對一窩狼做 10 次揮砍",
+    "segments": [{ "name": "moss 狼窩", "den": "moss", "from": 60, "hour": 10, "weather": "clear", "bot": "fight", "actions": 10, "seconds": 150, "shots": [1], "best": ["fight"] }]
+  },
+  "E": {
+    "title": "存檔、重新載入、比對",
+    "segments": [{ "name": "存檔前", "gate": 0, "hour": 10, "weather": "clear", "bot": "keepsake", "seconds": 45, "shots": [45] }],
+    "reload": true
+  }
+}
