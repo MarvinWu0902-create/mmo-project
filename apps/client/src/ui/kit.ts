@@ -68,9 +68,9 @@ export function hover(e: HTMLElement, make: () => HTMLElement): void {
   e.addEventListener('pointerenter', () => show(300)); e.addEventListener('focus', () => { if (e.matches(':focus-visible')) show(300); }); for (const k of ['pointerleave', 'blur', 'pointerdown']) e.addEventListener(k, hideCard);
 }
 /** 一樣東西的說明卡。 */
-export function about(c: Ctx, i: daily.Item, more: Kid[] = []): HTMLElement {
-  const b = c.port!.book, g = gear(b, i), t = thing(b, i), v = c.port!.view(), left = g && Object.values(v.worn).find((q) => q?.gear === i)?.left;
-  return h('div.about', null, h('header', null, pic(b, i), h('div', null, h('b', null, name(b, i)), h('small', null, g ? `${{ blade: '劍', coat: '衣', hands: '手', feet: '腳', wing: '葉翼', charm: '佩件' }[g.slot]}．${TRIM[g.look.trim]}${left === undefined ? '' : `．${worn(left / g.wear)}`}` : sortOf(b, i)))),
+export function about(c: Ctx, i: daily.Item, more: Kid[] = [], /** 架上全新的，不是身上那一件。 */ fresh = false): HTMLElement {
+  const b = c.port!.book, g = gear(b, i), t = thing(b, i), v = c.port!.view(), left = g && !fresh && Object.values(v.worn).find((q) => q?.gear === i)?.left;
+  return h('div.about', null, h('header', null, pic(b, i), h('div', null, h('b', null, name(b, i)), h('small', null, g ? `${{ blade: '劍', coat: '衣', hands: '手', feet: '腳', wing: '葉翼', charm: '佩件' }[g.slot]}．${TRIM[g.look.trim]}${!left ? left === 0 ? `．${worn(0)}` : '' : `．${worn(left / g.wear)}`}` : sortOf(b, i)))),
     h('p', null, g?.say ?? t?.say), (g ?? t)?.from && h('p.soft', null, (g ?? t)!.from), ...(g ? [...feel(g.feel), g.quirk && QUIRK[g.quirk]] : uses(c, i)).map((q) => q && h('p.use', null, q)), ...more);
 }
 /** 一格。做工畫在邊上，不用發光的框。 */

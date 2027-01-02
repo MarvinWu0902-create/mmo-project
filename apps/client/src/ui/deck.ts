@@ -9,7 +9,7 @@ import { arts, bag, folk, legends, prefs, quests, self, trade } from './pages.ts
 
 interface Page { title: string; pic(): SVGSVGElement; /** 幾圈年輪、哪一棵樹。 */ rings: [number, number]; /** 寬高，以字級為單位。 */ size: [number, number]; /** 預設位置 0–1。 */ at: [number, number]; draw(c: Ctx): HTMLElement[] }
 const PAGES: Record<PageId, Page> = {
-  self: { title: '角色與裝備', pic: () => icon('coat', 176), rings: [6, 3], size: [44, 37], at: [0.06, 0.5], draw: self }, bag: { title: '行囊', pic: () => icon('bag', 26), rings: [4, 11], size: [50, 37], at: [0.96, 0.5], draw: bag },
+  self: { title: '角色與裝備', pic: () => icon('coat', 176), rings: [6, 3], size: [44, 34], at: [0.06, 0.5], draw: self }, bag: { title: '行囊', pic: () => icon('bag', 26), rings: [4, 11], size: [50, 34], at: [0.96, 0.5], draw: bag },
   arts: { title: '劍技', pic: () => icon('blade', 200), rings: [8, 5], size: [66, 38], at: [0.5, 0.45], draw: arts }, quests: { title: '委託', pic: () => icon('letter', 8), rings: [5, 17], size: [56, 38], at: [0.3, 0.5], draw: quests },
   legends: { title: '傳說手記', pic: () => icon('book', 8), rings: [9, 23], size: [66, 39], at: [0.5, 0.5], draw: legends }, folk: { title: '同伴與組織', pic: () => mark('folk', 176), rings: [7, 31], size: [56, 38], at: [0.6, 0.5], draw: folk },
   trade: { title: '價目與工作檯', pic: () => mark('scale', 36), rings: [5, 41], size: [68, 39], at: [0.5, 0.5], draw: trade }, prefs: { title: '按鍵與設定', pic: () => mark('prefs', 176), rings: [3, 47], size: [52, 39], at: [0.5, 0.5], draw: prefs },
