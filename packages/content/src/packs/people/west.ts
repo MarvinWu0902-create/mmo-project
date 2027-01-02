@@ -166,7 +166,7 @@ export const people: Person[] = [
       close: [{ mood: 6, text: ['慢著。領子。', '翻好了。這裡不准站，擋光。出去，早點回來。'] }, { mood: 7, text: ['他來了。從門進來的。揹著那個東西。', '我拉了三下。第三下，他說會痛。我說痛才對。'], need: [{ did: 'quest:wheat.outgrown-coat', pick: 'name' }] }, { mood: 0, text: ['門外那件，第二天就不見了。', '被偷了。偷得很合身。別去追。'], need: [{ did: 'quest:wheat.outgrown-coat', pick: 'hook' }] }, { mood: 6, text: ['這件上一紋的。你穿，肩膀剛好？', '袖子長一指，捲起來。線頭沒剪，過來。好了，快走。'], need: [{ wears: 'gear:wear.outgrown-coat' }] }, { mood: 4, text: ['鶴的那副你也敢揹。哪邊是左？', '對。那你飛低一點。三樓就好。二樓更好。'], need: [{ wears: 'gear:wear.crane-wing' }] }],
       night: [{ mood: 6, text: ['凝了不准飛。看不到繩子，也看不到我。'] }, { mood: 0, text: ['門框別靠。上面有記號。', '老房子自己裂的。裂得很整齊，怎樣。'] }],
       rain: [{ mood: 6, text: ['濕的翼重三成。今天用走的。聽到沒有。'] }, { mood: 6, text: ['膠乾不了，我不賣。要飛，等雨停。等不了，坐著等。'] }],
-      secret: [{ mood: 7, text: ['那孩子左邊收得慢，撞過一次鐘樓。是我弄的。', '他半夜來劃線，翼靠在牆邊。我鬆了三針，想讓他飛低一點。', '你凝的時候去對面屋簷站著。看他左手抬不抬得高。'], need: [{ not: { did: 'quest:wheat.outgrown-coat' } }] }, { mood: 0, text: ['杉籃那個師妹來過。買了一副素葉，沒講幾句。', '她問我，有沒有人做得出沒有名字的顏色。', '我沒告訴杉籃。她會問我怎麼不留人。我留了。留不住。'] }],
+      secret: [{ mood: 7, text: ['最上面那道線歪了。你別問。', '你要是睡不著，凝的時候去對面屋簷站著。看完不用告訴我。'], need: [{ not: { did: 'quest:wheat.outgrown-coat' } }] }, { mood: 7, text: ['那孩子左邊收得慢，撞過一次鐘樓。是我弄的。', '他半夜來劃線，翼靠在牆邊。我鬆了三針，想讓他飛低一點。', '他到現在還說是自己飛得爛。我沒有糾正他。'], need: [{ did: 'quest:wheat.outgrown-coat' }] }, { mood: 0, text: ['杉籃那個師妹來過。買了一副素葉，沒講幾句。', '她問我，有沒有人做得出沒有名字的顏色。', '我沒告訴杉籃。她會問我怎麼不留人。我留了。留不住。'] }],
     } },
   { id: 'west.quarrel-score', body: 'n15', name: '櫟火', job: 'baker', want: '弟弟先道歉，一次就好。', hides: '那扇爐門真的是他自己踢壞的。', knows: ['quest:wheat.two-pies', 'nook:wheat.low-wall', 'thing:food.eye-biscuit', 'person:west.smells-rain'], from: '早起的爐子的主人，把吵架當運動，還會報比數。他說兄弟鬧翻是因為一扇爐門，楓舟說是為了一隻貓，兩件事發生在同一個早上。', links: ['place:b431', 'person:west.smells-rain'],
     lines: {
@@ -193,7 +193,7 @@ export const people: Person[] = [
       close: [{ mood: 1, text: ['掃把給你，我歇一下。你掃地不揚灰，很好。', '會掃地的人，揮劍都不會太重。'] }, { mood: 0, text: ['割下來那把麥子掛在門口，鳥來吃，我沒有趕。', '昨天我睡了一整晚。醒來嚇一跳，還以為天沒有流。'], need: [{ did: 'quest:wheat.bowing-wheat', pick: 'cut' }] }, { mood: 1, text: ['棉丘的牌子寫「借過」，孩子們真的都繞路走。', '我還是睡不著。可是躺著聽地底下過去，也不壞。'], need: [{ did: 'quest:wheat.bowing-wheat', pick: 'leave' }] }, { mood: 7, text: ['那把彎的，你佩著啊。揮的時候，會不會有一點草味？', '它認得路，會往回彈。種田的東西，都想回家。'], need: [{ wears: 'gear:blades.wheat-hook' }] }],
       night: [{ mood: 0, text: ['你也睡不著？掃把還有一支。'] }, { mood: 7, text: ['夜裡躺在地上，地會走路。一步，很久，再一步。', '我起先以為是心跳。數了數，太慢了。'] }],
       rain: [{ mood: 0, text: ['雨天的鐵屑會黏成餅。壓一壓，留著，晴天再拆。'] }, { mood: 1, text: ['門口踏板翹著，你踩右邊。左邊我留給雨走。'] }],
-      secret: [{ mood: 7, text: ['那塊田，麥子每晚都低頭，朝北。棉丘以為被什麼看上了。', '你凝的時候去水門外，鞋脫掉，站著。腳底會跟你講。', '然後你來教我，那把鐮刀我是該賣，還是該還。'], need: [{ not: { did: 'quest:wheat.bowing-wheat' } }] }, { mood: 0, text: ['借殼甲我做了很多副，每副都少一片。', '沒有人發現。我也一直等，有沒有人來問我少了哪一片。'] }],
+      secret: [{ mood: 7, text: ['那塊田，麥子每晚都低頭，朝北。棉丘以為被什麼看上了。', '你凝的時候去水門外，它往哪邊倒，你就往哪邊走。走到底。', '然後你來教我，那把鐮刀我是該賣，還是該還。'], need: [{ not: { did: 'quest:wheat.bowing-wheat' } }] }, { mood: 0, text: ['借殼甲我做了很多副，每副都少一片。', '沒有人發現。我也一直等，有沒有人來問我少了哪一片。'] }],
     } },
   { id: 'west.not-asking', body: 'n48', name: '露安', job: 'child', want: '爸爸半夜回來的時候，把他吵醒。', hides: '牆上陶芽畫的那張大頭，他其實覺得很像。', knows: ['quest:wheat.loud-board', 'quest:plaza.nails-for-candy', 'nook:city.nailed-door', 'person:n340', 'person:n377'], from: '口袋裡永遠有鐵釘的孩子，先說「沒有」，再把有的拿出來。大人問他什麼，他都答另一題。', links: ['place:lane.barn', 'thing:food.rind-candy'],
     lines: {

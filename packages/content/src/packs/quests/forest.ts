@@ -115,8 +115,8 @@ export const quests: Quest[] = [
       { id: 'hole', do: 'search', at: { near: 'place:town.forestgate', r: 60 }, hint: '往母根那邊找，翻蕨葉，看樹洞。', say: [{ who: 'me', text: ['樹洞裡有坐墊、半塊餅、一本畫到一半的本子。', '畫的都是木線找人的背影，二十幾張。'] }], next: 'shoes' },
       { id: 'shoes', do: 'choose', at: { near: 'place:town.forestgate', r: 60 }, hint: '頭頂的樹枝上有一雙鞋，晃啊晃的。', next: [
         { id: 'yield', pick: '大聲喊：「認輸！你贏了！」', to: null, say: [{ who: 'person:n108', text: ['……真的？是你們找不到喔？', '那明天換我找。我會找很久很久。'] }], after: [{ k: 'bond', who: 'person:n108', n: 2 }, { k: 'bond', who: 'person:n60', n: 1 }] },
-        { id: 'play', pick: '假裝沒看到，繼續找', to: 'more' } ] },
-      { id: 'more', do: 'wait', at: { near: 'place:town.forestgate', r: 60 }, n: 6, hint: '跟木線再找一會兒。別抬頭。', say: [{ who: 'me', text: ['你們翻了三叢草，從那棵樹底下經過四次。', '鞋子越晃越高興。點燈的時候，他自己跳下來了。'] }], after: [{ k: 'bond', who: 'person:n108', n: 4 }, { k: 'give', item: 'thing:eggs', n: 1 }], next: null },
+        { id: 'play', pick: '找個地方你也躲起來，換他來找', to: 'more' } ] },
+      { id: 'more', do: 'wait', at: { near: 'place:town.forestgate', r: 60 }, n: 6, hint: '鑽進那個樹洞，坐上他的坐墊，別出聲。', say: [{ who: 'person:n108', mood: 2, text: ['那是我的洞！你怎麼可以用我的洞！', '好，換我找！你再躲一次！躲難一點！'] }, { mood: 5, text: ['我數了四百，結果變成兩個都不見。', '你是來陪我找的。你怎麼也躲起來了。'] }], after: [{ k: 'bond', who: 'person:n108', n: 4 }, { k: 'bond', who: 'person:n60', n: -2 }, { k: 'give', item: 'thing:eggs', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 3 }] },
   { id: 'forest.gathered-down', kind: 'quest', name: '撿來的絨', who: 'person:n13', from: '苔窩的母狼把換下來的底絨留給還沒睜眼的小狼當被子。栗根以為那是沒人要的。', links: ['quest:meadow.seven-snares', 'recipe:smith.wolf-lining', 'gear:charms.husk-pouch'],
     ask: ['落葉巷下個輪月要多一個孩子，我想縫件小襖。', '狼窩口有換下來的底絨，等牠們出門再去撿，別動劍喔。'], why: '她自己的孩子小時候沒有穿暖，她一直記著。', turn: '那堆絨底下睡著一隻小狼。', snag: 'foe', plight: 'hopeful', board: 'place:b365', drop: '不勉強。我拿舊棉襖拆一拆也行。',
@@ -137,9 +137,9 @@ export const quests: Quest[] = [
       { id: 'beat', do: 'listen', at: 'place:forest.long-tube', when: { weather: ['rain'] }, hint: '走到最長的那個筒子旁邊聽。', say: [{ who: 'me', text: ['咚、咚、答。停一下。咚、咚、答。', '「答」那一下特別準。雨沒有那麼準。'] }], next: 'clap' },
       { id: 'clap', do: 'try', how: 'clap', at: 'place:forest.long-tube', hint: '拍三下手。', say: [{ who: 'me', text: ['筒子的另一頭回了三下，又多送一下。', '你從筒口看過去，那邊露出半頂濕透的帽子。是豆根。'] }], next: 'do' },
       { id: 'do', do: 'choose', at: 'place:forest.long-tube', hint: '她還沒看到你。南邊，露蜜也開始拍了。', next: [
-        { id: 'join', pick: '不說破，站在中間替她們補上空的那一拍', to: null, say: [{ who: 'me', text: ['左邊拍，你拍，右邊拍。', '雨停的時候，兩頭同時喊了一聲好，又同時安靜下來。'] }], after: [{ k: 'bond', who: 'person:n225', n: 2 }, { k: 'bond', who: 'person:n276', n: 1 }, { k: 'talk', rumor: 'rumor:wild.rain-tubes' }] },
+        { id: 'join', pick: '站在中間，替兩頭補上空的那一拍', to: null, say: [{ who: 'me', text: ['左邊拍，你拍，右邊拍。', '雨停的時候，兩頭同時喊了一聲好，又同時安靜下來。'] }], after: [{ k: 'bond', who: 'person:n225', n: 2 }, { k: 'bond', who: 'person:n276', n: 1 }, { k: 'talk', rumor: 'rumor:wild.rain-tubes' }] },
         { id: 'meet', pick: '穿過筒子，把豆根帶過來', to: 'both' } ] },
-      { id: 'both', do: 'talk', at: 'person:n276', hint: '把豆根推到露蜜面前。', say: [{ mood: 3, text: ['豆根？你笑我作夢，自己跑來拍？', '那你多送的那一下是什麼意思！', '……再拍一次。快點，雨要停了！'] }], after: [{ k: 'bond', who: 'person:n276', n: 3 }, { k: 'title', id: 'title:orders.rain-clapper' }], next: null },
+      { id: 'both', do: 'talk', at: 'person:n276', hint: '把豆根推到露蜜面前。', say: [{ mood: 3, text: ['豆根？你笑我作夢，自己跑來拍？', '再拍一次！快點，雨要停了！'] }, { who: 'person:n225', mood: 6, text: ['誰要你拉我過來的。', '我一個人拍得好好的。現在只要下雨，她就來敲我的帳篷。'] }], after: [{ k: 'bond', who: 'person:n276', n: 3 }, { k: 'bond', who: 'person:n225', n: -2 }, { k: 'title', id: 'title:orders.rain-clapper' }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
 ];
 
