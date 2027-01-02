@@ -143,17 +143,17 @@ interface Den { w: Hollow; root: THREE.Group; job: Generator<void, Carved> | nul
 export class HollowView implements Part {
   readonly root = new THREE.Group();
   readonly dens: Den[] = HOLLOWS.map((w) => ({ w, root: new THREE.Group(), job: null, got: null, flow: null, puff: null, beam: null, loop: null, asked: false }));
-  private readonly rocks = new Map<HollowId, THREE.Material>(); private readonly stuff = furnishing();
+  private readonly rocks = new Map<HollowId, THREE.Material>(); private readonly stuff = new Map<HollowId, THREE.Material>();
   /** 眼睛所在的地方有多少天光；身在哪個洞。 */
   light = 1; inside: Hollow | null = null;
   private drip = 2; private puffed = -1;
   constructor(parent: THREE.Object3D, private readonly low: boolean) { parent.add(this.root); for (const d of this.dens) { d.root.visible = false; this.root.add(d.root); } }
   private away(w: Hollow, p: THREE.Vector3): number { return Math.min(...w.mouths.map((m) => Math.hypot(m.x - p.x, m.z - p.z, (m.y - p.y) * 0.5))); }
   private dig(d: Den, all: boolean): void {
-    const L = LOOK[d.w.id]; d.job ??= carve(d.w, this.low ? 0.85 : 0.6, L.embers, L.paint, tint); const t0 = performance.now(); let r = d.job.next(); while (!r.done && (all || performance.now() - t0 < (this.low ? 3.5 : 5))) r = d.job.next(); if (!r.done) return;
-    d.job = null; d.got = r.value; if (!this.rocks.has(d.w.id)) this.rocks.set(d.w.id, grotto(d.w.id)); const rock = new THREE.Mesh(r.value.geo, this.rocks.get(d.w.id)!); rock.name = `rock-${d.w.id}`; d.root.add(rock);
+    const L = LOOK[d.w.id]; d.job ??= carve(d.w, this.low ? 0.85 : 0.6, L.embers, L.paint, tint, d.w.id === 'tooth' ? 5.2 : 8.5); const t0 = performance.now(); let r = d.job.next(); while (!r.done && (all || performance.now() - t0 < (this.low ? 3.5 : 5))) r = d.job.next(); if (!r.done) return;
+    d.job = null; d.got = r.value; if (!this.rocks.has(d.w.id)) { this.rocks.set(d.w.id, grotto(d.w.id)); this.stuff.set(d.w.id, furnishing(d.w.id)); } const rock = new THREE.Mesh(r.value.geo, this.rocks.get(d.w.id)!); rock.name = `rock-${d.w.id}`; d.root.add(rock);
     const m = new Mason(new Rng(d.w.id.length * 31 + 7), true); DRESS[d.w.id](m);
-    const toon = m.geometry('toon'), lamp = m.geometry('glow'); if (toon) { const p = toon.getAttribute('position'), n = toon.getAttribute('normal'), day = new Float32Array(p.count * 2), lit = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = y > wild(x, z) - 0.3; day.set([q ? 1 : r.value.day(x, y + 0.5, z), q ? 1 : 0], i * 2); lit.set(glow(L.embers, x, y, z, n.getX(i), n.getY(i), n.getZ(i)), i * 3); } toon.setAttribute('day', new THREE.BufferAttribute(day, 2)); toon.setAttribute('lit', new THREE.BufferAttribute(lit, 3)); toon.computeBoundingSphere(); const o = new THREE.Mesh(toon, this.stuff); o.name = `dress-${d.w.id}`; d.root.add(o); }
+    const toon = m.geometry('toon'), lamp = m.geometry('glow'); if (toon) { const p = toon.getAttribute('position'), n = toon.getAttribute('normal'), day = new Float32Array(p.count * 2), lit = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = y > wild(x, z) - 0.3; day.set([q ? 1 : r.value.day(x, y + 0.5, z), q ? 1 : 0], i * 2); lit.set(glow(L.embers, x, y, z, n.getX(i), n.getY(i), n.getZ(i)), i * 3); } toon.setAttribute('day', new THREE.BufferAttribute(day, 2)); toon.setAttribute('lit', new THREE.BufferAttribute(lit, 3)); toon.computeBoundingSphere(); const o = new THREE.Mesh(toon, this.stuff.get(d.w.id)!); o.name = `dress-${d.w.id}`; d.root.add(o); }
     if (lamp) { lamp.computeBoundingSphere(); const o = new THREE.Mesh(lamp, many.glow); o.name = `lamp-${d.w.id}`; d.root.add(o); }
     const rng = new Rng(5), k = this.low ? 0.5 : 1;
     if (d.w.id === 'lone') {
@@ -179,7 +179,7 @@ export class HollowView implements Part {
       if (!d.root.visible || !d.got) continue;
       for (const m of d.w.mouths) holes.push({ m, d: Math.hypot(m.x - e.x, m.z - e.z) });
       const clear = (1 - t.rain * 0.8) * (1 - s.night * 0.72), breath = d.w.id === 'tooth' ? exhale(t.time) : inhale(t.time);
-      if (d.beam) d.beam.material.uniforms.uPower!.value = (d.w.id === 'throat' ? 0.15 : d.w.id === 'lone' ? 0.1 : 0.1) * clear * (0.7 + t.fog * 0.6) * (this.inside === d.w ? 1 : 0.12);
+      if (d.beam) d.beam.material.uniforms.uPower!.value = (d.w.id === 'throat' ? 0.11 : d.w.id === 'lone' ? 0.1 : 0.1) * clear * (0.7 + t.fog * 0.6) * (this.inside === d.w ? 1 : 0.12);
       if (d.flow) d.flow.material.uniforms.uPower!.value = d.w.id === 'lone' ? 0.55 : d.w.id === 'throat' ? 0.05 + 0.34 * breath ** 2 : breath * 0.5;
       if (d.puff) d.puff.material.uniforms.uPower!.value = breath * (0.35 + 0.4 * s.night);
     }

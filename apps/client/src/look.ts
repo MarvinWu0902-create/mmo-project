@@ -322,15 +322,16 @@ export function ground(inside = ''): THREE.MeshToonMaterial {
 /** 山裡的洞：地形在這幾個圓裡讓位給洞自己的網格；眼睛適應黑暗的程度；洞裡的光現在多亮。 */
 export const cave = { hole: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -1, 0)) }, adapt: { value: 0 }, pulse: { value: 1 } };
 /** 洞裡的東西不吃太陽，只吃預先算好的天光（day）與附近的微光（lit）。 */
-function buried(m: THREE.MeshToonMaterial, key: string): THREE.MeshToonMaterial {
+function buried(m: THREE.MeshToonMaterial, key: string, kind: string): THREE.MeshToonMaterial {
+  const base = { value: new THREE.Vector3(...({ lone: [0.25, 0.28, 0.34], throat: [0.28, 0.25, 0.23], tooth: [0.12, 0.085, 0.075] }[kind] ?? [0.25, 0.26, 0.3]) as [number, number, number]) };
   const inner = m.onBeforeCompile; m.defines = { ...m.defines, GROTTO: '' }; m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s, r) => {
-    inner.call(m, s, r); s.uniforms.uAdapt = cave.adapt; s.uniforms.uPulse = cave.pulse;
+    inner.call(m, s, r); s.uniforms.uAdapt = cave.adapt; s.uniforms.uPulse = cave.pulse; s.uniforms.uBase = base;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 day; attribute vec3 lit; varying vec2 vDay; varying vec3 vLit;').replace('#include <begin_vertex>', 'vDay = day; vLit = lit;\n#include <begin_vertex>');
     if (!s.vertexShader.includes('vDay = day')) s.vertexShader = s.vertexShader.replace('vec3 transformed = position;', 'vDay = day; vLit = lit;\nvec3 transformed = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAdapt, uPulse; varying vec2 vDay; varying vec3 vLit;')
-      .replace('#include <opaque_fragment>', `{ float sky = vDay.x * vDay.x; vec3 n9 = inverseTransformDirection(normalize(normal), viewMatrix); float fill = 0.62 + 0.38 * n9.y;
-        vec3 dim = outgoingLight * sky + diffuseColor.rgb * (vec3(0.2, 0.22, 0.27) * fill * mix(0.1, 1.25, uAdapt) + uSky * 0.8 * vDay.x * (1.0 - sky) * fill + vLit * uPulse); outgoingLight = mix(dim, outgoingLight, vDay.y); }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAdapt, uPulse; uniform vec3 uBase; varying vec2 vDay; varying vec3 vLit;')
+      .replace('#include <opaque_fragment>', `{ float sky = pow(vDay.x, mix(4.2, 2.0, uAdapt)); vec3 n9 = inverseTransformDirection(normalize(normal), viewMatrix); float fill = 0.62 + 0.38 * n9.y;
+        vec3 dim = outgoingLight * sky + diffuseColor.rgb * (uBase * fill * mix(0.08, 1.0, uAdapt) + uSky * 0.8 * vDay.x * (1.0 - sky) * fill + vLit * uPulse); outgoingLight = mix(dim, outgoingLight, vDay.y); }
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, vFogDepth) * max(vDay.y, vDay.x * vDay.x));\n#endif');
   };
@@ -346,18 +347,18 @@ const WALL: Record<string, string> = {
   throat: `{ float in9 = 1.0 - vDay.y, lay = vAt.y * 2.1 + 1.1 * soft(vAt.xz * 0.16) * 3.0; float line = smoothstep(0.0, 0.16, abs(fract(lay) - 0.5)), fine = 0.5 + 0.5 * sin(lay * 21.0); diffuseColor.rgb *= mix(1.0, (0.62 + 0.38 * line) * (0.94 + 0.08 * fine), in9); }`,
   // 樹脂順著直溝往下淌，光一口氣一口氣往上走
   tooth: `{ float in9 = 1.0 - vDay.y, ang = atan(vAt.z - 261.0, vAt.x - 251.0) * 7.0; float run = soft(vec2(ang * 1.5, vAt.y * 0.11)) * 0.7 + soft(vec2(ang * 4.1, vAt.y * 0.3 + 9.0)) * 0.3; vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float wall = smoothstep(0.8, 0.4, abs(fn.y));
-    float resin = smoothstep(0.66, 0.74, run) * wall * in9, core = smoothstep(0.72, 0.84, run) * wall * in9; float beat = 0.35 + 0.65 * smoothstep(0.2, 1.0, sin(vAt.y * 0.32 - uTime * 1.1)); diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.8 + 0.3 * soft(vec2(ang * 9.0, vAt.y * 0.6)), in9), vec3(0.62, 0.3, 0.07), resin); glint += vec3(1.0, 0.55, 0.14) * (resin * 0.16 + core * 0.55 * beat) * uPulse; }`,
+    float resin = smoothstep(0.66, 0.74, run) * wall * in9, core = smoothstep(0.72, 0.84, run) * wall * in9; float beat = 0.35 + 0.65 * smoothstep(0.2, 1.0, sin(vAt.y * 0.32 - uTime * 1.1)); diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.8 + 0.3 * soft(vec2(ang * 9.0, vAt.y * 0.6)), in9 * wall), vec3(0.62, 0.3, 0.07), resin); glint += vec3(1.0, 0.55, 0.14) * (resin * 0.16 + core * 0.55 * beat) * uPulse; }`,
 };
 /** 洞壁：洞外那一圈和野外的地面完全一樣，越往裡越是洞自己的石頭。 */
 export function grotto(kind: string): THREE.MeshToonMaterial {
   const m = ground(WALL[kind]!), inner = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { vec3 glint = vec3(0.0);'); };
-  const b = buried(m, `grotto-${kind}`), last = b.onBeforeCompile;
+  const b = buried(m, `grotto-${kind}`, kind), last = b.onBeforeCompile;
   b.onBeforeCompile = (s, r) => { last.call(b, s, r); s.fragmentShader = s.fragmentShader.replace('outgoingLight = mix(dim, outgoingLight, vDay.y);', 'outgoingLight = mix(dim, outgoingLight, vDay.y) + glint;'); };
   return b;
 }
 /** 洞裡的擺設。 */
-export const furnishing = (): THREE.MeshToonMaterial => { const m = buried(toon(), 'furnishing'); m.side = THREE.DoubleSide; return m; };
+export const furnishing = (kind: string): THREE.MeshToonMaterial => { const m = buried(toon(), 'furnishing', kind); m.side = THREE.DoubleSide; return m; };
 /** 運河水面：映出天色，帶著緩慢的波紋。 */
 export function water(): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: '#4f8f90' });

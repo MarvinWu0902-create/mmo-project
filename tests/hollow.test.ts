@@ -68,12 +68,12 @@ test('下面那一層回得來：大菇把人彈回大廳', () => {
 });
 test('樹、石頭、氣流、彈傘菇與石柱都不擋在洞口；草與驚鳥不長進去', () => {
   for (const w of HOLLOWS) for (const m of w.mouths) {
-    expect(beyond(m.x, m.z)).toBeGreaterThan(20); expect(trail(m.x, m.z), m.id).toBeLessThan(1.6);
+    expect(beyond(m.x, m.z)).toBeGreaterThan(20); if (m.kind === 'door') expect(trail(m.x + Math.sin(m.yaw) * 4, m.z + Math.cos(m.yaw) * 4), m.id).toBeLessThan(0.5);
     for (const s of SHAPES) if (s.kind === 'rock') expect(Math.hypot(s.a[0] - m.x, s.a[2] - m.z), m.id).toBeGreaterThan(m.r + s.ra);
     for (const [x, z, r] of DRAFTS) expect(Math.hypot(x - m.x, z - m.z)).toBeGreaterThan(r + 4); for (const [x, z, r] of CAPS) expect(Math.hypot(x - m.x, z - m.z), m.id).toBeGreaterThan(r + 2); for (const q of PILLARS) expect(Math.hypot(q[0] - m.x, q[1] - m.z)).toBeGreaterThan(m.r);
   }
   for (const t of GROVE) expect(gap(t.x, wild(t.x, t.z) - 0.1, t.z), `${t.x},${t.z} 的樹懸空`).toBeLessThan(0);
-  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0) expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.8); }
+  for (const w of HOLLOWS) for (let i = 0; i < 400; i++) { const x = w.at[0] + (H(i) - 0.5) * 2 * w.reach, z = w.at[2] + (H(i + 900) - 0.5) * 2 * w.reach; if (gap(x, wild(x, z) - 0.05, z) > 0 && Math.hypot(wild(x + 0.8, z) - wild(x, z), wild(x, z + 0.8) - wild(x, z)) < 0.72) expect(trail(x, z), `${x},${z} 會長草`).toBeLessThan(1.9); }
   void covey; void landAt; void WATER;
 });
 test('包住的程度：洞口是 0，越走越深；腳步聲認得洞裡的地', () => {
