@@ -44,7 +44,7 @@ async function open(options, path = '#test') {
 }
 try {
   const pc = await open({ viewport: { width: 480, height: 300 } });
-  await pc.getByRole('button', { name: '先去練習場' }).click();
+  await pc.getByRole('button', { name: '練習', exact: true }).click(); await pc.getByRole('button', { name: '先去練習場' }).click();
   await pc.waitForTimeout(600);
   await pc.keyboard.down('KeyW');
   await pc.waitForFunction('game.arena.player.pos[2] < 3.2', undefined, { timeout: 30000 });
@@ -78,7 +78,7 @@ try {
   await pc.waitForFunction("game.phase === 'play' && game.arena.player.hp === 100", undefined, { timeout: 30000 });
 
   const phone = await open({ viewport: { width: 640, height: 320 }, hasTouch: true, isMobile: true });
-  await phone.getByRole('button', { name: '先去練習場' }).tap();
+  await phone.getByRole('button', { name: '練習', exact: true }).tap(); await phone.getByRole('button', { name: '先去練習場' }).tap();
   await phone.waitForTimeout(500);
   const cdp = await phone.context().newCDPSession(phone);
   const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });

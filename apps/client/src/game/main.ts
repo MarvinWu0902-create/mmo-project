@@ -5,16 +5,19 @@ import { boost } from '../look.ts';
 import { Sound } from '../sound.ts';
 import { hours, Stage } from '../stage.ts';
 import { Beast } from './beast.ts';
-import { Controls, press, secondFinger } from './controls.ts';
+import { Controls, press, secondFinger, typing } from './controls.ts';
 import { Drill } from './drill.ts';
 import { Fx } from './fx.ts';
 import { Hero } from './hero.ts';
 import { Knees } from './knees.ts';
 import { Hints, type Weight } from './hints.ts';
 import { buildField, buildPost } from './scene.ts';
-import { CRAFT_SAY, DEEDS, DRILL } from '@hengmu/content';
+import { CRAFT_SAY, DRILL } from '@hengmu/content';
 import { lastVisit, TownView, type Duel } from '../town/town.ts';
-import { ACTIONS, fill, keyName, load, reset, save, type Action } from './settings.ts';
+import type { Face } from '../ui/index.ts';
+import type { Host } from '../ui/host.ts';
+import type { Port } from '../daily/port.ts';
+import { ACTIONS, fill, GROUPS, keyName, load, moved, newKeys, oldKeys, reset, save, scheme, told, type Action } from './settings.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('stage');
@@ -61,7 +64,7 @@ let seenFoe: { id: number; t: number } | null = null;
 
 const low = () => set.quality === 'low' || (set.quality === 'auto' && input.touch);
 let ratio = 1;
-function fit(): void { stage.resize(innerWidth, innerHeight, ratio); lens(); }
+function fit(): void { stage.resize(innerWidth, innerHeight, ratio); lens(); document.documentElement.style.setProperty('--s', input.touch ? '1' : Math.min(1.6, Math.max(1, Math.min(innerWidth / 1600, innerHeight / 900))).toFixed(3)); }
 /** 設定值是橫向視野；直式畫面要改算，才不會變成望遠鏡。 */
 function lens(extra = 0): void {
   const a = innerWidth / innerHeight, h = THREE.MathUtils.degToRad(set.fov + extra);
@@ -96,7 +99,7 @@ function clearFight(): void {
 function go(to: 'field' | 'town'): void {
   place = to;
   meadow.visible = to === 'field';
-  if (to !== 'town') town?.prowl?.sheath();
+  if (to !== 'town') { town?.prowl?.sheath(); face?.flee(); }
   fx.ground = to === 'town' && town ? (x, z, y) => town!.prowl.floor(x, z, y) : height;
   document.body.classList.remove('armed');
   town?.show(to === 'town');
@@ -134,73 +137,132 @@ let capAt = -9;
 function caption(text: string): void { if (elapsed - capAt < 1.2) return; capAt = elapsed; const c = $('cap'); c.textContent = `〔${text}〕`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
 /** 收起目前的面板。 */
 let shutPage: () => void = () => {};
+/** 那張大紙（地圖、信、舊商店）開著沒有；電腦上世界不會停下來等你看完。 */
+let sheetOn: 'map' | 'page' | null = null, sheetAt: readonly number[] | null = null;
 function open(title: string, map: HTMLElement | null, nodes: HTMLElement[]): void {
-  shutPage(); reading = true; input.enabled = false; input.clear(); town?.store();
+  face?.deck.closeAll(true); shutPage(); sheetOn = map ? 'map' : 'page'; sheetAt = null; town?.store();
+  if (input.touch) { reading = true; input.enabled = false; input.clear(); } else grab(true);
   $('pageTitle').textContent = title; $('pageMap').replaceChildren(...(map ? [map] : [])); $('page').classList.toggle('wide', !!map);
-  $('pageText').replaceChildren(...nodes); $('pageText').scrollTop = 0; $('page').hidden = false;
+  $('pageText').replaceChildren(...nodes); $('pageText').scrollTop = 0; $('page').hidden = false; face?.deck.tags();
 }
-function page(title: string, text: string[]): void {
-  open(title, null, text.map((q) => el('p', q)));
-  const close = (e: Event) => {
-    if (e instanceof KeyboardEvent && !['Escape', 'Enter', 'Space', set.keys.use].includes(e.code)) return;
-    e.preventDefault(); e.stopPropagation(); shutPage(); sound.play('page', 0.5).catch(() => {}); if (phase === 'play') input.enabled = true;
-  };
-  addEventListener('keydown', close, true); $('page').onclick = close;
-  shutPage = () => { removeEventListener('keydown', close, true); $('page').onclick = null; $('page').hidden = true; reading = false; shutPage = () => {}; };
-}
-/** 可以點選的清單：商店、送禮、地圖。第一個節點是地圖時，地圖占滿版面、其餘放旁邊。回傳關閉用的函式。 */
-function sheet(title: string, nodes: HTMLElement[]): () => void {
-  const map = nodes[0]?.classList.contains('atlas') ? nodes[0] : null; input.unlock(); open(title, map, map ? nodes.slice(1) : nodes);
-  const off = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; shutPage = () => {}; }, shut = () => { if (shutPage !== off) return; off(); if (phase === 'play') { input.enabled = true; input.lock(); } };
-  const key = (e: KeyboardEvent) => { if (['Escape', 'KeyM', set.keys.use].includes(e.code)) { e.preventDefault(); e.stopPropagation(); shut(); } };
-  addEventListener('keydown', key, true); shutPage = off;
-  $('page').onclick = (e) => { const t = e.target as HTMLElement; if (t.id === 'page' || t.id === 'shut') shut(); };
+/** 每一張紙都一樣關：右上角的「闔上」、Esc、點旁邊，或打開它的那個鍵。回傳關閉用的函式。 */
+function paper(title: string, map: HTMLElement | null, nodes: HTMLElement[], keys: string[], anywhere = false): () => void {
+  open(title, map, nodes);
+  const off = () => { removeEventListener('keydown', key, true); $('page').onclick = null; $('page').hidden = true; reading = false; sheetOn = null; shutPage = () => {}; };
+  const shut = () => { if (shutPage !== off) return; off(); sound.play('page', 0.4).catch(() => {}); if (phase === 'play') { if (input.touch) input.enabled = true; else if (!face?.any) grab(false); } face?.deck.tags(); };
+  const key = (e: KeyboardEvent) => { if (phase === 'play' && ['Escape', ...keys].includes(e.code)) { e.preventDefault(); e.stopPropagation(); shut(); } };
+  addEventListener('keydown', key, true); shutPage = off; shutSheet = shut;
+  $('page').onclick = (e) => { const t = e.target as HTMLElement; if (anywhere || t.id === 'page' || t.closest('#shut')) shut(); };
   return shut;
 }
-let promptText = '';
+let shutSheet: () => void = () => {};
+function page(title: string, text: string[]): void { paper(title, null, text.map((q) => el('p', q)), ['Enter', 'Space', set.keys.use], input.touch); }
+/** 可以點選的清單：商店、送禮、地圖。第一個節點是地圖時，地圖占滿版面、其餘放旁邊。回傳關閉用的函式。 */
+function sheet(title: string, nodes: HTMLElement[]): () => void {
+  const map = nodes[0]?.classList.contains('atlas') ? nodes[0] : null; input.unlock();
+  if (map && face?.canStamp && town) { const b = btn('在腳下蓋個章', () => { const [x, , z] = town!.town.player.pos; b.textContent = face!.stamp(x, z); setTimeout(() => { b.textContent = '在腳下蓋個章'; }, 1600); map.querySelector('canvas')?.dispatchEvent(new WheelEvent('wheel', { deltaY: 1 })); }); nodes.push(b); }
+  const shut = paper(title, map, map ? nodes.slice(1) : nodes, [set.keys.map, set.keys.use]); if (!map && town) sheetAt = [...town.town.player.pos]; return shut;
+}
+
+// ---- 電腦上的介面：滑鼠在世界與紙之間怎麼交接 ----
+let face: Face | null = null, port: Port | null = null;
+/** 紙攤開：放開滑鼠，只留走路的鍵。全部收起：鎖回去。 */
+function grab(on: boolean): void {
+  if (input.touch) return; if (on) { if (!input.paper) input.clear(); input.paper = true; input.unlock(); } else { input.paper = false; (document.activeElement as HTMLElement | null)?.blur(); if (phase === 'play') input.lock(); }
+}
+/** 被攻擊：把紙收起來，手空出來。 */
+function flee(): void { if (input.touch || (!face?.any && !sheetOn)) return; face?.flee(); if (sheetOn) shutSheet(); note('有東西撲過來了。', 3, 'flee'); }
+const host: Host = {
+  now() {
+    const t = place === 'town' ? town : null, p = arena.player; if (!t) return { place: mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波` : '練習場', day: 1, hour: 12, weather: 'clear', yaw: input.yaw, outside: true, armed: true, foes: arena.wolves.length, hp: p.hp / 100, stamina: p.stamina / 100, leaf: town?.purse.coins ?? 0 };
+    return { place: street, day: t.town.day, hour: t.town.hour, weather: t.town.weather, yaw: input.yaw, outside: t.town.outside, armed: t.prowl.armed, foes: t.prowl.foes, hp: p.hp / 100, stamina: t.prowl.armed ? p.stamina / 100 : t.town.player.stamina, leaf: t.purse.coins };
+  },
+  art(id) { const p = arena.player, s = id as keyof typeof p.cooldown; return s in p.cooldown ? { cd: p.cooldown[s], of: s === 'dawn' ? 4 : 6, lit: p.charging === s && p.charged >= CHARGE } : null; },
+  crafts: () => (town ? CRAFTS.map((c) => { const r = rank(c, town!.outing.crafts.sum[c]); return { name: CRAFT_SAY[c]!.name, rank: r, say: r ? fill(CRAFT_SAY[c]!.gain[r - 1]!.replace('{聚風}', '按 {draw}'), set, false) : CRAFT_SAY[c]!.how }; }) : []),
+  greet: () => (place === 'town' ? town?.nearby.greet ?? null : null), journal: () => town?.outing.journal() ?? [], chart() { face?.chart(); town?.openMap(); }, grab, note: (s, hot) => note(s, hot ? 3 : 0, 'face'), sound: (n, g = 1) => { sound.play(n, g).catch(() => {}); }, prefs: (redraw) => knobs(redraw), text: () => set.text / 100,
+};
+/** 載入這一套紙。手機用原本的按鈕，不載入。 */
+async function dressUp(): Promise<void> {
+  if (input.touch || face) return; const { Face: Make } = await import('../ui/index.ts'); face = new Make(host, set); face.deck.sheet = () => sheetOn; face.deck.shutSheet = () => { if (sheetOn) shutSheet(); }; if (port) face.mount(port);
+}
+/** 接上世界的資料（daily/local.ts，或之後的連線版）。 */
+export function mount(p: Port): void { port = p; face?.mount(p); }
+input.onWorld = () => { if (face?.any) face.deck.closeAll(); else if (sheetOn) shutSheet(); };
+input.onWheel = (d) => host.cycle?.(d);
+let gateT = 0, entered = false;
+/** 滑鼠沒有交到手上的時候，一定說出來：按一下就好。 */
+function gate(dt: number): void {
+  const off = phase === 'play' && !input.touch && !input.paper && !input.locked && navigator.userActivation?.hasBeenActive !== false; gateT = off ? gateT + dt : 0; const on = gateT > 0.35;
+  if (on !== !$('gate').hidden) { $('gate').hidden = !on; $('gateText').textContent = entered ? '按一下畫面，接著走' : '按一下，推開門'; } if (phase === 'play' && input.locked) entered = true;
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+  // Esc 一律是「關掉眼前這一張」；沒有東西可以關，才打開暫停與設定
+  if (e.code === 'Escape') { if (phase === 'play') { if (face?.hud.quick(e.code)) input.steer = null; else if (face?.any) face.deck.close(); else if (!sheetOn) pause('key'); } else if (back) { e.preventDefault(); back(); } return; }
+  if (phase !== 'play' || input.touch || !face) return; if (face.hud.quick(e.code)) { input.steer = null; e.preventDefault(); return; }
+  const on = face.any || !!sheetOn, at = document.activeElement?.closest('.paper, #page, #ribbons'); if (on && face.deck.walk(e.code)) { e.preventDefault(); return; } if (on && at && ['Enter', 'Space'].includes(e.code)) return;
+  const a = (Object.keys(ACTIONS) as Action[]).find((q) => set.keys[q] === e.code); if (!a) return; if (e.code === 'Tab') e.preventDefault();
+  if (a === 'map') { e.preventDefault(); if (place !== 'town') return; if (sheetOn === 'map') shutSheet(); else { face.deck.closeAll(true); host.chart(); } return; }
+  if (a === 'free' && sheetOn) { shutSheet(); return; } if (on && !GROUPS[2]![1].includes(a)) return;
+  if (a === 'chat' && town && $('say').hidden === false) return;
+  if (face.press(a)) { e.preventDefault(); if (a === 'chat') input.clear(); if (a === 'emote') input.steer = face.hud.spinning ? (x, y) => face!.hud.steer(x, y) : null; }
+});
+addEventListener('keyup', (e) => { if (input.steer && e.code === set.keys.emote) { face?.hud.spin(false); if (!face?.hud.spinning) input.steer = null; } });
+// 轉盤留著的時候，左鍵是選定，不是動手
+addEventListener('mousedown', (e) => { if (!face?.hud.spinning) return; e.stopImmediatePropagation(); e.preventDefault(); face.hud.finish(); input.steer = null; }, true);
+
+let promptText = '', street = '', loading: Promise<TownView> | null = null, greeting: { call: string; note: string } | null = null;
+/** 把城準備好。電腦在標題的時候就先做，推開門不用等。 */
+function raise(): Promise<TownView> {
+  return (loading ??= (async () => {
+    const t = new TownView(stage, sound, input, set, {
+      prompt(s) { const q = input.touch ? s : s && `${keyName(set.keys.use)}｜${s}`; if (q === promptText) return; promptText = q; const u = $('use'); u.hidden = !q; if (input.touch || !q) u.textContent = q; else { const [what, more] = s.split('｜'); u.replaceChildren(el('kbd', keyName(set.keys.use)), el('span', what), ...(more ? [el('b', more)] : [])); } },
+      note, unsay: (key) => hints.drop(key), caption, talk, page, status(s) { const [a, b = ''] = s.split('\n'); street = a!.split('　')[0]!; if ($('where').textContent !== a) $('where').textContent = a!; if ($('errand').textContent !== b) $('errand').textContent = b; },
+      lens, found(_n, _all, name) { const f = $('found'); f.replaceChildren(el('b', `第一次　${name}`)); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
+    }, calm);
+    t.hero = hero; t.duel = duel;
+    await t.load(`${import.meta.env.BASE_URL}assets/`, low(), (n, all) => { const e = document.getElementById('door'); if (e) e.textContent = `正在點燈　${n}／${all}`; else if (phase === 'menu') $('lead').textContent = `正在點燈 ${n} / ${all}`; });
+    // 第一次來的人，標題後面看到的就是等一下站的地方
+    if (lastVisit() === null) t.place([-8.4, 0, 14.4], -0.5, 0.07); town = t; return t;
+  })().catch((e: unknown) => { loading = null; throw e; }));
+}
 async function visit(): Promise<void> {
   if (arriving) return;
   arriving = true;
   try {
-    if (!town) {
-      panel('根前城', '正在點燈', el('p', '準備中', 'advice'));
-      const t = new TownView(stage, sound, input, set, {
-        prompt(s) { const q = s && !input.touch ? `${keyName(set.keys.use)}　${s}` : s; if (q !== promptText) { promptText = q; $('use').textContent = q; $('use').hidden = !q; } },
-        note, unsay: (key) => hints.drop(key), caption, talk, page, status(s) { const [a, b = ''] = s.split('\n'); if ($('where').textContent !== a) $('where').textContent = a!; if ($('errand').textContent !== b) $('errand').textContent = b; },
-        lens, found(n, all, name) { const f = $('found'); f.replaceChildren(el('b', `第一次　${name}`), el('small', n < all ? `親手做過 ${n} 種事，還有 ${all - n} 種` : '每一種事都親手做過了')); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }, call, sheet,
-      }, calm);
-      t.hero = hero;
-      t.duel = duel;
-      await t.load(`${import.meta.env.BASE_URL}assets/`, low(), (n, all) => { $('lead').textContent = `正在點燈 ${n} / ${all}`; });
-      town = t;
-    }
+    if (!town && !document.getElementById('door')) panel('根前城', '正在點燈', null, el('p', '準備中', 'advice'));
+    const t = await raise(); await dressUp();
     clearFight();
     if (low()) wolfSmall ??= await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/wolf-lod1.glb`);
-    go('town'); arena = town.prowl.arena; mode = 'wild';
+    go('town'); arena = t.prowl.arena; mode = 'wild';
     promptText = '';
     sound.music('街角').catch(() => {});
-    const hi = town.begin();
-    play();
-    call(hi.call); note(hi.note, 2);
-  } catch (e) { console.error(e); panel('載入失敗', '請檢查網路後再試', stack(btn('再試一次', () => void visit(), 'go'), btn('回主選單', menuHome))); } finally { arriving = false; }
+    const first = lastVisit() === null; greeting = t.begin();
+    play(); if (input.touch) greet(first); else firstTime = first;
+  } catch (e) { console.error(e); panel('載入失敗', '請檢查網路後再試', null, stack(btn('再試一次', () => void visit(), 'go'), btn('回主選單', menuHome))); } finally { arriving = false; }
+}
+let firstTime = false;
+/** 進門的第一句話。滑鼠還沒交到手上之前先不說，免得說了也沒人在聽。 */
+function greet(first: boolean): void {
+  if (!greeting) return; const hi = greeting; greeting = null; call(hi.call); note(hi.note, 2); if (input.touch) return;
+  if (moved) { told(); save(set); note(`按鍵換過一輪：${keyName(set.keys.jump)}跳，${keyName(set.keys.dodge)} 閃避，${keyName(set.keys.art1)} 和 ${keyName(set.keys.art2)} 是劍技。按 ${keyName(set.keys.prefs)} 可以換回以前的。`, 2); }
+  else if (first) note(`${keyName(set.keys.bag)} 行囊，${keyName(set.keys.self)} 裝備，${keyName(set.keys.quests)} 委託。忘了就按 ${keyName(set.keys.prefs)}。`, 2);
 }
 function menuTown(): void {
-  const t = town!, all = Object.entries(DEEDS), left = all.length - t.done.size;
-  panel('暫停', `${t.town.outside ? '初環' : '根前城'}　第 ${t.town.day} 天`, stack(btn('繼續', play, 'go'), btn('怎麼操作', () => menuHelp(menuTown)), btn('設定', () => menuSet(menuTown)), btn('其他', menuMore), btn('回主選單', menuHome)),
-    el('h2', '熟練'), list(CRAFTS.map((c): [string, string] => { const n = t.outing.crafts.sum[c], r = rank(c, n); return [`${CRAFT_SAY[c]!.name}　${'●'.repeat(r)}${'○'.repeat(3 - r)}`, r ? CRAFT_SAY[c]!.gain[r - 1]!.replace('{聚風}', input.touch ? '點「聚風」' : `按 ${keyName(set.keys.draw)}`) : CRAFT_SAY[c]!.how]; }), 'craft'),
-    el('h2', '第一次'), el('p', `這個世界有 ${all.length} 種可以親手做的事，第一次做到就會記下來。你做過 ${t.done.size} 種${left ? `，還有 ${left} 種` : '，全部做過了'}。`, 'list'), el('p', all.filter(([q]) => t.done.has(q)).map(([, d]) => d.name).join('、'), 'list'));
+  const t = town!;
+  panel('暫停', `${t.town.outside ? '初環' : '根前城'}　第 ${t.town.day} 天`, play, stack(btn('繼續', play, 'go'), btn('怎麼操作', () => menuHelp(menuTown)), btn('設定', () => menuSet(menuTown)), btn('其他', menuMore), btn('回主選單', menuHome)),
+    ...(input.touch ? [el('h2', '熟練'), list(CRAFTS.map((c): [string, string] => { const n = t.outing.crafts.sum[c], r = rank(c, n); return [`${CRAFT_SAY[c]!.name}　${'●'.repeat(r)}${'○'.repeat(3 - r)}`, r ? CRAFT_SAY[c]!.gain[r - 1]!.replace('{聚風}', '點「聚風」') : CRAFT_SAY[c]!.how]; }), 'craft')] : []));
 }
 /** 試玩用的捷徑，平常不需要。 */
 function menuMore(): void {
   const t = town!, row = (names: [string, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, run] of names) d.append(btn(n, () => { run(); play(); })); return d; };
-  panel('其他', '試玩用的捷徑，平常不需要', stack(btn('回上一頁', menuTown, 'go')),
-    el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
+  panel('其他', '試玩用的捷徑，平常不需要', menuTown, el('h2', '換個時候'), row([['隔天', () => t.nextDay()], ['初流', () => t.setHour(7.4)], ['滿流', () => t.setHour(12.5)], ['緩流', () => t.setHour(17.4)], ['凝', () => t.setHour(21)]]),
     el('h2', '換個天氣'), row([['晴', () => t.setWeather('clear')], ['霧', () => t.setWeather('fog')], ['樹脂雨', () => t.setWeather('rain')], ['強風', () => t.setWeather('wind')]]),
     el('h2', '直接走到城門外'), row(['草原門', '根門', '水門', '林門'].map((n, i): [string, () => void] => [n, () => t.toGate(i)])));
 }
 function play(): void {
-  phase = 'play';
-  input.clear();
+  phase = 'play'; back = null; gateT = 0;
+  input.clear(); input.paper = false;
   input.enabled = true;
   sound.hush(false);
   $('menu').hidden = true; $('hud').hidden = false;
@@ -215,7 +277,7 @@ let why = '';
 function pause(by: unknown = ''): void {
   if (phase !== 'play') return;
   why = typeof by === 'string' ? by : 'button';
-  phase = 'pause';
+  phase = 'pause'; face?.flee(); if (sheetOn) shutPage(); hideGate();
   input.enabled = false; input.clear();
   input.unlock();
   if (place === 'town') { town!.store(); menuTown(); } else menuPause();
@@ -223,48 +285,58 @@ function pause(by: unknown = ''): void {
 input.onLost = () => { if (phase === 'play' && !reading) pause('mouse'); };
 addEventListener('pagehide', () => { if (place === 'town') town?.store(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (place === 'town') town?.store(); if (!reading) pause('hidden'); sound.hush(true); } else sound.hush(false); });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && phase === 'play' && !reading) pause('key'); });
+const hideGate = () => { $('gate').hidden = true; };
 press($('stop'), () => { if (!reading) pause(); });
 press($('mapBtn'), () => { if (phase === 'play' && place === 'town' && !reading) town?.openMap(); });
-addEventListener('keydown', (e) => { if (e.code === 'KeyM' && phase === 'play' && place === 'town' && !reading) { e.preventDefault(); town?.openMap(); } });
 press($('use'), () => { if (phase === 'play' && place === 'town' && !reading) town?.use(); });
 secondFinger();
 
 // ---- 選單 ----
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, text = '', cls = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); e.textContent = text; e.className = cls; return e; };
 const btn = (text: string, go: () => void, cls = '') => { const b = el('button', text, cls); b.type = 'button'; b.onclick = go; return b; };
-function panel(title: string, lead: string, ...body: HTMLElement[]): void {
+/** 現在這一頁按 Esc 會回到哪裡；null 是沒有上一層。 */
+let back: (() => void) | null = null;
+function panel(title: string, lead: string, up: (() => void) | null, ...body: HTMLElement[]): void {
+  back = up; const b = $('back'); b.hidden = !up; b.replaceChildren(up === play ? '闔上' : '回上一頁', ...(input.touch ? [] : [el('kbd', 'Esc')])); b.onclick = () => up?.();
   $('title').textContent = title; $('lead').textContent = lead;
   $('body').replaceChildren(...body);
-  $('menu').hidden = false; $('touch').hidden = true;
+  $('menu').hidden = false; $('touch').hidden = true; $('menu').classList.toggle('home', !!document.getElementById('door'));
   $('menu').classList.toggle('over', phase !== 'menu');
-  $('panel').scrollTop = 0;
+  $('body').scrollTop = 0;
 }
 function list(rows: [string, string][], cls = ''): HTMLElement { const d = el('dl', '', cls); for (const [a, b] of rows) d.append(el('dt', a), el('dd', b)); return d; }
 function stack(...b: HTMLElement[]): HTMLElement { const d = el('div', '', 'stack'); d.append(...b); return d; }
 
 /** 操作說明。只列現在做得到的事，按鍵照玩家自己的設定。 */
-function menuHelp(back: () => void): void {
+function menuHelp(up: () => void): void {
   const T = input.touch, f = (q: string) => fill(q, set, T), sec = (title: string, rows: [string, string][]) => [el('h2', title), list(rows.map(([a, b]): [string, string] => [a, f(b)]), 'how')], craft = town?.outing.crafts;
-  panel('怎麼操作', T ? '左手走，右手看和動手' : '按鍵可以在設定裡改', stack(btn('回上一頁', back, 'go')),
+  panel('怎麼操作', T ? '左手走，右手看和動手' : '按鍵可以在設定裡改', up,
     ...sec('走走看看', T
       ? [['移動', '左邊的搖桿，推到底快跑'], ['轉向', '在畫面右邊滑動'], ['做事', '走近再看著它，點出現的按鈕'], ['跳、蹲', '點{jump}；{crouch}點一下蹲、再點一下站起來'], ['地圖', '點「地圖」，世界會停下來等你']]
-      : [['移動', '{forward} {left} {back} {right} 或方向鍵，{sprint} 快跑'], ['轉向', '移動滑鼠'], ['做事', '走近再看著它，按 {use} 或滑鼠左鍵'], ['跳、蹲', '{jump} 跳，按住 {crouch} 蹲'], ['地圖', 'M，世界會停下來等你'], ['暫停', 'Esc']]),
+      : [['走動', '{forward} {left} {back} {right}，按住 {sprint} 跑'], ['轉頭', '移動滑鼠。看得到游標的時候，點一下世界就接回來'], ['做事', '走近再看著它，按 {use} 或滑鼠左鍵'], ['跳、蹲', '{jump} 跳，按住 {crouch} 蹲'], ['說話', '{chat} 打字；按住 {emote} 推滑鼠，做個動作']]),
+    ...(T ? [] : sec('翻開', [['身上', '{bag} 行囊，{self} 裝備，{arts} 劍技'], ['手邊', '{quests} 委託，{legends} 傳說手記，{map} 地圖'], ['別人', '{folk} 同伴，{trade} 價目'], ['滑鼠', '{free} 放開滑鼠，再按一次收起來'], ['關掉', 'Esc 關掉眼前這一張；都關了再按，就到這裡']])),
     ...sec('城外', [['爬', T ? '搖桿往崖壁推。{jump}往上蹬，{crouch}放手' : '貼著崖壁往前走。{jump} 往上蹬，{crouch} 放手'], ['葉翼', T ? '在空中再點一次{jump}。往下看會俯衝，再點一次收起' : '在空中再按一次 {jump}。往下看會俯衝，再按一次收起'], ...(craft && craft.of('glide') >= 2 ? [['聚風', T ? '滑翔時點「聚風」，往上躍一段' : '滑翔時按 {draw}，往上躍一段'] as [string, string]] : []), ['圓環', '你的體力，站到地上就會回來。空了葉翼還打得開，只是沉得快'], ['傾聽', '蹲著不動一會兒，附近藏著的東西會回應']]),
     ...sec('拔劍', T
       ? [['拔劍', '在城外點{draw}，再點一次收劍'], ['揮砍', '點一下，或朝四個方向滑。連中三下，第三下加重'], ['格擋', '按住；快被打中的那一瞬間才按，就是彈反'], ['閃避', '推著搖桿點。閃過攻擊後，下一擊加重'], ['劍技', '按住{dawn}或{gale}，發亮再放開']]
-      : [['拔劍', '在城外按 {draw}，再按一次收劍'], ['揮砍', '滑鼠左鍵，方向跟著滑鼠。連中三下，第三下加重'], ['格擋', '按住 {block}；快被打中的那一瞬間才按，就是彈反'], ['閃避', '{dodge}；閃過攻擊後，下一擊加重'], ['劍技', '按住 {dawn} 或 {gale}，發亮再放開']]));
+      : [['拔劍', '在城外按 {draw}，再按一次收劍'], ['揮砍', '滑鼠左鍵，方向跟著滑鼠。連中三下，第三下加重'], ['格擋', '按住 {block}；快被打中的那一瞬間才按，就是彈反'], ['閃避', '{dodge}；閃過攻擊後，下一擊加重'], ['劍技', '按住 {art1} 到 {art4}，發亮再放開'], ['隨身', '{item5} 到 {item8}，吃的和工具，在行囊裡放上去']]));
 }
+/** 標題：後面就是等一下要走進去的街。按哪裡都是推門。 */
+let homeT = 0;
 function menuHome(): void {
-  phase = 'menu';
-  input.enabled = false;
+  phase = 'menu'; homeT = 0;
+  input.enabled = false; input.paper = false; hideGate();
   $('hud').hidden = true;
   sound.music('關').catch(() => {}); if (place === 'town') town?.store();
-  clearFight(); go('field'); setHour(2); const was = lastVisit();
-  panel('恆木', was ? `上次停在${was}` : '初環試玩', stack(btn(was ? '繼續' : '走進根前城', () => void visit(), 'go'), btn('怎麼操作', () => menuHelp(menuHome)), btn('設定', () => menuSet(menuHome)), btn('對戰鬃尾狼', () => begin('hunt')), btn('先去練習場', () => begin('practice'))));
+  clearFight(); if (town && !input.touch) { go('town'); if (town.prowl.armed) town.prowl.sheath(); } else { go('field'); setHour(2); } const was = lastVisit(), door = el('p', input.touch ? '' : town ? '按一下，推開門' : '正在點燈'); door.id = 'door';
+  panel('恆木', was ? `上次停在${was}` : '抬頭看得到上一環的根。\n沒有人記得上面是什麼樣子。', null, stack(btn(was ? '繼續' : '走進根前城', () => void visit(), 'go'), door, btn('怎麼操作', () => menuHelp(menuHome)), btn('設定', () => menuSet(menuHome)), btn('練習', menuDrill)));
+  $('menu').classList.toggle('lit', input.touch || !!town);
+  if (!input.touch && !town) void Promise.all([raise(), dressUp()]).then(() => { if (phase === 'menu' && !arriving) { go('town'); door.textContent = '按一下，推開門'; $('menu').classList.add('lit'); } }, (e) => { console.error(e); door.textContent = '燈點不起來。按一下再試一次'; });
 }
+/** 和世界無關的練習，收在這裡。 */
+function menuDrill(): void { panel('練習', '不影響你在世界裡的一切', menuHome, stack(btn('先去練習場', () => begin('practice'), 'go'), btn('對戰鬃尾狼', () => begin('hunt')))); }
+$('menu').addEventListener('click', (e) => { if (!input.touch && $('menu').classList.contains('home') && !(e.target as HTMLElement).closest('button')) void visit(); });
 function menuPause(): void {
-  panel('暫停', mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波` : '練習場', stack(btn('繼續', play, 'go'), btn('怎麼操作', () => menuHelp(menuPause)), btn('設定', () => menuSet(menuPause)), btn('重新開始', () => begin(mode)), btn('回主選單', menuHome)));
+  panel('暫停', mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波` : '練習場', play, stack(btn('繼續', play, 'go'), btn('怎麼操作', () => menuHelp(menuPause)), btn('設定', () => menuSet(menuPause)), btn('重新開始', () => begin(mode)), btn('回主選單', menuHome)));
 }
 function menuDead(): void {
   phase = 'dead';
@@ -275,9 +347,15 @@ function menuDead(): void {
   const advice = most?.[0] === 'leap' ? `撲擊命中你 ${n} 次。狼壓低身體時地面會出現路線，變紅代表方向已鎖定，這時往側邊閃。`
     : `咬擊命中你 ${n} 次。狼張嘴後仰就是預告，牠往前咬的瞬間再按格擋。`;
   const m = Math.floor(arena.time / 60), sec = Math.floor(arena.time % 60);
-  panel('歸根', `倒在第 ${arena.wave} 波`, list([['擊倒', `${s.kills} 隻`], ['彈反', `${s.parries} 次`], ['閃過攻擊', `${s.evades} 次`], ['被命中', `${s.taken} 次`], ['撐了', `${m} 分 ${String(sec).padStart(2, '0')} 秒`]], 'stats'), el('p', advice, 'advice'), stack(btn('再來一次', () => begin('hunt'), 'go'), btn('去練習場', () => begin('practice')), btn('回主選單', menuHome)));
+  panel('歸根', `倒在第 ${arena.wave} 波`, null, list([['擊倒', `${s.kills} 隻`], ['彈反', `${s.parries} 次`], ['閃過攻擊', `${s.evades} 次`], ['被命中', `${s.taken} 次`], ['撐了', `${m} 分 ${String(sec).padStart(2, '0')} 秒`]], 'stats'), el('p', advice, 'advice'), stack(btn('再來一次', () => begin('hunt'), 'go'), btn('去練習場', () => begin('practice')), btn('回主選單', menuHome)));
 }
-function menuSet(back: () => void): void {
+function menuSet(up: () => void): void {
+  const again = () => { const y = $('body').scrollTop; menuSet(up); $('body').scrollTop = y; };
+  panel('設定', '會自動儲存在這台裝置', up, ...knobs(again));
+}
+/** 所有設定。暫停頁和「按鍵與設定」那張紙共用。 */
+function knobs(redraw: () => void): HTMLElement[] {
+  const again = () => { face?.hud.keys(); face?.deck.tags(); redraw(); };
   const slide = (name: string, k: 'fov' | 'shake' | 'look' | 'volume', lo: number, hi: number, step: number, unit: string, done: () => void) => {
     const l = el('label', name), o = el('output', `${set[k]}${unit}`), i = el('input');
     i.type = 'range'; i.min = String(lo); i.max = String(hi); i.step = String(step); i.value = String(set[k]); i.id = `set-${k}`;
@@ -285,49 +363,51 @@ function menuSet(back: () => void): void {
     l.append(o, i);
     return l;
   };
-  const choice = (names: [string, boolean, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, on, go] of names) { const b = btn(n, () => { go(); save(set); menuSet(back); }); b.setAttribute('aria-pressed', String(on)); d.append(b); } return d; };
-  const keys = el('div', '', 'keys');
-  for (const a of Object.keys(ACTIONS) as Action[]) {
+  const choice = (names: [string, boolean, () => void][]) => { const d = el('div', '', 'pair'); for (const [n, on, go] of names) { const b = btn(n, () => { go(); save(set); again(); }); b.dataset.key = `set-${n}`; b.setAttribute('aria-pressed', String(on)); d.append(b); } return d; };
+  const onOff = (k: 'captions' | 'marks', after = () => {}) => choice([['關', !set[k], () => { set[k] = false; after(); }], ['開', set[k], () => { set[k] = true; after(); }]]);
+  const one = (a: Action): HTMLElement => {
     const b = btn('', () => {
       b.classList.add('wait'); b.lastElementChild!.textContent = '按一個鍵';
       const off = () => { removeEventListener('keydown', key, true); removeEventListener('mousedown', mouse, true); };
       const take = (code: string) => {
         off();
-        // 左鍵固定為揮砍；重複的按鍵互相交換
-        if (code !== 'Escape' && code !== 'Mouse0') {
+        // 左鍵固定為揮砍；Ctrl 與 Alt 會碰到瀏覽器自己的功能；重複的按鍵互相交換
+        if (!['Escape', 'Mouse0'].includes(code) && !/^(Control|Alt|Meta)/.test(code)) {
           const other = (Object.keys(ACTIONS) as Action[]).find((q) => q !== a && set.keys[q] === code);
           if (other) set.keys[other] = set.keys[a];
           set.keys[a] = code;
           save(set);
         }
-        menuSet(back);
+        again();
       };
       const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); take(e.code); };
       const mouse = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); take(`Mouse${e.button}`); };
       addEventListener('keydown', key, true); addEventListener('mousedown', mouse, true);
     });
-    b.append(el('span', ACTIONS[a]), el('b', keyName(set.keys[a])));
-    keys.append(b);
-  }
-  const top = $('title').textContent === '設定' ? $('panel').scrollTop : 0;
-  const parts: HTMLElement[] = [
-    slide('視野', 'fov', 70, 110, 1, '°', () => lens()), slide('畫面晃動', 'shake', 0, 100, 5, '%', () => {}), slide('轉向靈敏度', 'look', 20, 300, 5, '%', () => {}), slide('音量', 'volume', 0, 100, 5, '%', () => { sound.volume = set.volume / 100; }),
-    el('h2', '字的大小'), choice(([['一般', 100], ['大', 120], ['更大', 140]] as const).map(([n, k]): [string, boolean, () => void] => [n, set.text === k, () => { set.text = k; letters(); }])),
-    el('h2', '聲音字幕'), choice([['關', !set.captions, () => { set.captions = false; }], ['開', set.captions, () => { set.captions = true; }]]), el('p', '打開後，狼嚎、鐘聲、雷聲這類聲音會寫成字，並說從哪一邊來', 'list'),
-    el('h2', '畫質'), choice([['自動', set.quality === 'auto', () => { set.quality = 'auto'; quality(); }], ['高', set.quality === 'high', () => { set.quality = 'high'; quality(); }], ['省電', set.quality === 'low', () => { set.quality = 'low'; quality(); }]]),
+    b.dataset.key = `key-${a}`; b.append(el('span', ACTIONS[a]), el('b', keyName(set.keys[a]))); return b;
+  };
+  const now = scheme(set), keys = input.touch ? [] : [
+    el('h2', '按鍵'), choice([['新的排法', now === 'new', () => newKeys(set)], [set.was ? '沿用我以前的' : '沿用以前的', now === 'old' || (now === 'own' && !!set.was), () => oldKeys(set)]]), el('p', '點一下再按新的鍵。Ctrl 和 Alt 會碰到瀏覽器自己的功能，不能用。', 'list'),
+    ...GROUPS.flatMap(([n, all]) => { const d = el('div', '', 'keys'); d.append(...all.map(one)); return [el('h3', n), d]; }),
   ];
-  if (input.touch) parts.push(el('h2', '慣用手'), choice([['右手', !set.left, () => { set.left = false; }], ['左手', set.left, () => { set.left = true; }]]));
-  else parts.push(el('h2', '按鍵'), keys);
-  panel('設定', '會自動儲存在這台裝置', ...parts, el('p'), stack(btn('完成', back, 'go'), btn('全部還原', () => { reset(set); save(set); sound.volume = set.volume / 100; quality(); letters(); menuSet(back); })));
-  $('panel').scrollTop = top;
+  const rest = [
+    el('h2', '畫面'), slide('視野', 'fov', 70, 110, 1, '°', () => lens()), slide('晃動', 'shake', 0, 100, 5, '%', () => {}), slide('轉頭快慢', 'look', 20, 300, 5, '%', () => {}), slide('音量', 'volume', 0, 100, 5, '%', () => { sound.volume = set.volume / 100; }),
+    el('h2', '字的大小'), choice(([['一般', 100], ['大', 120], ['更大', 140]] as const).map(([n, k]): [string, boolean, () => void] => [n, set.text === k, () => { set.text = k; letters(); }])),
+    el('h2', '聲音字幕'), onOff('captions'), el('p', '打開後，狼嚎、鐘聲、雷聲這類聲音會寫成字，並說從哪一邊來', 'list'),
+    el('h2', '用花紋分辨'), onOff('marks', letters), el('p', '打開後，只靠顏色分的地方會多一層花紋', 'list'),
+    el('h2', '畫質'), choice([['自動', set.quality === 'auto', () => { set.quality = 'auto'; quality(); }], ['高', set.quality === 'high', () => { set.quality = 'high'; quality(); }], ['省電', set.quality === 'low', () => { set.quality = 'low'; quality(); }]]),
+    ...(input.touch ? [el('h2', '慣用手'), choice([['右手', !set.left, () => { set.left = false; }], ['左手', set.left, () => { set.left = true; }]])] : []),
+    stack(btn('全部還原', () => { reset(set); save(set); sound.volume = set.volume / 100; quality(); letters(); again(); })),
+  ];
+  return [...keys, ...rest];
 }
 
 // ---- 提示文字 ----
 /** 字級：所有說話、提示與面板的字一起放大。 */
-function letters(): void { document.documentElement.style.setProperty('--t', String(set.text / 100)); }
+function letters(): void { document.documentElement.style.setProperty('--t', String(set.text / 100)); document.body.classList.toggle('marks', set.marks); }
 function tip(s: string): void { if ($('tip').textContent !== s) $('tip').textContent = s; }
 function call(s: string): void { const c = $('call'); c.textContent = s; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
-const k = (a: Action) => (input.touch ? ACTIONS[a] : keyName(set.keys[a]));
+const k = (a: Action | 'dawn' | 'gale') => fill(`{${a}}`, set, input.touch).replace(/[「」]/g, '');
 const lessons: { text: () => string; done: (e: GameEvent[]) => boolean }[] = [
   { text: () => (input.touch ? '點「揮砍」，打中眼前的樁' : '走近樁，按左鍵揮砍'), done: (e) => e.some((x) => x.type === 'hit') },
   { text: () => (input.touch ? '在「揮砍」上往下滑，做出下劈' : '滑鼠往下拉的同時按左鍵，做出下劈'), done: (e) => e.some((x) => x.type === 'swing' && x.dir === 'down') },
@@ -387,6 +467,7 @@ function react(events: GameEvent[]): void {
     case 'block': hear('block', 0.9, e.at); fx.spark(e.at!, 'metal', facing, 0.7); { const s = pan(e.at); hero.jolt(0.5 - s * 0.9, -1, 2.5, 1.5 + s * 2, 2.2); } buzz(25); break;
     case 'evade': hear('dodge', 0.5); slow = 0.22; fx.ring([now.x, now.y + 0.1, now.z], '#a8f0dc', 1.3, 0.4, true); break;
     case 'hurt': {
+      flee();
       hear('hurt', 1, e.at); hear('oof', 0.6);
       $('hurt').style.opacity = '0.9';
       { const s = pan(e.from); hero.jolt(-s * 2.4 || 1, -2, 1.9, -s * 4 || 3, 2.4); } buzz(70);
@@ -402,8 +483,8 @@ function react(events: GameEvent[]): void {
       hear('wolf-yelp', 0.7, e.at); slow = Math.max(slow, 0.16);
       break;
     }
-    case 'warn': hear('wolf-warn', 0.95, e.at); break;
-    case 'warn-bite': hear('wolf-bite', 0.85, e.at); break;
+    case 'warn': flee(); hear('wolf-warn', 0.95, e.at); break;
+    case 'warn-bite': flee(); hear('wolf-bite', 0.85, e.at); break;
     case 'leap': hear('wolf-leap', 0.9, e.at); break;
     case 'feint': hear('growl', 0.35, e.at, 0.15); break;
     case 'wolf-land': hear('step-dirt', 0.5, e.at); break;
@@ -438,7 +519,7 @@ const duel: Duel = {
   view(dt, a) { at.lerpVectors(prev, now, a); view(dt, a); return at; },
   update(dt, a) {
     for (const [id, b] of beasts) { if (b.stale) { b.dispose(); beasts.delete(id); } else b.update(dt, a); }
-    fade(dt); fx.update(dt, stage.camera); if (town!.prowl.armed || document.body.classList.contains('sore') || Number($('hurt').style.opacity) > 0.01) hud(dt);
+    fade(dt); fx.update(dt, stage.camera); if (!input.touch || town!.prowl.armed || document.body.classList.contains('sore') || Number($('hurt').style.opacity) > 0.01) hud(dt);
   },
   quake(k) { shake(0.05 * k, 0.02 * (Math.random() - 0.5) * k, 0.03 * k); if (k > 0.5) buzz(40); },
   shift() { now.set(...arena.player.pos); prev.copy(now); at.copy(now); eyeY = now.y + EYE; },
@@ -468,10 +549,12 @@ function advance(real: number): void {
   if (phase !== 'play' || reading) pace = 1;
   const t = real * pace;
   tune(real);
-  const live = phase === 'play' && !reading;
+  const live = phase === 'play' && !reading; gate(real); if (phase === 'play') { if (!$('hud').hidden) face?.tick(real); if (greeting && entered) greet(firstTime); }
+  if (sheetAt && town) { const q = town.town.player.pos; if (Math.hypot(q[0] - sheetAt[0]!, q[2] - sheetAt[2]!) > 3) shutSheet(); }
   if (place === 'town' && live && $('say').hidden) tip(hints.step(real));
   if (place === 'town' && town) {
-    town.advance(town.prowl.armed ? t : real, live);
+    // 標題後面的城是活的；在城外就停著，免得人還沒進來就出事
+    if (phase === 'menu') homeT += real; town.advance(town.prowl.armed ? t : real, live || (phase === 'menu' && !town.town.outside && homeT < 120));
     if (!town.prowl.armed) boost(0);
     stage.draw(elapsed, OUT.copy(stage.camera.position).addScaledVector(stage.camera.getWorldDirection(DIR), 3.2), 0.55);
     return;
@@ -624,22 +707,12 @@ function put(id: string, prop: 'scaleX' | 'scaleY', v: number, child = false): v
 function hud(dt: number): void {
   if ($('hud').hidden) return;
   const p = arena.player;
-  put('hp', 'scaleX', p.hp / 100); put('st', 'scaleX', p.stamina / 100);
+  put('hp', 'scaleX', p.hp / 100); put('st', 'scaleX', place === 'town' && !town!.prowl.armed ? town!.town.player.stamina : p.stamina / 100);
   $('me').classList.toggle('low', p.hp < 30);
-  $('me').style.opacity = p.hp >= 100 && p.stamina >= 99 ? '0.35' : '1';
+  $('me').style.opacity = input.touch ? (p.hp >= 100 && p.stamina >= 99 ? '0.35' : '1') : '';
   const h = Number($('hurt').style.opacity || 0), floor = p.hp < 30 && p.hp > 0 ? 0.28 : 0;
   if (Math.abs(h - floor) > 0.005) $('hurt').style.opacity = String(floor + (h - floor) * Math.exp(-3 * dt));
-  for (const [id, sk] of [['dawnIcon', 'dawn'], ['galeIcon', 'gale']] as const) {
-    const max = sk === 'dawn' ? 4 : 6, cd = p.cooldown[sk];
-    put(id, 'scaleY', 1 - cd / max, true);
-    const ready = p.charging === sk && p.charged >= CHARGE;
-    $(id).classList.toggle('ready', ready);
-    const label = cd > 0 ? String(Math.ceil(cd)) : input.touch ? '' : keyName(set.keys[sk]);
-    const sm = $(id).querySelector('small')!;
-    if (sm.textContent !== label) sm.textContent = label;
-    const b = document.querySelector<HTMLElement>(`[data-hold="${sk}"]`)!;
-    b.classList.toggle('full', ready); b.classList.toggle('cool', cd > 0);
-  }
+  if (input.touch) for (const sk of ['dawn', 'gale'] as const) { const b = document.querySelector<HTMLElement>(`[data-hold="${sk}"]`)!; b.classList.toggle('full', p.charging === sk && p.charged >= CHARGE); b.classList.toggle('cool', p.cooldown[sk] > 0); }
   const s = arena.score, line = mode === 'hunt' ? `第 ${Math.max(1, arena.wave)} 波\n擊倒 ${s.kills}　彈反 ${s.parries}` : `練習場\n命中 ${s.hits}`;
   if (place === 'field' && $('where').textContent !== line) { $('where').textContent = line; $('errand').textContent = ''; }
   // 準星附近的狼，或剛打中的狼
@@ -682,7 +755,7 @@ function turnTo(q: readonly number[]): number {
 /** 身體、劍與命中的新聲音；出手時才載會慢半拍。 */
 const FEEL = ['sword-out', 'sword-in', 'jump', 'crouch', 'land-soft', 'land-hard', 'effort-1', 'effort-2', 'effort-3', 'oof', 'winded', 'breath', 'hit-fur-1', 'hit-fur-2', 'hit-fur-3', 'hit-fur-4', 'lift', 'swoop'];
 async function start(): Promise<void> {
-  input.bindTouch($('touch')); letters();
+  document.body.classList.toggle('touch', input.touch); input.bindTouch($('touch')); letters();
   sound.volume = set.volume / 100;
   quality();
   setHour(2);
@@ -690,7 +763,7 @@ async function start(): Promise<void> {
   let done = 0;
   const loader = new GLTFLoader();
   const base = `${import.meta.env.BASE_URL}assets/`;
-  const [tavern, self, sword, wolf] = await Promise.all(files.map((f) => loader.loadAsync(`${base}${f}.glb`).then((g) => { $('wait').textContent = `正在載入 ${++done} / ${files.length}`; return g; })));
+  const [tavern, self, sword, wolf] = await Promise.all(files.map((f) => loader.loadAsync(`${base}${f}.glb`).then((g) => { $('wait').textContent = `正在點燈 ${++done} / ${files.length}`; return g; })));
   wolfModel = wolf!;
   stage.scene.add(meadow);
   field = buildField(meadow as unknown as THREE.Scene, tavern!, low() ? 2200 : 5200);
@@ -706,4 +779,4 @@ stage.renderer.setAnimationLoop(frame);
 start().catch((e) => { console.error(e); $('wait').textContent = '載入失敗，請重新整理再試一次'; });
 
 // 自動測試用
-if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, beasts, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; }, get why() { return why; }, get reading() { return reading; }, hints } });
+if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { game: { begin, visit, get town() { return town; }, get arena() { return arena; }, beasts, input, menuDead, camera: stage.camera, film(dt: number) { stage.renderer.setAnimationLoop(null); advance(dt); }, info: () => ({ ...stage.renderer.info.render, ratio }), get phase() { return phase; }, get why() { return why; }, get reading() { return reading || !!sheetOn; }, hints, set, host, mount, get face() { return face; }, get locked() { return input.locked; }, async demo() { await dressUp(); const { demo } = await import('../ui/demo.ts'); mount(demo(host)); return face; } } });

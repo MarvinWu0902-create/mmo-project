@@ -13,7 +13,7 @@ const CSS = `
 #wheel button { position: absolute; left: 50%; top: 50%; width: 88px; height: 76px; margin: -38px -44px; padding: 2px; display: grid; justify-items: center; align-content: center; gap: 1px; border-color: transparent; background: none; font: 700 16px/1.2 "LXGW WenKai TC", "Kaiti TC", serif; touch-action: none; }
 #wheel button.on { background: #ffe0a0; border-color: var(--ink); }
 #wheel svg { width: 34px; height: 34px; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-#wheel small { font: 600 12px/1 "Noto Sans TC", sans-serif; color: var(--soft); }
+#wheel small { font: 600 15px/1 "Noto Sans TC", sans-serif; color: var(--soft); }
 #wheel > p { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 92px; text-align: center; font: 700 14px/1.35 "LXGW WenKai TC", "Kaiti TC", serif; overflow-wrap: anywhere; }
 #wheel > div { position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0; display: flex; gap: 8px; } #wheel > div button { all: unset; cursor: pointer; white-space: nowrap; padding: 5px 13px 6px; border-radius: 12px; background: #33202bd9; color: #fff8e6; font: 600 calc(14px * var(--t))/1.4 "Noto Sans TC", sans-serif; }
 @media (max-height: 480px) { #wheel { top: 42%; scale: .82; } }
@@ -41,7 +41,7 @@ export class Self {
   save(): void { try { localStorage.setItem(KEY, JSON.stringify({ name: this.name, look: this.look })); } catch { /* 不能儲存時，這次有效 */ } }
 }
 
-export interface Hooks { /** 可以招呼的時候才打得開。 */ ready(): boolean; taken(): readonly string[]; touch(): boolean; name(): string; pick(m: Move): void; rename(): void; /** 看著的那個人的名字；沒有就是 null。 */ facing(): { name: string; hidden: boolean } | null; /** 有沒有被你藏起來的人。 */ hiding(): boolean; mute(): void }
+export interface Hooks { /** 可以招呼的時候才打得開。 */ ready(): boolean; taken(): readonly string[]; touch(): boolean; /** 電腦的表情鍵。 */ emote(): string; name(): string; pick(m: Move): void; rename(): void; /** 看著的那個人的名字；沒有就是 null。 */ facing(): { name: string; hidden: boolean } | null; /** 有沒有被你藏起來的人。 */ hiding(): boolean; mute(): void }
 /** 招呼轉盤：一個鍵叫出來，往哪邊甩就是哪一個。 */
 export class Wheel {
   private readonly root = el('div'); private readonly spots: HTMLButtonElement[]; private readonly mid = el('p'); private readonly more = el('div');
@@ -55,6 +55,7 @@ export class Wheel {
     addEventListener('mousemove', (e) => { if (!this.open) return; e.stopImmediatePropagation(); this.aim(e.movementX, e.movementY); }, true);
     addEventListener('mousedown', (e) => { if (!this.open || this.root.contains(e.target as Node)) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.button === 0 && this.on >= 0) this.done(this.on); else this.shut(); }, true);
     addEventListener('keydown', (e) => {
+      if (!this.h.touch()) return; // 電腦的轉盤併進表情輪（ui/hud.ts）
       if (!this.open) { if (e.code === this.key && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement)) this.toggle(); return; }
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (e.code !== this.key && e.code !== 'KeyN' && e.code !== 'KeyX' && n < 0) return;
       e.stopImmediatePropagation(); e.preventDefault(); if (e.repeat) return;
@@ -65,7 +66,7 @@ export class Wheel {
   }
   /** 預設 T；玩家把 T 改成別的用途時，往後找一個沒人用的。 */
   get key(): string { const t = this.h.taken(); return ['KeyT', 'KeyG', 'KeyB', 'KeyH'].find((k) => !t.includes(k)) ?? 'KeyT'; }
-  get label(): string { return this.h.touch() ? '點「招呼」' : `按 ${keyName(this.key)}`; }
+  get label(): string { return this.h.touch() ? '點「招呼」' : `按住 ${keyName(this.h.emote())}`; }
   get open(): boolean { return !this.root.hidden; }
   private aim(dx: number, dy: number): void {
     const d = this.dir; d.x += dx; d.y += dy; const l = Math.hypot(d.x, d.y); if (l > 70) { d.x *= 70 / l; d.y *= 70 / l; }
@@ -75,10 +76,11 @@ export class Wheel {
   toggle(): void {
     if (this.open) { this.shut(); return; } if (!this.h.ready()) return;
     this.dir.x = this.dir.y = 0; this.light(-1); this.since = performance.now(); this.mid.textContent = this.h.name();
-    const f = this.h.facing(), T = this.h.touch(), line = (key: string, text: string, go: () => void) => { const b = el('button', T ? text : `${key}　${text}`); b.type = 'button'; press(b, () => { this.shut(); go(); }); return b; };
-    this.more.replaceChildren(line('N', '改名字', () => this.h.rename()), ...(f ? [line('X', `不看「${f.name}」`, () => this.h.mute())] : this.h.hiding() ? [line('X', '重新看見藏起來的人', () => this.h.mute())] : []));
+    const T = this.h.touch(); this.more.replaceChildren(...this.extra().map(({ key, text, go }) => { const b = el('button', T ? text : `${key}　${text}`); b.type = 'button'; press(b, () => { this.shut(); go(); }); return b; }));
     for (const s of this.root.querySelectorAll('small')) s.hidden = T; this.root.hidden = false;
   }
+  /** 轉盤底下那幾行：改名字、不看某人。 */
+  extra(): { key: string; text: string; go(): void }[] { const f = this.h.facing(); return [{ key: 'N', text: '改名字', go: () => this.h.rename() }, ...(f ? [{ key: 'X', text: `不看「${f.name}」`, go: () => this.h.mute() }] : this.h.hiding() ? [{ key: 'X', text: '重新看見藏起來的人', go: () => this.h.mute() }] : [])]; }
   shut(): void { this.root.hidden = true; }
   private done(i: number): void { this.shut(); this.h.pick(MOVES[i]!.id); }
 }

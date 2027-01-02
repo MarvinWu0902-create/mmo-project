@@ -5,7 +5,7 @@ import { reach } from '../game/hero.ts';
 import { shape } from '../town/gear.ts';
 import type { V } from '../town/masonry.ts';
 import type { Person } from '../town/person.ts';
-import type { Guest, Live, Setting } from './choose.ts';
+import type { Greet, Guest, Live, Setting } from './choose.ts';
 import type { Room } from './room.ts';
 import { solo } from './solo.ts';
 import { askName, dressUi, Self, Tag, Wheel, type Move } from './ui.ts';
@@ -89,13 +89,14 @@ class Others implements Live {
     this.crew.onLost = () => { this.sync(); this.tell(); };
     this.grown = s.people.flatMap((c, i) => (c.job === 'child' ? [] : [i]));
     this.line.id = 'about'; document.getElementById('tally')!.append(this.line);
-    this.wheel = new Wheel(this.hud, { ready: () => this.playing && !s.busy() && this.link.kind !== 'solo', taken: () => s.taken(), touch: () => s.input.touch, name: () => this.self.name, pick: (m) => this.pick(m), rename: () => this.rename(), facing: () => { const g = this.facing(); return g && { name: g.mate.name, hidden: g.mate.hidden }; }, hiding: () => [...this.crew.mates.values()].some((m) => m.hidden), mute: () => this.mute() });
+    this.wheel = new Wheel(this.hud, { ready: () => this.playing && !s.busy() && this.link.kind !== 'solo', taken: () => s.taken(), touch: () => s.input.touch, emote: () => s.emote(), name: () => this.self.name, pick: (m) => this.pick(m), rename: () => this.rename(), facing: () => { const g = this.facing(); return g && { name: g.mate.name, hidden: g.mate.hidden }; }, hiding: () => [...this.crew.mates.values()].some((m) => m.hidden), mute: () => this.mute() });
     // 分頁藏起來或回到主選單時，畫面不再更新；別人看到的是你坐下來歇著，不是一尊站著的像
     setInterval(() => { if (performance.now() - this.liveAt > IDLE && this.link.kind !== 'solo') this.send('rest', performance.now()); }, 1000);
   }
   start(link: Link): void { this.link = link; this.wheel.hail.hidden = false; link.card(this.self.name); }
 
   // ---- 你 ----
+  get greet(): Greet | null { return this.playing && this.link.kind !== 'solo' ? { pick: (m) => this.pick(m), extra: () => this.wheel.extra() } : null; }
   private mode(): PoseMode { const p = this.s.town.player, q = this.s.state(); return q ?? (this.sat || p.seat !== null ? 'sit' : p.mode === 'glide' ? 'glide' : p.mode === 'climb' ? 'climb' : p.crouched > 0.5 ? 'crouch' : 'walk'); }
   private send(mode: PoseMode, now: number): void {
     if (now - this.sentAt < this.link.gap) return;
