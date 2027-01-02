@@ -7,7 +7,7 @@ import { dress } from '../look.ts';
 import { GEAR } from './gear.ts';
 
 /** 坐在地上或蹲著的動作，以及臀部離地多高。 */
-const LOW: Partial<Record<Doing, number>> = { listen: 0.16, crouch: 0.34, doze: 0.5 };
+const LOW: Partial<Record<Doing, number>> = { listen: 0.16, crouch: 0.34, doze: 0.5, stoop: 0.26 };
 /** 大家一起做的動作共用同一個拍子。 */
 export const beat = { t: 0, rain: 0 };
 
@@ -56,7 +56,7 @@ export class Person {
     this.act = { 待機: get('待機'), 行走: get('行走'), 說話: get('說話'), 招呼: get('招呼') };
     for (const n of ['hips', 'spine', 'chest', 'neck', 'head', 'arm1_l', 'arm2_l', 'hand_l', 'arm1_r', 'arm2_r', 'hand_r', 'leg1_l', 'leg2_l', 'foot_l', 'leg1_r', 'leg2_r', 'foot_r', 'grip_l', 'grip_r']) this.saved.set(this.bone[n]!, this.bone[n]!.quaternion.clone());
     this.props = Object.fromEntries(Object.entries(props).map(([n, o]) => { const c = (o as THREE.Object3D).clone(); c.visible = false; this.root.add(c); return [n, c]; })) as unknown as Props;
-    scene.add(this.root);
+    this.root.rotation.order = 'YXZ'; scene.add(this.root);
   }
 
   /** 角色座標裡的位置，以標準身高換算。 */
@@ -97,9 +97,10 @@ export class Person {
     if (low !== undefined) this.seatH = low;
     const h = seated ? (r.task.seat || low !== undefined ? this.seatH : 0) : this.seatH;
     root.position.set(r.pos[0], r.pos[1] + (h - hip + 0.1) * this.sit, r.pos[2]);
+    const bed = act === 'sleep' && !walking; this.tilt += ((bed ? -Math.PI / 2 : act === 'lean' && !walking ? -0.13 : 0) - this.tilt) * (bed ? 1 : 1 - Math.exp(-5 * dt)); root.rotation.x = this.tilt; if (bed) root.position.y = r.pos[1] + 0.56;
     root.rotation.y = r.yaw;
-    const nap = (act === 'nap' || act === 'doze') && seated;
-    this.bow += ((act === 'doze' ? 0.3 : nap ? 0.62 : act === 'chop' ? 0.1 + 0.45 * swing(T + r.pos[0]) : act === 'crouch' ? 0.35 : act === 'cover' ? 0.3 : act === 'drill' ? 0.12 : act === 'stretch' ? Math.max(0, Math.sin(T * 0.9)) * 0.5 : act === 'write' ? 0.22 : act === 'sweep' ? 0.2 : act === 'pray' ? 0.3 : act === 'hammer' ? 0.28 : act === 'wipe' ? 0.24 : act === 'load' && !walking ? 0.5 : 0) - this.bow) * (1 - Math.exp(-4 * dt));
+    const nap = bed || ((act === 'nap' || act === 'doze') && seated);
+    this.bow += ((act === 'doze' ? 0.3 : nap ? 0.62 : act === 'chop' ? 0.1 + 0.45 * swing(T + r.pos[0]) : act === 'crouch' ? 0.35 : act === 'cover' ? 0.3 : act === 'drill' ? 0.12 : act === 'stretch' ? Math.max(0, Math.sin(T * 0.9)) * 0.5 : act === 'write' ? 0.22 : act === 'sweep' ? 0.2 : act === 'pray' ? 0.3 : act === 'hammer' ? 0.28 : act === 'wipe' ? 0.24 : (act === 'load' || act === 'draw') && !walking ? 0.5 : act === 'stoop' ? 0.18 : 0) - this.bow) * (1 - Math.exp(-4 * dt));
     b.spine!.rotateX(this.bow * 0.55); b.chest!.rotateX(this.bow * 0.45);
     if (!walking && !seated && !r.hauling) { const s = Math.sin(T * 0.23 + r.pos[0] * 3.1); b.hips!.rotateZ(s * 0.035); b.spine!.rotateZ(-s * 0.055); }
     if (act === 'play' && !walking) { const j = Math.abs(Math.sin(this.t * 5.2)); root.position.y += j * 0.12; }
@@ -143,6 +144,12 @@ export class Person {
     else if (act === 'stretch' && still) { const a = Math.sin(T * 0.9); put('l', 0.16 + Math.max(0, -a) * 0.4, a > 0 ? 1.1 - a * 0.5 : 1.3 - a * 0.52, 0.14 + Math.max(0, a) * 0.34); put('r', -0.16 - Math.max(0, -a) * 0.4, a > 0 ? 1.1 - a * 0.5 : 1.3 - a * 0.52, 0.14 + Math.max(0, a) * 0.34); }
     else if (act === 'write' && seated) { put('l', 0.13, 0.86, 0.33); put('r', -0.07 + Math.sin(T * 5 + me) * 0.03, 0.92, 0.32); }
     else if (act === 'feast' && seated) { const a = Math.max(0, Math.sin(T * 0.7 + me) - 0.3) / 0.7; put('l', 0.18, table, 0.34); put('r', -0.16 + a * 0.12, table + 0.03 + a * 0.42, 0.38 - a * 0.2); }
+    else if (r.task?.pail && r.act === 'walk') put('r', -0.3, 0.72, 0.06);
+    else if (act === 'lean' && still && free) { const a = Math.sin(T * 0.7 + me) * 0.008; put('l', -0.1, 1.13 + a, 0.13); put('r', 0.1, 1.08 + a, 0.155); }
+    else if (act === 'snack' && free && still) { const a = Math.max(0, Math.sin(T * 0.8 + me) - 0.2) / 0.8; put('r', -0.13 + a * 0.1, (seated ? 0.95 : 1.12) + a * (seated ? 0.24 : 0.36), 0.28 - a * 0.13); }
+    else if (act === 'stoop') { put('l', 0.14, 0.6, 0.34); put('r', -0.14, 0.6, 0.34); }
+    else if (act === 'read' && seated) { put('l', 0.1, 0.98, 0.3); put('r', -0.1, 0.98, 0.3); }
+    else if (act === 'draw' && still) { const a = Math.sin(T * 1.4) * 0.05; put('l', 0.12, 0.62 + a, 0.46); put('r', -0.12, 0.62 + a, 0.46); }
     else if (r.carry) { put('l', 0.17, 1.06, 0.3); put('r', -0.17, 1.06, 0.3); }
     else if (still && !seated && free && !this.armed && r.asked <= 0 && (act === 'chat' || act === 'look' || act === 'idle' || act === 'buy') && this.pose(r, T, put)) { /* 已擺好姿勢 */ }
     else if (act === 'wipe') { const a = this.t * 2.6, rest = Math.sin(this.t * 0.35) > 0.55; put('r', rest ? -0.24 : -0.05 + Math.sin(a) * 0.2, 1.13 / this.k, rest ? 0.34 : 0.42 + Math.cos(a) * 0.06); put('l', 0.26, 1.13 / this.k, 0.36); }
@@ -158,7 +165,7 @@ export class Person {
       if (nap) { put('l', 0.12, table, 0.34); put('r', -0.12, table, 0.34); }
       else if (!inside) { put('l', 0.1, 0.56 / this.k, 0.26); put('r', -0.1, 0.56 / this.k, 0.26); }
       else { put('l', 0.18, table, 0.3); put('r', THREE.MathUtils.lerp(-0.16, -0.03, sip), THREE.MathUtils.lerp(table + 0.03, 1.16, sip), THREE.MathUtils.lerp(0.36, 0.17, sip), 1); }
-    } else if (act === 'guard' || (this.armed && !seated && !walking)) put('r', -0.3, 1.04, 0.16);
+    } else if (act === 'guard' || (this.armed && !seated && !walking && !bed)) put('r', -0.3, 1.04, 0.16);
     for (const s of ['l', 'r'] as const) {
       if (!used[s]) this.hold[s] = Math.max(0, this.hold[s] - dt * 3.5);
       const k = THREE.MathUtils.smoothstep(this.hold[s], 0, 1);
@@ -178,6 +185,9 @@ export class Person {
     }
     const both = (k: Gear, rx: number, ry: number, rz: number, x = 0, y = 0, z = 0) => { const o = this.tool(k), g = palm('r'); o.position.set(g.x + x, g.y + y, g.z + z); o.rotation.set(rx, ry, rz); };
     if (wet) both('umbrella', 0.06, 0, 0.05, 0.05, 0.02, -0.06);
+    if (r.task?.pail && r.act === 'walk') both('pail', 0, 0, 0);
+    if (act === 'snack' && free && still) both('bun', 0, 0, 0, 0, 0.02, 0.03);
+    if (act === 'read' && seated) { const o = this.tool('slate'), g = palm('l'); o.position.set(g.x - 0.1, g.y + 0.03, g.z + 0.02); o.rotation.set(0.7, 0, 0); }
     if (r.hauling) { const o = this.tool('cart'); o.position.set(0, 0, -1.42); }
     if (torch) both('lantern', 0, 0, 0);
     if (act === 'lute' && still) both('lute', -0.1, 0, -1.15, 0, -0.02, -0.02);
@@ -186,7 +196,7 @@ export class Person {
     if (act === 'write' && seated) { const o = this.tool('slate'), g = palm('l'); o.position.set(g.x - 0.13, g.y + 0.02, g.z + 0.02); o.rotation.set(0.35, 0, 0); }
     if (r.carry) { P.box.visible = true; P.box.position.copy(palm('l')).add(palm('r')).multiplyScalar(0.5).add(v(0, -0.2, 0.06)); }
     if (seated && act === 'drink' && this.indoor && r.talking <= 0) { P.mug.visible = true; P.mug.position.copy(palm('r')).add(v(0, -0.055, 0.03)); P.mug.rotation.set(-sip * 0.95, 0.3, 0); }
-    if (act === 'drill' && still) { P.spear.visible = true; const g = palm('r'); P.spear.rotation.set(Math.PI / 2 - 0.12, 0, 0); P.spear.position.set(g.x, g.y, g.z + 0.3); } else if (this.armed && !seated) { P.spear.visible = true; P.spear.rotation.set(0, 0, 0); const g = palm('r'); P.spear.position.set(g.x, 1.13, g.z + 0.02); }
+    if (act === 'drill' && still) { P.spear.visible = true; const g = palm('r'); P.spear.rotation.set(Math.PI / 2 - 0.12, 0, 0); P.spear.position.set(g.x, g.y, g.z + 0.3); } else if (this.armed && !seated && !bed) { P.spear.visible = true; P.spear.rotation.set(0, 0, 0); const g = palm('r'); P.spear.position.set(g.x, 1.13, g.z + 0.02); }
 
     // 看向玩家：頭先轉，身體不動
     const H = this.head.getWorldPosition(v()), to = eye.clone().sub(H), yaw = Math.atan2(to.x, to.z) - r.yaw, near = r.asked > 0 ? 1 : r.notice;
@@ -201,7 +211,7 @@ export class Person {
     this.face.update(nap ? 1 : this.t);
     this.sway.update(dt);
   }
-  seatH = 0;
+  seatH = 0; private tilt = 0;
   /** 在屋裡（桌邊會拿杯子）。 */
   indoor = false;
   /** 拿長矛的守衛。 */

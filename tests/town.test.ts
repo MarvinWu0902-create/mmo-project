@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { DEEDS, HAIL, PAGES, TABOO, TALK } from '@hengmu/content';
-import { LIVES, Town, type Stroll, type TownMap } from '@hengmu/core';
+import { DAY, LIVES, Town, type Stroll, type TownMap } from '@hengmu/core';
 
 const map = JSON.parse(readFileSync(new URL('../apps/client/public/assets/street.json', import.meta.url), 'utf8')) as TownMap;
 const IDLE: Stroll = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: false };
@@ -54,7 +54,7 @@ test('居民一整天都有事做，也不會卡住', () => {
   t.player.pos = [-12, 0, -4];
   const acts = new Map(Object.keys(LIVES).map((k) => [k, new Set<string>()]));
   const walk = new Map<string, number>();
-  for (let i = 0; i < 60 * 60 * 24; i++) {
+  for (let i = 0; i < 60 * 60 * DAY.real; i++) {
     t.step(1 / 60, IDLE);
     for (const r of t.residents) {
       acts.get(r.id)!.add(r.act);

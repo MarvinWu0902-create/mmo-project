@@ -7,6 +7,8 @@ import { hat, shape } from './gear.ts';
 import { wear } from './wear.ts';
 import { beat, Person, type Props } from './person.ts';
 
+/** 躺平。 */
+const LIE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 /** 遠處最多同時畫幾個人。 */
 const CAP = 320;
 const LOOKS = ['heling', 'climber', 'shiqiu', 'azhen', 'youan', 'shizhu', 'muchuan', 'dengsui', 'zhudan', 'yadou'];
@@ -123,8 +125,8 @@ export class Crowd {
       if (this.live.has(r.id) || d < 2) continue;
       const walk = r.speed > 0.2, k = walk ? Math.floor(this.t * 4 * (r.speed / 0.86) / (c.life.tall / 1.66) + c.hair) % 4 : 4, geo = this.geos[LOOKS.indexOf(c.look)]![k]!;
       if (this.used >= CAP) break;
-      const sit = r.seated || r.act === 'listen' || r.act === 'crouch' ? 0.42 : 0;
-      M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1));
+      const sit = r.seated || r.act === 'listen' || r.act === 'crouch' || r.act === 'stoop' ? 0.42 : 0;
+      M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1)); if (r.act === 'sleep' && !walk) { if (d > 14) continue; P.y += 0.56; M.compose(P, Q.multiply(LIE), S); }
       if (this.shade && d < 24 && this.shade.count < 90) this.shade.setMatrixAt(this.shade.count++, M);
       const slot = this.slots[this.used++]!; this.batch.setGeometryIdAt(slot, geo); this.batch.setMatrixAt(slot, M); this.batch.setColorAt(slot, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); this.batch.setVisibleAt(slot, true);
       if (town.rain > 0.2 && r.brolly && !sit && r.act !== 'shelter' && !r.hauling && !town.roomAt(r.pos[0], r.pos[2], r.pos[1])) { const u = this.brollies[c.hair % 3]!; if (u.count < 70) { M.compose(P.set(r.pos[0] - Math.cos(r.yaw) * 0.1, r.pos[1] + (c.life.tall - 1.66), r.pos[2] + Math.sin(r.yaw) * 0.1), Q, S); u.setMatrixAt(u.count++, M); } }

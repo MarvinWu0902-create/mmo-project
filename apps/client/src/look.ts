@@ -77,10 +77,10 @@ export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
     s.uniforms.uFlash = flash;
     if (color) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${color}`);
     swaying(s);
-    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uTurn: air.turn, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm });
+    Object.assign(s.uniforms, { uWet: air.wet, uRoomA: air.roomA, uRoomB: air.roomB, uTurn: air.turn, uDim: air.dim, uSky: air.sky, uLamp: air.lamps, uWarm: air.warm, uClock: air.time });
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${SWAY}\n${WHERE}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uTurn; uniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim; uniform vec4 uLamp[4]; varying vec3 vAt;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uTurn; uniform vec3 uRim, uRoomA, uRoomB, uSky, uWarm; uniform float uFlash, uWet, uDim, uClock; uniform vec4 uLamp[4]; varying vec3 vAt;')
       .replace('#include <opaque_fragment>', `
         float edge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));
         float up = saturate((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).y * normal.y * 0.6 + 0.45);
@@ -94,9 +94,22 @@ export function toon(map?: THREE.Texture, color = ''): THREE.MeshToonMaterial {
         if (soak > 0.01) {
           // 濕潤：顏色變深，平面映出天空與燈火
           vec3 eye = normalize(vAt - cameraPosition), back = reflect(eye, vec3(0.0, 1.0, 0.0));
-          float pool = flatness * smoothstep(0.25, 0.75, 0.5 + 0.28 * sin(vAt.x * 1.9 + sin(vAt.z * 1.3) * 1.7) + 0.28 * sin(vAt.z * 2.3 + sin(vAt.x * 0.9) * 2.0));
-          float grazing = pow(1.0 - saturate(-eye.y), 3.0);
+          float grazing = pow(1.0 - saturate(-eye.y), 3.0), pool = 0.2 * flatness;
+          #ifdef PUDDLE
+          // 積水：三種尺度的雜訊疊在一起，只留在平的、低的地方；遠了就淡成一片水光，看不出花樣
+          float reach = distance(vAt, cameraPosition), level = smoothstep(0.955, 0.994, inverseTransformDirection(normalize(normal), viewMatrix).y), close = 1.0 - smoothstep(24.0, 72.0, reach), brink = 0.0; pool = 0.1 * level;
+          if (level * close > 0.0) {
+            vec2 g = vAt.xz; float hold = soft(g * 0.047 + 11.0) * 0.46 + soft(mat2(0.8, 0.6, -0.6, 0.8) * g * 0.19) * 0.34 + soft(mat2(0.6, -0.8, 0.8, 0.6) * g * 0.83) * 0.14 + soft(g * 3.1) * 0.06 + LOW * 0.2 - (1.0 - level) * 0.45 - 0.532;
+            float water = smoothstep(0.0, 0.012 + reach * 0.0016, hold) * close; brink = smoothstep(-0.085, 0.0, hold) * close; pool = max(pool, water);
+            // 水面映著天，近地平線的地方暗一點，像映著遠處的坡；雨點打出一圈圈漣漪
+            float ring = 0.0; if (water > 0.0 && reach < 15.0) for (int i = 0; i < 2; i++) { vec2 q = g * (1.9 + float(i) * 0.8) + float(i) * 7.3, c = floor(q); float beat = uClock * 0.85 + hh(c) * 9.0, age = fract(beat); vec2 o = 0.5 + 0.34 * (vec2(hh(c + floor(beat)), hh(c + floor(beat) + 5.0)) - 0.5); ring += smoothstep(0.07, 0.0, abs(distance(fract(q), o) - age * 0.34)) * (1.0 - age); }
+            vec3 glass = uSky * (0.62 + 0.38 * smoothstep(0.03, 0.34, back.y + 0.05 * (soft(g * 1.7 + uClock * 0.35) - 0.5))) + uSky * ring * 0.3 * (1.0 - smoothstep(8.0, 15.0, reach));
+            outgoingLight *= 1.0 - soak * 0.3 * brink; outgoingLight = mix(outgoingLight, mix(outgoingLight * 0.8, glass, 0.28 + 0.62 * grazing), soak * water);
+          }
+          pool *= 1.0 - close; outgoingLight *= 1.0 - 0.3 * soak * (0.45 + 0.55 * flatness) * (1.0 - brink);
+          #else
           outgoingLight *= 1.0 - 0.34 * soak * (0.45 + 0.55 * flatness);
+          #endif
           outgoingLight = mix(outgoingLight, uSky, soak * pool * (0.1 + 0.62 * grazing));
           for (int i = 0; i < 4; i++) {
             vec3 d = uLamp[i].xyz - vAt; float far = length(d); d /= far;
@@ -274,9 +287,12 @@ export function earth(map: THREE.Texture, kind: THREE.Texture, size: THREE.Vecto
     diffuseColor.rgb = mix(mix(open, cA, road), cB, plaza);`);
   const inner = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uMap = { value: map }; s.uniforms.uKind = { value: kind }; s.uniforms.uSize = { value: size }; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uMap, uKind; uniform vec4 uSize;\n${HASH}\n${SOFT}\n${DOTS}`); };
-  m.customProgramCacheKey = () => 'earth';
+  m.defines = { ...m.defines, PUDDLE: '', LOW: '0.0' }; m.customProgramCacheKey = () => 'earth';
   return m;
 }
+/** 遠處的地形格子很粗，三段光影會在崖壁上切出一塊塊硬邊的灰斑；越遠就越接近連續的明暗。 */
+const FADE = `uniform sampler2D gradientMap;
+vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) { float q = dot(normal, lightDirection) * 0.5 + 0.5, hard = textureLod(gradientMap, vec2(q, 0.0), 0.0).r, ramp = 0.41 + 0.26 * saturate((q - 0.125) * 4.0) + 0.22 * saturate((q - 0.375) * 4.0) + 0.11 * saturate((q - 0.625) * 4.0); return vec3(mix(hard, ramp, smoothstep(35.0, 110.0, distance(vAt, cameraPosition)))); }`;
 /** 野外的地面：顏色存在頂點上，這裡加上細節；陡的地方露出石化的木紋。 */
 export function ground(): THREE.MeshToonMaterial {
   const m = toon(undefined, `{ vec3 fn = normalize(cross(dFdx(vAt), dFdy(vAt))); float steep = 1.0 - smoothstep(0.58, 0.8, abs(fn.y)), d = distance(vAt, cameraPosition), close = 1.0 - smoothstep(20.0, 90.0, d);
@@ -294,8 +310,8 @@ export function ground(): THREE.MeshToonMaterial {
       totalEmissiveRadiance += vec3(1.0, 0.56, 0.16) * (thin + twig) * uVein * (beat * 0.75 + ring * 3.2) + vec3(0.9, 0.5, 0.18) * ring * 0.09;
     } }`);
   const inner = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uVein = air.vein; s.uniforms.uFire = air.fire; s.uniforms.uOld = air.old; s.uniforms.uWave = air.wave; s.uniforms.uTime = air.time; s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uVein, uTime; uniform vec4 uFire; uniform vec4 uOld[5]; uniform vec2 uWave;\n${HASH}\n${SOFT}\n#define VEIN(p) ((soft((p) * 0.05) * 1.3 + soft((p) * 0.19) * 0.28) * 2.6 + (p).x * 0.006)`); };
-  m.customProgramCacheKey = () => 'wild';
+  m.onBeforeCompile = (s, r) => { inner.call(m, s, r); s.uniforms.uVein = air.vein; s.uniforms.uFire = air.fire; s.uniforms.uOld = air.old; s.uniforms.uWave = air.wave; s.uniforms.uTime = air.time; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float hollow; varying float vHollow;').replace('#include <begin_vertex>', 'vHollow = hollow;\n#include <begin_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <gradientmap_pars_fragment>', FADE).replace('#include <common>', `#include <common>\nvarying float vHollow; uniform float uVein, uTime; uniform vec4 uFire; uniform vec4 uOld[5]; uniform vec2 uWave;\n${HASH}\n${SOFT}\n#define VEIN(p) ((soft((p) * 0.05) * 1.3 + soft((p) * 0.19) * 0.28) * 2.6 + (p).x * 0.006)`); };
+  m.defines = { ...m.defines, PUDDLE: '', LOW: 'vHollow' }; m.customProgramCacheKey = () => 'wild';
   return m;
 }
 /** 運河水面：映出天色，帶著緩慢的波紋。 */

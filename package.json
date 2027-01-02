@@ -18,8 +18,9 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "assets": "python3 tools/blender/build.py",
     "audio": "python3 tools/audio/build.py",
-    "smoke": "node tests/smoke/play.mjs && npm run smoke:town && npm run smoke:wild",
+    "smoke": "node tests/smoke/play.mjs && npm run smoke:town && npm run smoke:phone && npm run smoke:wild",
     "smoke:town": "node tests/smoke/town.mjs",
+    "smoke:phone": "node tests/smoke/phone.mjs",
     "smoke:wild": "node tests/smoke/wild.mjs",
     "film": "node tests/smoke/film.mjs"
   },

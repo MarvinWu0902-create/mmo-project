@@ -41,9 +41,63 @@ export const beyond = (x: number, z: number): number => Math.hypot(Math.max(SIZE
 export const MARCH: [number, number][] = [[178, 146], [120, 143], [50, 143], [-22, 146], [-66, 124], [-88, 84], [-108, 104], [-100, 150], [-66, 190], [-10, 208], [56, 214], [118, 206], [168, 186], [190, 168]];
 /** 離牠的路多遠。 */
 export const march = (x: number, z: number): number => { if (x < -150 || x > 232 || z < 44 || z > 256) return 99; let d = 1e9; MARCH.forEach((a, i) => { const b = MARCH[(i + 1) % MARCH.length]!, dx = b[0] - a[0], dz = b[1] - a[1], k = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(a[0] + dx * k - x, a[1] + dz * k - z)); }); return d; };
+/** 小路：被走出來的痕跡。 */
+export const TRAILS: [number, number][][] = [
+  [[217, -3], [238, 2], [262, 22], [284, 23], [294, 37], [291, 60], [292, 104], [300, 148]], [[262, 22], [300, 2], [332, -30], [352, -60]],
+  // 上舊環的石階繞著台地東側盤上去，不直接翻崖
+  [[72, -108], [70, -128], [52, -150], [47, -170], [38, -192], [23, -205], [-10, -222], [-20, -232], [-24, -241], [-21, -252], [-20, -263], [-22, -274], [-29, -282], [-44, -284], [-62, -282]],
+  // 過根橋，避開積水的窪地，再沿著髓道山的東脊盤上去
+  [[70, -128], [82, -144], [93.5, -160], [118.5, -166], [123, -169], [130, -188], [150, -220], [184, -246], [212, -268], [223, -290], [213, -312], [202, -328], [199, -344], [197, -358], [188, -369], [178, -371], [169, -377], [167, -387], [170, -397], [163, -407], [152, -415], [140, -421]],
+  [[62, 122], [64, 142], [82, 176], [88, 226], [80, 280], [83, 292], [85.5, 300], [84, 308], [88, 317], [92, 330]], [[64, 142], [26, 160], [-30, 176], [-96, 168]],
+  [[-13, -33], [-36, -34], [-74, -20], [-120, 6], [-168, 40], [-214, 66], [-262, 72]],
+];
+/** 小路過水的地方：哪一條小路的第幾段到第幾段，兩座各用當地的材料。 */
+export interface Crossing { id: 'root' | 'caps'; name: string; trail: number; from: number; to: number; /** 半寬、中間垂多少、離地多高。 */ half: number; sag: number; up: number }
+export const CROSSINGS: Crossing[] = [{ id: 'root', name: '根橋', trail: 3, from: 2, to: 3, half: 1.15, sag: 1.1, up: 0.05 }, { id: 'caps', name: '蕈盤步道', trail: 4, from: 5, to: 8, half: 1.25, sag: 0, up: 0.42 }];
+/** 小路每公尺一點：被踩出來的高度，以及這裡的地形要聽它多少。 */
+export interface Pace { x: number; z: number; y: number; w: number; trail: number; /** 往前走每公尺升高多少。 */ rise: number; yaw: number }
+/** 走得舒服的最陡坡度，約 31 度；比這陡的地方會被切出一條斜路。 */
+export const GRADE = 0.6;
+const BENCH = 5, lanes = new Map<number, Pace[]>(), bin = (x: number, z: number): number => Math.floor(x / 8) * 4096 + Math.floor(z / 8);
+let paces: Pace[] | null = null;
+export function footpath(): readonly Pace[] {
+  if (paces) return paces;
+  const all: Pace[] = (paces = []);
+  TRAILS.forEach((t, n) => {
+    const skip = CROSSINGS.find((c) => c.trail === n); let run: Pace[] = [];
+    const close = () => {
+      // 在原本的地形上下各拉一條不超過坡度的線，取中間：切掉的與墊高的差不多
+      const raw = run.map((p) => p.y), dry = raw.map((y) => Math.max(y, WATER + 0.45)), lo = [...dry], hi = [...dry], m = raw.length, gap = (i: number) => Math.hypot(run[i]!.x - run[i - 1]!.x, run[i]!.z - run[i - 1]!.z) * GRADE;
+      for (let i = 1; i < m; i++) { lo[i] = Math.max(lo[i]!, lo[i - 1]! - gap(i)); hi[i] = Math.min(hi[i]!, hi[i - 1]! + gap(i)); }
+      for (let i = m - 1; i > 0; i--) { lo[i - 1] = Math.max(lo[i - 1]!, lo[i]! - gap(i)); hi[i - 1] = Math.min(hi[i - 1]!, hi[i]! + gap(i)); }
+      const need = run.map((p, i) => { p.y = (lo[i]! + hi[i]!) / 2; const a = Math.sin(p.yaw), b = Math.cos(p.yaw), side = Math.abs(bare(p.x + b * 2, p.z - a * 2) - bare(p.x - b * 2, p.z + a * 2)) / 4; return Math.max(mix(0.15, 0.8, Math.abs(p.y - raw[i]!)), mix(0.45, 0.8, side)); });
+      run.forEach((p, i) => { let w = 0; for (let k = -7; k <= 7; k++) w = Math.max(w, (need[i + k] ?? 0) * (1 - Math.abs(k) / 8)); p.w = w; const u = run[Math.max(0, i - 1)]!, v = run[Math.min(m - 1, i + 1)]!; p.rise = (v.y - u.y) / (Math.hypot(v.x - u.x, v.z - u.z) || 1); });
+      all.push(...run); run = [];
+    };
+    for (let i = 0; i + 1 < t.length; i++) {
+      if (skip && i >= skip.from && i < skip.to) { if (run.length) { const [x, z] = t[i]!; run.push({ ...run[run.length - 1]!, x, z, y: bare(x, z) }); close(); } continue; }
+      const [ax, az] = t[i]!, [bx, bz] = t[i + 1]!, l = Math.hypot(bx - ax, bz - az), q = Math.ceil(l), yaw = Math.atan2(bx - ax, bz - az);
+      for (let k = 0; k < q; k++) { const x = ax + ((bx - ax) * k) / q, z = az + ((bz - az) * k) / q; run.push({ x, z, y: bare(x, z), w: 0, trail: n, rise: 0, yaw }); }
+    }
+    if (run.length) close();
+  });
+  for (const p of all) if (p.w > 0.02) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = bin(p.x + i * 8, p.z + j * 8); (lanes.get(k) ?? lanes.set(k, []).get(k)!).push(p); }
+  return all;
+}
 /** 野外的地面高度。 */
 export function wild(x: number, z: number): number {
   if (isDeep(x)) return floorAt(x, z);
+  let h = bare(x, z); if (!paces) footpath();
+  const near = lanes.get(bin(x, z));
+  if (near) {
+    // 離最近的兩三步加權平均，轉彎處才不會有折痕
+    let best = BENCH, sum = 0, y = 0, w = 0; for (const p of near) { const d = Math.hypot(p.x - x, p.z - z); if (d > BENCH + 1) continue; if (d < best) best = d; const k = Math.exp(-d * d * 0.9) + 1e-9; sum += k; y += p.y * k; w += p.w * k; }
+    if (best < BENCH) h += (y / sum - h) * (w / sum) * (1 - mix(1.5, BENCH, best));
+  }
+  return dig(x, z, h);
+}
+/** 還沒有人走過時的地形。 */
+function bare(x: number, z: number): number {
   const d = beyond(x, z), rim = Math.hypot(x - RING.x, z - RING.z), b = biome(x, z);
   let h = 3.4 + 6.4 * noise(x / 95, z / 95) + 2.1 * noise(x / 31 + 9, z / 31) + 0.35 * noise(x / 8, z / 8 + 3);
   h += b.forest * (3 + 5 * noise(x / 42, z / 42 + 5));
@@ -65,7 +119,7 @@ export function wild(x: number, z: number): number {
   if (rim > RING.r - 40) h += 150 * mix(RING.r - 14, RING.r + 30, rim + 9 * noise(x / 22, z / 22)) + 9 * mix(RING.r - 40, RING.r - 14, rim);
   const c = land(clamp(x, SIZE.x0, SIZE.x1), clamp(z, SIZE.z0, SIZE.z1)), flat = mix(3, 46, d);
   const gorge = river < 9 && (z < SIZE.z0 || z > SIZE.z1) ? 1 : flat;
-  return dig(x, z, c + (h - c) * gorge);
+  return c + (h - c) * gorge;
 }
 
 /** 立體的東西：巨根（一節一節的圓柱）與蕈傘、巨石（橢球）。都可以踩、可以爬。 */
@@ -90,19 +144,25 @@ export const ROOTS: Root[] = ROOT.map(([name, r0, r1, p]) => {
   pts.push(q[q.length - 1]!);
   return { name, r0, r1, pts };
 });
-/** 小路：被走出來的痕跡。 */
-export const TRAILS: [number, number][][] = [
-  [[217, -3], [238, 2], [262, 22], [286, 60], [292, 104], [300, 148]], [[262, 22], [300, 2], [332, -30], [352, -60]],
-  [[72, -108], [70, -128], [52, -150], [30, -186], [-10, -222], [-46, -250], [-70, -280]], [[70, -128], [96, -170], [150, -220], [196, -280], [176, -360], [140, -412]],
-  [[62, 122], [64, 142], [82, 176], [88, 226], [80, 280], [92, 330]], [[64, 142], [26, 160], [-30, 176], [-96, 168]],
-  [[-13, -33], [-36, -34], [-74, -20], [-120, 6], [-168, 40], [-214, 66], [-262, 72]],
-];
 /** 離最近的小路多遠。 */
 export function trail(x: number, z: number): number {
   let best = 1e9;
   for (const t of TRAILS) for (let i = 0; i + 1 < t.length; i++) { const [ax, az] = t[i]!, [bx, bz] = t[i + 1]!, dx = bx - ax, dz = bz - az, k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(ax + dx * k - x, az + dz * k - z); if (d < best) best = d; }
   return best;
 }
+/** 過水的路面，一小段一小段：中心、朝向、半寬、半長、高度、每公尺升高多少。 */
+export interface Deck { x: number; z: number; y: number; yaw: number; half: number; long: number; tilt: number }
+export function decks(c: Crossing): Deck[] {
+  const t = TRAILS[c.trail]!.slice(c.from, c.to + 1), cut = t.slice(1).map((q, i) => Math.hypot(q[0] - t[i]![0], q[1] - t[i]![1])), all = cut.reduce((a, b) => a + b, 0);
+  const at = (s: number): [number, number] => { let i = 0; while (i < cut.length - 1 && s > cut[i]!) s -= cut[i++]!; const k = s / cut[i]!, [ax, az] = t[i]!, [bx, bz] = t[i + 1]!; return [ax + (bx - ax) * k, az + (bz - az) * k]; };
+  const y0 = wild(...t[0]!) + c.up, y1 = wild(...t[t.length - 1]!) + c.up;
+  if (c.id === 'root') { const n = 16, l = all + 1.6, high = (k: number) => y0 + (y1 - y0) * k - c.sag * 4 * k * (1 - k); return Array.from({ length: n }, (_, i): Deck => { const u = i / n, v = (i + 1) / n, [x, z] = at(((u + v) / 2) * l - 0.8), yaw = Math.atan2(t[1]![0] - t[0]![0], t[1]![1] - t[0]![1]); return { x, z, y: (high(u) + high(v)) / 2, yaw, half: c.half, long: l / n / 2 + 0.03, tilt: (high(v) - high(u)) / (l / n) }; }); }
+  // 蕈盤一片疊著一片，高低差都在半步以內
+  const n = Math.round(all / 1.75); return Array.from({ length: n + 1 }, (_, i): Deck => { const s = (i / n) * all, [x, z] = at(s), [u, v] = at(Math.min(all, s + 0.5)), [p, q] = at(Math.max(0, s - 0.5)), r = c.half + 0.35 * hash(i, 61); return { x, z, y: Math.max(wild(x, z) + 0.1, WATER + c.up + (i % 2) * 0.1 + 0.05 * hash(i, 67)), yaw: Math.atan2(u - p, v - q), half: r * 0.84, long: r * 0.84, tilt: 0 }; });
+}
+/** 在橋面正上方或正下方嗎？小路的顏色與草不會畫到河底去。 */
+export const spanned = (x: number, z: number): boolean => CROSSINGS.some((c) => { const t = TRAILS[c.trail]!; for (let i = c.from; i < c.to; i++) { const [ax, az] = t[i]!, [bx, bz] = t[i + 1]!, dx = bx - ax, dz = bz - az, k = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz); if (k > 0 && k < 1 && Math.hypot(ax + dx * k - x, az + dz * k - z) < 3.2) return true; } return false; });
+const crossShapes = (): Shape[] => CROSSINGS.flatMap((c) => decks(c).map((d): Shape => { const r = Math.hypot(d.half, d.long), at: V3 = [d.x, d.y - 0.1 - Math.abs(d.tilt) * d.long - 0.12, d.z]; return { a: at, b: at, ra: r, rb: r, kind: 'shelf', box: [d.half, 0.12, d.long], ry: d.yaw }; }));
 /** 彈傘菇：踩上去會把人彈到空中。x、z、傘半徑、柄高、彈力。 */
 export const CAPS: [number, number, number, number, number][] = [
   [-38, 42, 2.1, 1.1, 13], [-52, 54, 2.8, 2.2, 15], [-176, -18, 3.4, 2.4, 19], [-232, 30, 3, 2, 17], [-214, 150, 2.6, 1.6, 15], [-268, -60, 3.6, 3, 20], [-300, 40, 2.8, 2, 17],
@@ -119,9 +179,11 @@ export const DRAFTS: [number, number, number, number][] = [
 /** 立石與散落的巨石，位置固定。 */
 const BOULDERS: [number, number, number, number][] = (() => {
   const out: [number, number, number, number][] = [];
-  for (let i = 0; i < 620 && out.length < 190; i++) {
+  for (let i = 0; i < 800 && out.length < 190; i++) {
     const x = RING.x + (hash(i, 11) * 2 - 1) * 450, z = RING.z + (hash(i, 23) * 2 - 1) * 450, s = 0.7 + 3.4 * hash(i, 37) ** 2.4, b = biome(x, z);
-    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70 || march(x, z) < 14) continue;
+    if (beyond(x, z) < 14 || Math.hypot(x - RING.x, z - RING.z) > 445 || Math.abs(x - canal(z)) < 15 || (b.marsh > 0.3 && s > 1.6) || Math.hypot(x - 130, z + 462) < 70 || march(x, z) < 14 || trail(x, z) < s + 2) continue;
+    // 石頭會滾下陡坡，不會黏在崖壁上
+    const h = wild(x, z), q = s + 0.8; if ([[q, 0], [-q, 0], [0, q], [0, -q]].some(([a, b]) => Math.abs(wild(x + a!, z + b!) - h) > q * 0.55)) continue;
     out.push([x, z, s, 0.6 + 0.35 * hash(i, 41)]);
   }
   return out;
@@ -162,7 +224,8 @@ export const SHAPES: Shape[] = [
   ...ROOTS.flatMap((r) => r.pts.slice(0, -1).map((a, i): Shape => { const n = r.pts.length - 1, k = (t: number) => r.r0 + (r.r1 - r.r0) * t; return { a, b: r.pts[i + 1]!, ra: k(i / n), rb: k((i + 1) / n), kind: 'root' }; })),
   ...CAPS.flatMap(([x, z, r, t, v]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 0.5, z], b: [x, y + t, z], ra: r * 0.3, rb: r * 0.22, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.42, kind: 'cap', bounce: v }]; }),
   ...SHROOMS.flatMap(([x, z, r, t]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 1, z], b: [x, y + t, z], ra: r * 0.24, rb: r * 0.17, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.34, kind: 'cap' }]; }),
-  ...BOULDERS.map(([x, z, s, f]): Shape => ({ a: [x, wild(x, z) + s * f * 0.35, z], b: [x, wild(x, z) + s * f * 0.35, z], ra: s, rb: s, flat: f, kind: 'rock' })),
+  ...BOULDERS.map(([x, z, s, f]): Shape => { const r = s * 0.8, low = Math.min(wild(x + r, z), wild(x - r, z), wild(x, z + r), wild(x, z - r)), y = Math.min(wild(x, z) + s * f * 0.35, low + s * f * 0.6); return { a: [x, y, z], b: [x, y, z], ra: s, rb: s, flat: f, kind: 'rock' }; }),
+  ...crossShapes(),
   ...deepShapes(), ...spireShapes(), ...oldShapes(), ...hatchShapes(),
 ];
 const CELL = 14, grids = [new Map<number, Shape[]>(), new Map<number, Shape[]>()] as const;
