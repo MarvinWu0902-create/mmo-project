@@ -65,7 +65,7 @@ export const quests: Quest[] = [
         { id: 'note', pick: '在蓋子裡貼一張紙：「空手來也可以」', to: null, say: [{ mood: 5, text: ['你寫，我貼。字大一點，他兒子眼力不好。', '那我以後就少一罐會回來的蜜了。', '嗯。少得好。'] }], after: [{ k: 'bond', who: 'person:n135', n: 2 }, { k: 'give', item: 'thing:nuts', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 9 }] },
   { id: 'plaza.blank-slips', kind: 'quest', name: '多出來的空白', who: 'person:n20', from: '椿雨每次出城前都去抽一張木片。她抽過「橋」，那天橋斷了；抽過「鹽」，那天隊友哭了一路。她不敢不抽，就自己削了空白的木片，洗乾淨手，趁收攤放進去，好多幾次機會抽到「什麼都不會發生」。', links: ['thing:keep.blank-slip', 'quest:plaza.same-jar', 'person:n97'],
-    ask: ['隔壁抽木片那攤，每晚收攤都多一張空白的。', '她嚇得手抖，找錢找錯，害我要幫她收攤。煩死了。', '你去抓。抓到了，我那籃蛋算你便宜。不是免費。'], why: '他嘴上嫌煩，已經連著五天幫隔壁收攤，自己的帳都沒算。', turn: '放空白木片的人，是想抽到一張「什麼都不會發生」。', snag: 'doubt', plight: 'cheated', drop: '不抓拉倒。那你手空著，過來搬這籃。',
+    ask: ['隔壁抽木片那攤，每晚收攤都多一張空白的。', '她嚇得手抖，找錢找錯，害我要幫她收攤。煩！', '你去抓。抓到了，我那籃蛋算你便宜。不是免費。'], why: '他嘴上嫌煩，已經連著五天幫隔壁收攤，自己的帳都沒算。', turn: '放空白木片的人，是想抽到一張「什麼都不會發生」。', snag: 'doubt', plight: 'cheated', drop: '不抓拉倒。那你手空著，過來搬這籃。',
     beats: [
       { id: 'hide', do: 'guard', at: 'place:town.stalls', n: 15, when: { hour: [19, 24] }, hint: '收攤以後，躲在攤子旁邊等。', say: [{ who: 'me', text: ['攤子都蓋上布了。有人蹲到籤筒旁邊，甩乾手上的水。', '她放進一張木片，搖一搖。搖得很勻，像在拜託誰。'] }], next: 'who' },
       { id: 'who', do: 'talk', at: 'person:n97', hint: '跟那位登環者說話。她叫椿雨，嚇了一大跳。', say: [{ who: 'person:n97', mood: 4, text: ['我沒有偷，我是，我是放進去的。', '出城前我都抽一張。抽到「橋」，我就整天怕橋。', '多幾張空的，就比較有機會，什麼都不會發生。'] }], next: 'tell' },
