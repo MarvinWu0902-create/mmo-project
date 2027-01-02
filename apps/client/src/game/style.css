@@ -104,3 +104,6 @@ body::after { content: ''; position: fixed; inset: 0; background: #1c1018; opaci
 .touch.town.flip #use { right: auto; left: 18px; }
 @media (max-width: 600px) { .touch.town #say { bottom: 226px; width: 90vw; } .touch.town #tip { top: auto; bottom: 230px; max-width: 86vw; } #menu { align-items: end; padding: 12px; } #panel { padding: 18px; max-height: 88vh; } #title { font-size: 38px; } #foe { top: 76px; } .touch #tip, #tip { top: 116px; } #call { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { #call.show { animation-name: fade; } @keyframes fade { 0%, 100% { opacity: 0; } 10%, 75% { opacity: 1; } } }
+
+/* 昨日街：換時間時湧上來的光 */
+#era { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 50% 46%, #fff6d8, #ffd68c 46%, #e8a050); }

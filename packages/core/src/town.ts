@@ -5,6 +5,7 @@ import { Rng } from './rng.ts';
 import { toTitan, newTitan, fromTitan, stepTitan, titanField, titanTop, type Titan } from './titan.ts';
 import { beyond, field, outward } from './wild.ts';
 import { isDeep, passage } from './deep.ts';
+import { burrow, Yesterday, type Echo } from './old.ts';
 import { barred, CROWN, DOOR, inSpire, Spire, threshold, type Stir } from './spire.ts';
 import { stormAt, wetAt, type Storm } from './storm.ts';
 import { clamp, turn, type V3 } from './vec.ts';
@@ -632,7 +633,7 @@ export class Town {
   /** 正在橫越野外的樹脂雲，以及玩家身處其中的程度。 */
   storm: Storm = stormAt(1, 0); squall = 0;
   /** 塔門開了沒、塔腹裡的進度、剛剛發生的事。 */
-  ajar = false; /** 數完年輪之後，塔頂的風一直吹上去。 */ aloft = false; readonly spire = new Spire(); readonly stirs: Stir[] = [];
+  ajar = false; /** 數完年輪之後，塔頂的風一直吹上去。 */ aloft = false; readonly spire = new Spire(); readonly stirs: Stir[] = []; readonly yesterday = new Yesterday(); readonly echoes: Echo[] = [];
   /** 這一步穿過風井時的移動量，畫面要跟著平移。 */
   shifted: V3 | null = null;
   /** 城外的營地與最近的路口，由城市提供。 */
@@ -644,7 +645,7 @@ export class Town {
       // 城牆外：爬得上去、飛得起來
       roam(p, i, dt, { rain: this.rain, wind: this.wind, time: this.time, push: (x, z, y) => this.ground.push(x, z, y, 1.62, R), deck: (x, z, y) => this.ground.height(x, z, y), say: (t, at) => this.say(t, undefined, at), extra: (x, y, z) => titanField(this.titan, x, y, z), top: (x, z, y) => titanTop(this.titan, x, z, y) });
       p.lift = this.aloft ? CROWN.y + 74 : 0; if (inSpire(p.pos[0])) { p.lift = this.spire.lift; this.stirs.push(...this.spire.step(dt, p.pos, p.still)); } else if (barred(p.pos, this.ajar)) { p.pos[2] = DOOR.z + 0.5; p.vel[2] = Math.max(0, p.vel[2]); }
-      const gone = inSpire(p.pos[0]), m = passage(p.pos, p.vel[1]) ?? threshold(p.pos, p.vel[1], this.ajar); if (m && gone && p.pos[1] > CROWN.y / 2) p.vel[1] = 19; if (m) { p.pos = [p.pos[0] + m[0], p.pos[1] + m[1], p.pos[2] + m[2]]; this.shifted = m; }
+      const gone = inSpire(p.pos[0]), m = passage(p.pos, p.vel[1]) ?? threshold(p.pos, p.vel[1], this.ajar) ?? burrow(p.pos); this.echoes.push(...this.yesterday.step(dt, p.pos)); if (m && gone && p.pos[1] > CROWN.y / 2) p.vel[1] = 19; if (m) { p.pos = [p.pos[0] + m[0], p.pos[1] + m[1], p.pos[2] + m[2]]; this.shifted = m; }
       const [a, b, c] = p.pos; this.riding = p.mode === 'climb' ? titanField(this.titan, a, b + 0.95, c) < field(a, b + 0.95, c) - 0.01 : p.mode === 'walk' && p.ground && Math.abs(titanTop(this.titan, a, c, b) - b) < 0.12;
       for (const r of this.residents) { const dx = p.pos[0] - r.pos[0], dz = p.pos[2] - r.pos[2], d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-5 && p.mode === 'walk' && Math.abs(r.pos[1] - p.pos[1]) < 1.2 && !r.away) { p.pos[0] = r.pos[0] + (dx / d) * 0.5; p.pos[2] = r.pos[2] + (dz / d) * 0.5; } }
       return;

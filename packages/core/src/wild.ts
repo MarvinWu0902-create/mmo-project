@@ -1,4 +1,5 @@
 import { canal, land, SIZE } from './land.ts';
+import { ERA, hatchShapes, oldShapes } from './old.ts';
 import { CROWN, spireShapes } from './spire.ts';
 import { deepShapes, dig, floorAt, isDeep, roofGap, SHAFT, wellAt, WELLS } from './deep.ts';
 import { clamp, type V3 } from './vec.ts';
@@ -68,7 +69,7 @@ export function wild(x: number, z: number): number {
 }
 
 /** 立體的東西：巨根（一節一節的圓柱）與蕈傘、巨石（橢球）。都可以踩、可以爬。 */
-export interface Shape { a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk' | 'shelf' | 'post'; bounce?: number }
+export interface Shape { /** 方塊：半寬、半高、半深，繞 Y 轉 ry。 */ box?: V3; ry?: number; /** 只在昨日街的某個時間存在。 */ era?: 0 | 1; a: V3; b: V3; ra: number; rb: number; /** 壓扁的程度，只用在球。 */ flat?: number; kind: 'bone' | 'root' | 'cap' | 'rock' | 'stem' | 'pillar' | 'tower' | 'trunk' | 'shelf' | 'post' | 'wall'; bounce?: number }
 export interface Root { name: string; r0: number; r1: number; pts: V3[] }
 const ROOT: [string, number, number, [number, number, number][]][] = [
   ['母根', 5.2, 3.6, [[-38, -4, -66], [-62, 9, -48], [-96, 27, -18], [-136, 45, 22], [-182, 53, 62], [-226, 44, 92], [-262, 24, 112], [-292, -3, 126]]],
@@ -162,18 +163,19 @@ export const SHAPES: Shape[] = [
   ...CAPS.flatMap(([x, z, r, t, v]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 0.5, z], b: [x, y + t, z], ra: r * 0.3, rb: r * 0.22, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.42, kind: 'cap', bounce: v }]; }),
   ...SHROOMS.flatMap(([x, z, r, t]): Shape[] => { const y = wild(x, z); return [{ a: [x, y - 1, z], b: [x, y + t, z], ra: r * 0.24, rb: r * 0.17, kind: 'stem' }, { a: [x, y + t, z], b: [x, y + t, z], ra: r, rb: r, flat: 0.34, kind: 'cap' }]; }),
   ...BOULDERS.map(([x, z, s, f]): Shape => ({ a: [x, wild(x, z) + s * f * 0.35, z], b: [x, wild(x, z) + s * f * 0.35, z], ra: s, rb: s, flat: f, kind: 'rock' })),
-  ...deepShapes(), ...spireShapes(),
+  ...deepShapes(), ...spireShapes(), ...oldShapes(), ...hatchShapes(),
 ];
-const CELL = 14, grid = new Map<number, Shape[]>();
+const CELL = 14, grids = [new Map<number, Shape[]>(), new Map<number, Shape[]>()] as const;
 for (const s of SHAPES) {
   const r = Math.max(s.ra, s.rb) + 3;
-  for (let i = Math.floor((Math.min(s.a[0], s.b[0]) - r) / CELL); i <= Math.floor((Math.max(s.a[0], s.b[0]) + r) / CELL); i++) for (let j = Math.floor((Math.min(s.a[2], s.b[2]) - r) / CELL); j <= Math.floor((Math.max(s.a[2], s.b[2]) + r) / CELL); j++) { const k = i * 8192 + j; (grid.get(k) ?? grid.set(k, []).get(k)!).push(s); }
+  for (let i = Math.floor((Math.min(s.a[0], s.b[0]) - r) / CELL); i <= Math.floor((Math.max(s.a[0], s.b[0]) + r) / CELL); i++) for (let j = Math.floor((Math.min(s.a[2], s.b[2]) - r) / CELL); j <= Math.floor((Math.max(s.a[2], s.b[2]) + r) / CELL); j++) { const k = i * 8192 + j; grids.forEach((g, e) => { if (s.era === undefined || s.era === e) (g.get(k) ?? g.set(k, []).get(k)!).push(s); }); }
 }
 const NONE: Shape[] = [];
-export const shapesAt = (x: number, z: number): readonly Shape[] => grid.get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)) ?? NONE;
+export const shapesAt = (x: number, z: number): readonly Shape[] => grids[ERA.now].get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)) ?? NONE;
 
 /** 到一個形狀表面的距離，裡面為負。 */
 export function away(s: Shape, x: number, y: number, z: number): number {
+  if (s.box) { const c = Math.cos(s.ry!), n = Math.sin(s.ry!), dx = x - s.a[0], dz = z - s.a[2], u = Math.abs(c * dx - n * dz) - s.box[0], v = Math.abs(y - s.a[1]) - s.box[1], w = Math.abs(n * dx + c * dz) - s.box[2]; return Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) + Math.min(Math.max(u, v, w), 0); }
   if (s.flat) { const k = s.flat, u = x - s.a[0], v = (y - s.a[1]) / k, w = z - s.a[2], q = Math.hypot(u, v, w); return (q - s.ra) * (q < 1e-6 ? k : Math.hypot(u, v * k, w) / q); }
   const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], dz = s.b[2] - s.a[2], t = clamp(((x - s.a[0]) * dx + (y - s.a[1]) * dy + (z - s.a[2]) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
   return Math.hypot(x - s.a[0] - dx * t, y - s.a[1] - dy * t, z - s.a[2] - dz * t) - s.ra - (s.rb - s.ra) * t;
@@ -193,6 +195,7 @@ export function outward(x: number, y: number, z: number, f: (x: number, y: numbe
 }
 /** 這個位置正上方或腳下、可以站上去的形狀頂面；沒有就回傳 null。 */
 export function topOf(s: Shape, x: number, z: number): number | null {
+  if (s.box) { const c = Math.cos(s.ry!), n = Math.sin(s.ry!), dx = x - s.a[0], dz = z - s.a[2]; return Math.abs(c * dx - n * dz) < s.box[0] && Math.abs(n * dx + c * dz) < s.box[2] ? s.a[1] + s.box[1] : null; }
   if (s.flat) { const q = (x - s.a[0]) ** 2 + (z - s.a[2]) ** 2, r = s.ra * s.ra; return q < r * 0.94 ? s.a[1] + Math.sqrt(r - q) * s.flat : null; }
   const dx = s.b[0] - s.a[0], dz = s.b[2] - s.a[2], l = dx * dx + dz * dz, t = l > 0.01 ? clamp(((x - s.a[0]) * dx + (z - s.a[2]) * dz) / l, 0, 1) : 1, r = s.ra + (s.rb - s.ra) * t, d = Math.hypot(x - s.a[0] - dx * t, z - s.a[2] - dz * t);
   if (d >= r * 0.97) return null;

@@ -3,7 +3,7 @@ import { wild, noise, TOWER, type Land, type Shape } from './wild.ts';
 
 /** 塔腹：髓道塔中空的樹心。壁上長著六層樹架，每一層記得一片地；醒一層，中央的風就吹得更高，最後從斷掉的塔頂出去。 */
 export const SPIRE = { x: 2300, z: 0, r: 34, floor: 12, top: 246, wind: 9 };
-export const inSpire = (x: number): boolean => x > 2000;
+export const inSpire = (x: number): boolean => x > 2000 && x < 2800;
 /** 怎麼喚醒一層：碰一下、長在對面、彈上去、追風籽、轉石柱、靜靜待著。 */
 export type Trial = 'touch' | 'hang' | 'bounce' | 'seeds' | 'pillars' | 'hush';
 export interface Tier { land: Land; trial: Trial; name: string; /** 樹架的方位、中心與頂面高度。 */ a: number; x: number; z: number; y: number; /** 這一層的心結。 */ heart: V3 }

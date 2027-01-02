@@ -149,7 +149,7 @@ export class Air {
   }
 
   /** 身處地底的程度與舊燈點亮的比例。 */
-  deep = 0; glow = 0; /** 塔腹裡這個高度的光色。 */ tint = ''; private readonly sky: THREE.Object3D[] = [];
+  deep = 0; glow = 0; /** 塔腹裡這個高度的光色。 */ tint = ''; /** 昨日街的那一天：永遠停在午後。 */ past = false; private readonly sky: THREE.Object3D[] = [];
   private readonly haze: { u: { value: THREE.Color }; k: { value: number }; base: number }[] = [];
   /** 遠景：橫越天空的巨根、城外的草原、迷宮塔。離得遠，直接畫成帶霧氣的剪影。 */
   open = 0;
@@ -196,7 +196,7 @@ export class Air {
     this.time.value += dt; this.frame++;
     air.time.value = this.time.value; air.wind.value = t.wind; air.wet.value = t.wet;
     const k = (this.deep = depth(eye.x, eye.y, eye.z)); let h = blend(t.hour, t.rain, t.fog);
-    if (k > 0) { const u = this.tint ? within(this.glow, this.tint) : under(this.glow), m = (a: string, b: string) => hex(a, b, k), q = (a: number, b: number) => a + (b - a) * k; h = { ...h, key: m(h.key, u.key), sky: m(h.sky, u.sky), ground: m(h.ground, u.ground), top: m(h.top, u.top), low: m(h.low, u.low), rim: m(h.rim, u.rim), power: q(h.power, u.power), fill: q(h.fill, u.fill), dir: k > 0.9 ? u.dir : h.dir }; }
+    if (k > 0) { const u = this.past ? blend(16.2, 0, 0) : this.tint ? within(this.glow, this.tint) : under(this.glow), m = (a: string, b: string) => hex(a, b, k), q = (a: number, b: number) => a + (b - a) * k; h = { ...h, key: m(h.key, u.key), sky: m(h.sky, u.sky), ground: m(h.ground, u.ground), top: m(h.top, u.top), low: m(h.low, u.low), rim: m(h.rim, u.rim), power: q(h.power, u.power), fill: q(h.fill, u.fill), dir: k > 0.9 ? u.dir : h.dir }; }
     this.hour = h;
     this.night = THREE.MathUtils.smoothstep(Math.min(Math.abs(t.hour - 24), Math.abs(t.hour)) * -1, -6.6, -4.6) ;
     this.blaze = Math.max(0, this.blaze - dt / 14);
@@ -207,7 +207,7 @@ export class Air {
     const o = this.open, near = (34 + 14 * o) * (1 - t.rain * 0.58 - t.fog * 0.4) - t.fog * 17, far = (210 + 500 * o) * (1 - t.rain * (0.52 + 0.14 * o) - t.fog * (0.84 + 0.08 * o) * (1 - t.rain * 0.5));
     const fog = (st.scene.fog ??= new THREE.Fog('#fff')) as THREE.Fog;
     const loft = THREE.MathUtils.smoothstep(eye.y, 110, 400) * (1 - k); // 爬得夠高，空氣就變清了
-    fog.color.set(h.low).lerp(A.set(h.top), loft * 0.35); fog.near = near + loft * 190 + (10 + 20 * this.glow - near) * k; fog.far = far * (1 + loft * 1.1) + (165 + 130 * this.glow - far) * k;
+    fog.color.set(h.low).lerp(A.set(h.top), loft * 0.35); fog.near = near + loft * 190 + ((this.past ? 45 : 10 + 20 * this.glow) - near) * k; fog.far = far * (1 + loft * 1.1) + ((this.past ? 640 : 165 + 130 * this.glow) - far) * k;
     air.sky.value.set(h.low).lerp(A.set(h.top), 0.4);
     pane.night.value = this.night;
     const veil = Math.min(1, t.rain * 0.6 + t.fog);
@@ -233,7 +233,7 @@ export class Air {
 
     const view = st.renderer.domElement.height / (2 * Math.tan((st.camera.fov * Math.PI) / 360));
     const set = (o: { material: THREE.ShaderMaterial; visible: boolean }, v: number) => { o.visible = v > 0.01; o.material.uniforms.uPower!.value = v; o.material.uniforms.uEye?.value.copy(eye); if (o.material.uniforms.uView) o.material.uniforms.uView.value = view; };
-    set(this.rain, t.rain * (1 - k)); set(this.drops, t.rain * (1 - Math.min(1, k * 4))); set(this.flies, Math.max(k, this.night * (1 - t.rain) * 0.9)); set(this.motes, (1 - this.night * 0.7) * 0.5 * (inside ? 1 : 0.4)); set(this.smoke, 0.8);
+    set(this.rain, t.rain * (1 - k)); set(this.drops, t.rain * (1 - Math.min(1, k * 4))); set(this.flies, Math.max(this.past ? 0 : k, this.night * (1 - t.rain) * 0.9)); set(this.motes, (1 - this.night * 0.7) * 0.5 * (inside ? 1 : 0.4)); set(this.smoke, 0.8);
     this.rain.material.uniforms.uColor!.value.set(h.low).lerp(A.set('#ffdca0'), 0.5); this.drops.material.uniforms.uColor!.value.copy(this.rain.material.uniforms.uColor!.value);
     this.smoke.material.uniforms.uColor!.value.set(h.low).lerp(A.set('#ffffff'), 0.25);
     this.flame.material.uniforms.uPower!.value = 1 + this.blaze * 0.7;

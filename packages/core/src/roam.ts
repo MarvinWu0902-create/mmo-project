@@ -1,6 +1,7 @@
 import { clamp, type V3 } from './vec.ts';
 import { TOWER, away, biome, DRAFTS, field, outward, shapesAt, topOf, WATER, wild } from './wild.ts';
 import { inShaft, isDeep, wellAt } from './deep.ts';
+import { ERA, inOld } from './old.ts';
 import { CROWN, gale, inSpire, SPIRE } from './spire.ts';
 
 /** 城外的移動：走、爬、滑翔、彈跳與游水。 */
@@ -31,6 +32,8 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   const s = Math.min(1, Math.hypot(i.x, i.z)), k = s > 0 ? s / Math.hypot(i.x, i.z) : 0, sin = Math.sin(i.yaw), cos = Math.cos(i.yaw);
   const wx = (i.x * cos - i.z * sin) * k, wz = (-i.x * sin - i.z * cos) * k;
   const deck = (x: number, z: number, y: number) => Math.max(w.deck(x, z, y), w.top?.(x, z, y) ?? -999);
+  // 那一天的東西摸得到，但抓不住
+  const slick = ERA.now === 1 && inOld(p.pos[0]);
   const near = (x: number, y: number, z: number) => Math.min(field(x, y, z), w.extra?.(x, y, z) ?? 99);
   p.still = s > 0.1 || p.mode !== 'walk' ? 0 : p.still + dt;
   const spend = (v: number) => { p.stamina = Math.max(0, p.stamina - (v * dt) / p.breath); if (p.stamina <= 0 && !p.tired) { p.tired = true; w.say('tired', p.pos); } };
@@ -78,7 +81,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
     if (q[1] <= h) { p.mode = 'walk'; p.pos = [q[0], h, q[2]]; p.ground = true; p.air = 0; p.vel[1] = 0; w.say('fold', p.pos); w.say(p.pos[1] < WATER - 0.5 ? 'splash' : 'land', p.pos); return; }
     if (d < 0.5) { // 撞上崖壁就直接抓住
       const n = outward(q[0], q[1] + CHEST, q[2], near);
-      if (n[1] < 0.72 && n[1] > -0.5) { p.mode = 'climb'; p.wall = n; p.vel = [0, 0, 0]; w.say('fold', p.pos); w.say('climb', p.pos); return; }
+      if (!slick && n[1] < 0.72 && n[1] > -0.5) { p.mode = 'climb'; p.wall = n; p.vel = [0, 0, 0]; w.say('fold', p.pos); w.say('climb', p.pos); return; }
       const j = 0.5 - d; q[0] += n[0] * j; q[1] += n[1] * j; q[2] += n[2] * j;
     }
     const [x, z] = w.push(q[0], q[2], q[1]); p.pos = [x, q[1], z];
@@ -100,7 +103,7 @@ export function roam(p: Rover, i: Steps, dt: number, w: Footing): void {
   // 陡坡與巨根：推得進去就爬，推不動就擋下
   const go = Math.hypot(wx, wz);
   const cling = (): boolean => {
-    if (go < 0.35 || p.tired || p.stamina < 0.06 || p.crouched > 0.4) return false;
+    if (slick || go < 0.35 || p.tired || p.stamina < 0.06 || p.crouched > 0.4) return false;
     if (p.vel[1] < -3 && inShaft(p.pos[0], p.pos[1], p.pos[2])) return false;   // 往風井裡跳的時候不去抓井壁
     const c: V3 = [p.pos[0] + (wx / go) * 0.35, y + CHEST, p.pos[2] + (wz / go) * 0.35], n = outward(...c, near);
     if (near(...c) > 0.75 || n[1] > 0.68 || n[1] < -0.6 || -(n[0] * wx + n[2] * wz) / go < 0.3) return false;
