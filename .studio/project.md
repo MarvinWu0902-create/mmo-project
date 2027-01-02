@@ -17,6 +17,7 @@
 ## 試玩能力（L2，部分 L3）
 - `globalThis.game` 有 town、hints、phase 等，可直接進指定座標、時間、天氣：`t.place([x,y,z],yaw)`、`t.setHour(h)`、`t.setWeather()`。
 - `/home/claude/ops/shot.sh`、`probe.mjs`：腳本輸入、截圖、狀態輸出。固定路線 `tests/smoke/*`。`tests/bots.ts` 有戰鬥機器人。
+- 完全沒有：伺服器、無畫面機器人客戶端、延遲與斷線模擬（M0 主軸）。計畫書選定 Colyseus，新目錄 `apps/server`、`packages/net`。
 - 還缺：自動時間軸紀錄、新事物間隔與意圖缺口的統計。
 
 ## 現有內容量（2027-01-02 數過或測試斷言過）
