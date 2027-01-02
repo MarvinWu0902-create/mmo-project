@@ -37,7 +37,7 @@ class Ghost implements Guest {
     if (q.jumped) this.blank = 0.25; this.blank = Math.max(0, this.blank - dt);
     r.pos = [q.x, q.y, q.z]; r.yaw = q.yaw + Math.PI; r.speed += (q.speed - r.speed) * (1 - Math.exp(-12 * dt)); if (q.speed === 0 && r.speed < 0.12) r.speed = 0;
     // 第一次看到時不補做他以前打過的招呼
-    if (this.hi >= 0 && q.hi !== this.hi) { this.call = { kind: q.call, t: 0 }; if (q.call === 'wave' && r.speed < 0.5) this.s.wave(r.id); } this.hi = q.hi;
+    if (this.hi >= 0 && q.hi !== this.hi) { this.call = { kind: q.call, t: 0 }; } this.hi = q.hi;
     if (this.call && (this.call.t += dt) > LAST[this.call.kind]) this.call = null;
     if (q.mode !== this.mode || (q.mode === 'sit' && !r.seated)) { this.mode = q.mode; const seats = this.s.town.seats, i = q.mode === 'sit' ? seats.findIndex((k) => Math.hypot(k.pos[0] - q.x, k.pos[2] - q.z) < 0.35 && Math.abs(k.pos[1] - q.y) < 0.6) : -1; r.seat = i < 0 ? null : i; (r as { seated: boolean }).seated = i >= 0; r.task = { at: '', act: 'idle', time: 0, ...(i < 0 ? {} : { seat: [q.x, q.z] }) }; }
     const rest = q.mode === 'sit' || q.mode === 'rest'; r.act = r.seated ? 'sit' : rest ? 'listen' : r.speed > 0.2 ? 'walk' : this.call ? 'guard' : 'idle'; if (rest) r.speed = 0;
@@ -71,8 +71,8 @@ class Ghost implements Guest {
     }
     if (this.mode === 'climb') { const c = Math.sin((this.look += dt * (sp + Math.abs(r.pos[1] - this.high) / Math.max(dt, 0.01) > 0.1 ? 5 : 0))) * 0.16; for (const s of [1, -1]) arm(s > 0 ? 'l' : 'r', s * 0.2, 1.72 + c * s, 0.34, 1); } this.high = r.pos[1];
     const g = rig(p); if (this.fly > 0.05) { if (!g.wing) p.root.add((g.wing = leaf())); g.wing.scale.setScalar(k * this.fly); for (const s of [1, -1]) arm(s > 0 ? 'l' : 'r', s * 0.34, 1.9, 0.06, this.fly); } if (g.wing) g.wing.visible = this.fly > 0.05;
-    const c = this.call, want = c && (c.kind === 'point' || (c.kind === 'wave' && (sp > 0.3 || still))) && c.t < LAST[c.kind] - 0.3 ? 1 : 0; this.arm = ease(this.arm, want, 11);
-    if (this.arm > 0.02) { if (c) this.kind = c.kind; if (this.kind === 'point') arm('r', -0.16, 1.38, 0.75, this.arm); else arm('r', -0.3 + Math.sin((c?.t ?? 0) * 11) * 0.1, still ? 1.2 : 1.72, 0.18, this.arm); }
+    const c = this.call, want = c && c.kind !== 'nod' && c.t < LAST[c.kind] - 0.3 ? 1 : 0; this.arm = ease(this.arm, want, 11);
+    if (this.arm > 0.02) { if (c) this.kind = c.kind; if (this.kind === 'point') arm('r', -0.16, 1.38, 0.75, this.arm); else arm('r', -0.34 + Math.sin((c?.t ?? 0) * 11) * 0.13, still ? 1.25 : 1.74, 0.16, this.arm); }
   }
   private kind: Call = 'wave'; private high = 0;
   /** 頭頂有多高。 */

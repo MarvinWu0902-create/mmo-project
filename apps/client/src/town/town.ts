@@ -209,7 +209,7 @@ export class TownView {
 
   /** 別的登環者；單機時什麼都不做。 */
   readonly nearby = new Nearby();
-  private meet(): void { this.nearby.begin(() => ({ town: this.town, people: this.folk, camera: this.stage.camera, input: this.input, at: this.at, taken: () => Object.values(this.set.keys), state: () => (this.down ? 'down' : this.prowl.armed ? 'sword' : null), guests: (q) => { this.crowd.guests = q; }, wave: (id) => this.crowd.wave(id), busy: () => this.busy, note: (q) => this.ui.note(q, 0), sheet: (a, b) => this.ui.sheet(a, b), hand: (time, move) => this.start({ time, free: true, move }) })); }
+  private meet(): void { this.nearby.begin(() => ({ town: this.town, people: this.folk, camera: this.stage.camera, input: this.input, at: this.at, taken: () => Object.values(this.set.keys), state: () => (this.down ? 'down' : this.prowl.armed ? 'sword' : null), guests: (q) => { this.crowd.guests = q; }, busy: () => this.busy, note: (q) => this.ui.note(q, 0), sheet: (a, b) => this.ui.sheet(a, b), hand: (time, move) => this.start({ time, free: true, move }) })); }
   /** 各自會動的部分；要加新的，放進這個清單就好。 */
   readonly pieces: Part[] = []; hollows!: HollowView;
   private part(dt: number): void { const s: Moment = { town: this.town, eye: this.eye, at: this.now, yaw: this.input.yaw, night: this.air.night, open: this.air.open, sound: this.sound, hear: (n, g, p, r) => this.hear(n, g, p, r), note: (q) => this.ui.note(q), once: (d) => this.outing.once(d), did: (d) => this.outing.deeds.has(d) }; for (const p of this.pieces) p.update(dt, s); }

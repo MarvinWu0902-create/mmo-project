@@ -9,7 +9,7 @@ export interface Guest { r: Resident; c: Citizen; /** 先不畫：貼到臉上�
 export interface Setting {
   town: Town; people: readonly Citizen[]; camera: THREE.PerspectiveCamera; input: Controls; /** 你現在站的地方（已補間）。 */ at: THREE.Vector3;
   /** 已經被玩家設成別的用途的按鍵。 */ taken(): readonly string[]; /** 拔著劍或倒下了。 */ state(): 'sword' | 'down' | null;
-  guests(list: readonly Guest[]): void; wave(id: string): void; busy(): boolean;
+  guests(list: readonly Guest[]): void; busy(): boolean;
   note(text: string): void; sheet(title: string, nodes: HTMLElement[]): () => void;
   /** 自己伸出手。move 回傳世界座標。 */ hand(time: number, move: (t: number) => { r: THREE.Vector3; curl: number }): void;
 }

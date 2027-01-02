@@ -8,7 +8,7 @@ const CSS = `
 .peer { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 3px; pointer-events: none; white-space: nowrap; will-change: transform; }
 .peer b { padding: 1px 10px 2px; border-radius: 10px 10px 10px 3px; background: #fdf4dfd9; box-shadow: inset 0 -2px 0 #ffb64099; ${INK}; font: 700 calc(15px * var(--t))/1.45 "LXGW WenKai TC", "Kaiti TC", serif; opacity: 0; transition: opacity .35s; }
 .peer.close b { opacity: 1; }
-.peer i { width: 11px; height: 11px; border: 2.5px solid #ffd58a; border-radius: 48% 52% 50% 50%; box-shadow: 0 0 0 1.2px #3a223080, inset 0 0 0 1.2px #3a223060; opacity: .62; }
+.peer i { width: 13px; height: 13px; border: 3px solid #ffd58a; border-radius: 48% 52% 50% 50%; box-shadow: 0 0 0 1.6px #3a2230b0, inset 0 0 0 1.4px #3a223090; opacity: .7; }
 #wheel { position: absolute; left: 50%; top: 50%; width: 272px; height: 272px; margin: -136px; border-radius: 51% 49% 50% 50%; background: radial-gradient(circle, #fdf4dff2 0 54px, #fdf4dfc4 55px 100%); border: 3px solid var(--ink); ${INK}; pointer-events: auto; }
 #wheel button { position: absolute; left: 50%; top: 50%; width: 88px; height: 76px; margin: -38px -44px; padding: 2px; display: grid; justify-items: center; align-content: center; gap: 1px; border-color: transparent; background: none; font: 700 16px/1.2 "LXGW WenKai TC", "Kaiti TC", serif; touch-action: none; }
 #wheel button.on { background: #ffe0a0; border-color: var(--ink); }

@@ -1,6 +1,6 @@
 import { PACE, toWire, type Dial } from '@hengmu/net';
 
-/** 試玩頁 room 能力裡用到的部分。完整說明在平台文件；這裡只做共在，不傳任何物品或輸贏。 */
+/** 試玩頁 room 能力裡用到的部分（平台文件 runtime 0.2.114）。頁面要宣告 capabilities: { room: {} }，不需要開任何 topic；這裡只做共在，不傳任何物品或輸贏。 */
 interface Peer { peer: string; isMe: boolean; sameTab: boolean; kind: string; presence: Readonly<Record<string, unknown>> }
 interface Change { peers: readonly Peer[]; joined: readonly Peer[]; left: readonly Peer[]; updated: readonly Peer[] }
 export interface Room { presence(patch: Record<string, unknown>): Promise<void>; peers(): readonly Peer[]; onPeers(run: (c: Change) => void, lost?: (e: unknown) => void): () => void; onConnection(run: (on: boolean) => void, lost?: (e: unknown) => void): () => void }
