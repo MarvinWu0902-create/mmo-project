@@ -6,7 +6,7 @@ export const quests: Quest[] = [
   { id: 'anvil.first-edge', kind: 'quest', name: '敲一下，三聲', who: 'person:n1', from: '登環者醒來時手裡都握著同一種劍，城裡沒有鐵匠承認打過。敲下去會響三聲，那是棉歌的師傅才有的手法。師傅在塔門打開前三紋就離開了，走的時候爐子是滿的，少了三十幾塊料。', links: ['quest:anvil.fourth-strike', 'quest:anvil.left-glove', 'thing:raw.amber-powder', 'rumor:city.no-maker'],
     ask: ['你的劍。', '借我敲一下。不收錢。', '敲完不要跟別人說我敲過。'], why: '他怕別的鐵匠也聽出來，跑來問他師傅去了哪裡。', turn: '登環者的劍全是同一個人打的，那個人是棉歌不見了的師傅。', snag: 'silence', plight: 'afraid', drop: '好。那你走路的時候，別讓它碰到門框。',
     beats: [
-      { id: 'whet', do: 'mend', at: 'place:b29', what: 'thing:whetstone', hint: '到三聲鐵砧買一塊磨刀石，照棉歌說的推一推刃口。', say: [{ text: ['順著琥珀線。對。', '這道線填得很細。城裡填得出來的，兩個人。'] }, { who: 'me', text: ['他說兩個人的時候，只看了自己一眼。'] }], next: 'ring' },
+      { id: 'whet', do: 'mend', at: 'place:b29', what: 'thing:whetstone', hint: '到三聲鐵砧買一塊磨刀石，照棉歌說的推一推刃口。', say: [{ text: ['順著琥珀線。對。', '這道線填得很細。城裡填得出來的，兩個人。'] }, { who: 'me', text: ['他說兩個人的時候，眼睛看著牆上一根空的掛釘。'] }], next: 'ring' },
       { id: 'ring', do: 'listen', at: 'place:b29', hint: '棉歌拿起最小的錘子，在劍身上輕輕敲了一下。', say: [{ who: 'me', text: ['叮。叮，叮。', '只敲一下，響了三聲。跟門口那塊招牌寫的一樣。'] }], next: 'gossip' },
       { id: 'gossip', do: 'talk', at: 'person:n38', hint: '棉歌轉身去收釘子，不說話了。隔壁的茶歌話多，去問他。', say: [{ who: 'person:n38', mood: 3, text: ['三聲？那是他師傅嘛！全城只有那個人敲得出來！', '三紋前走的，塔門都還沒開呢。你們一醒來，人手一把。', '大家都問棉歌，棉歌就說，不知道。不知道個鬼！'] }], next: 'mark' },
       { id: 'mark', do: 'choose', at: 'person:n1', hint: '柄底有三個很小的凹點。棉歌在等你開口。', next: [
@@ -100,14 +100,14 @@ export const quests: Quest[] = [
         { id: 'true', pick: '「差十一枚。他到最後還在存。」', to: null, say: [{ mood: 5, text: ['十一枚。', '那是我算錯的。本來就不用那十一枚。', '手套你戴著。它包太久了，讓它出去走走。'] }], after: [{ k: 'bond', who: 'person:n6', n: 2 }, { k: 'talk', rumor: 'rumor:city.eleven-short' }] } ] },
       { id: 'lay', do: 'give', at: 'person:east.cold-bellows', what: 'gear:wear.lone-gauntlet', hint: '把手套交給竹蜜。', say: [{ mood: 1, text: ['齊了。齊了啊。', '我把甲裝起來，手套放最上面。他一開門就看得到。', '今天不做生意了。門，麻煩你幫我帶上。'] }], after: [{ k: 'bond', who: 'person:n6', n: 3 }, { k: 'give', item: 'thing:tool.rivet-tin', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 28 }] },
-  { id: 'anvil.short-road', kind: 'quest', name: '少了十步', who: 'person:n494', from: '楓尾在往深林孤石的小徑上立了一塊路石，刻著「到林門一千兩百步」。孤石每紋往城的方向拖行一點，拖過的土把路石也一起往前帶。數字沒有刻錯，是石頭自己走近了。', links: ['legend:b.drag-marks', 'place:town.forestgate', 'quest:anvil.squeaking-hinge'],
-    ask: ['我刻了一塊路石：「到林門一千兩百步」。', '有人說是一千一百九十。上次有人說一千一百九十五。', '你幫我走一次。走平常的步子，不要幫我走大步。'], why: '石匠刻錯一個字，別人會記他三十紋。', turn: '字沒有刻錯。是路石自己往城裡的方向挪了。', snag: 'doubt', plight: 'proud', drop: '那就先當作，大家腿變長了。',
+  { id: 'anvil.short-road', kind: 'quest', name: '少了十步', who: 'person:n494', from: '楓尾在往深林孤石的小徑上立了一塊路石，刻著「到林門三百八十步」。孤石每紋往城的方向拖行一點，拖過的土把路石也一起往前帶。數字沒有刻錯，是石頭自己走近了。', links: ['legend:b.drag-marks', 'place:town.forestgate', 'quest:anvil.squeaking-hinge'],
+    ask: ['我刻了一塊路石：「到林門三百八十步」。', '有人說是三百七十。上次有人說三百七十五。', '你幫我走一次。走平常的步子，不要幫我走大步。'], why: '石匠刻錯一個字，別人會記他三十紋。', turn: '字沒有刻錯。是路石自己往城裡的方向挪了。', snag: 'doubt', plight: 'proud', drop: '那就先當作，大家腿變長了。',
     beats: [
-      { id: 'stone', do: 'go', at: 'place:deep', hint: '路石立在密林北邊，深林孤石的旁邊。從那裡開始走。', say: [{ who: 'me', text: ['路石站得很直，字刻得很深。一千兩百步。', '大石頭蹲在它後面，近得像在看它寫什麼。'] }], next: 'behind' },
+      { id: 'stone', do: 'go', at: 'place:deep', hint: '路石立在密林北邊，深林孤石的旁邊。從那裡開始走。', say: [{ who: 'me', text: ['路石站得很直，字刻得很深。三百八十步。', '大石頭蹲在它後面，近得像在看它寫什麼。'] }], next: 'behind' },
       { id: 'behind', do: 'look', at: { near: 'place:deep', r: 20 }, hint: '先看看路石的背面。', say: [{ who: 'me', text: ['背面的土翻起來，新的，一道很寬的溝。', '溝從大石頭底下來，把路石往前推了一截。'] }], next: 'walk' },
-      { id: 'walk', do: 'go', at: 'place:town.forestgate', hint: '從路石走回林門，一步一步數。', say: [{ who: 'me', text: ['一千一百八十八，八十九，九十。到了。', '你又數了一次最後那段。沒有錯。'] }], next: 'tell' },
+      { id: 'walk', do: 'go', at: 'place:town.forestgate', hint: '從路石走回林門，一步一步數。', say: [{ who: 'me', text: ['三百六十八，六十九，七十。到了。', '你又數了一次最後那段。沒有錯。'] }], next: 'tell' },
       { id: 'tell', do: 'choose', at: 'person:n494', hint: '楓尾拿著鑿子，等你的數字。', next: [
-        { id: 'carve', pick: '請他重刻成一千一百九十', to: null, say: [{ text: ['好。我留寬一點。', '最後那個字我刻淺淺的，它下次來，我好改。', '原來路是會走的。那我們站著的人怎麼辦？'] }], after: [{ k: 'talk', rumor: 'rumor:wild.short-road' }, { k: 'bond', who: 'person:n494', n: 1 }] },
+        { id: 'carve', pick: '請他重刻成三百七十', to: null, say: [{ text: ['好。我留寬一點。', '最後那個字我刻淺淺的，它下次來，我好改。', '原來路是會走的。那我們站著的人怎麼辦？'] }], after: [{ k: 'talk', rumor: 'rumor:wild.short-road' }, { k: 'bond', who: 'person:n494', n: 1 }] },
         { id: 'chalk', pick: '給他一截粉筆，數字用寫的', to: null, say: [{ mood: 1, text: ['粉筆。對，路還沒決定好，我急什麼。', '那我每天去問它一次：今天幾步？', '你放心，它回答之前我不會眨眼。'] }], after: [{ k: 'bond', who: 'person:n494', n: 3 }, { k: 'give', item: 'thing:map', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'anvil.bird-haggles', kind: 'quest', name: '會講價的鳥', who: 'person:n111', from: '岩尾家的綠鳥每天站在窗邊，聽三聲鐵砧討價還價，連棉歌小聲說的底價都學起來了。客人路過一聽，進門就喊底價。岩尾怕棉歌以為是他教的。', links: ['place:b566', 'gear:charms.cough-feather', 'thing:tool.bird-call'],

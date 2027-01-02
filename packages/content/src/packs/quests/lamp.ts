@@ -42,7 +42,7 @@ export const quests: Quest[] = [
       { id: 'walk', do: 'talk', at: 'person:n192', hint: '跟石歌說，是哪一邊。', say: [{ who: 'person:n192', mood: 1, text: ['有貓的那一家？喔，對，我家有貓。', '你講話了，會不會被罵？我幫你跟他們說，是我先講的。'] }], after: [{ k: 'bond', who: 'person:n192', n: 2 }], next: 'again' },
       { id: 'show', do: 'try', how: 'point', at: 'place:lane.stone-steps', hint: '舉起手，指給他看。', say: [{ who: 'person:n192', mood: 1, text: ['那邊？你陪我走到門口嗎？', '你也不會講話喔。沒關係，我平常也不太會。'] }], after: [{ k: 'bond', who: 'person:n192', n: 1 }, { k: 'bond', who: 'person:n51', n: 2 }], next: 'end' },
       { id: 'again', do: 'go', at: 'place:town.chapel', hint: '規矩是規矩。回燈堂，從第一盞重來。', say: [{ mood: 6, text: ['你開口了。重來。', '等等。那孩子回到家沒有？回到了？', '……那第一盞，我替你點好了。你從第五盞走。'] }], after: [{ k: 'bond', who: 'person:n211', n: 2 }], next: null },
-      { id: 'end', do: 'go', at: 'place:town.chapel', hint: '把剩下的五盞點完，回燈堂。', say: [{ mood: 0, text: ['九盞都亮。沒說話。比平常晚了一截。', '轉角那個在哭的，你聽見了。', '我走了十一紋，今天才知道那裡有回音。'] }], after: [{ k: 'talk', rumor: 'rumor:city.why-silent' }], next: null },
+      { id: 'end', do: 'go', at: 'place:town.chapel', hint: '把剩下的五盞點完，回燈堂。', say: [{ mood: 0, text: ['九盞都亮。沒說話。比平常晚了一截。', '轉角那個在哭的，你聽見了。', '我走了八紋，從來沒有聽見過誰。規矩是這個意思啊。'] }], after: [{ k: 'talk', rumor: 'rumor:city.why-silent' }], next: null },
     ], after: [{ k: 'pay', n: 10 }] },
   { id: 'lamp.never-blown', kind: 'quest', name: '倒八分', who: 'person:n402', from: '燈禮的規矩：最後回家的人熄燈。三十紋前那晚弟弟先到家，榛舟最後進門，該由他吹。他累了，說明天再吹。弟弟隔天一早出城，沒有再回來。從此他覺得只要燈沒有吹，那一天就還沒有過完。', links: ['quest:lamp.north-lamps', 'thing:tool.door-lamp', 'thing:tool.lamp-oil', 'quest:lamp.same-slip'],
     ask: ['門口那盞燈，今晚的油不夠。', '我膝蓋不好，下不了坡。', '別跟燈堂的人拿。他們會問。'], why: '這三十紋，他沒有讓任何人看過自己倒油。', turn: '該吹熄這盞燈的人三十紋前就到家了。那個人是他自己。', snag: 'too-late', plight: 'grieving', drop: '嗯。還有一點。我把燈芯剪短。',
@@ -57,7 +57,7 @@ export const quests: Quest[] = [
     ask: ['油燒了就有渣。我刮了十一紋，沒有一家例外。', '上次去餘燈幫忙，壺底乾淨得像新的。', '你去刮一點回來。刮不到，就把壺底的樣子帶來。'], why: '他一輩子只懂渣。有一種油沒有渣，那他這十一紋算什麼。', turn: '那種油沒有人認得，連聞都沒有人聞過。', snag: 'missing', plight: 'stubborn', drop: '不去？行。那就當是我老花眼。我才不老。',
     beats: [
       { id: 'scrape', do: 'search', at: 'place:inn', what: 'thing:keep.jug-mark', hint: '去餘燈，趁早上看看那個油壺的壺底。', say: [{ who: 'me', text: ['指甲刮過壺底，什麼都沒有，滑得像碗。', '壺底濕濕的，在舊紙上印了一個缺口的圈，圈裡三點。'] }], next: 'nose' },
-      { id: 'nose', do: 'talk', at: 'person:n2', hint: '苔與根的竹籃鼻子最靈。請他聞聞看。', say: [{ who: 'person:n2', mood: 6, text: ['不是灰麥油。也，也沒有樹脂的甜。', '像雨還沒下來，那一下子的味道。', '我架上沒有。我想，城裡都沒有。'] }], next: 'who' },
+      { id: 'nose', do: 'talk', at: 'person:n2', hint: '苔與根的竹籃鼻子最靈。請他聞聞看。', say: [{ who: 'person:n2', mood: 6, text: ['沒有灰麥味。也沒有樹脂的甜。', '像雨還沒下來，那一下子的味道。', '我架上沒有。我想，城裡都沒有。'] }], next: 'who' },
       { id: 'who', do: 'choose', at: { near: 'place:lane.long', r: 60 }, hint: '印子在你手上。先拿去給誰？', next: [
         { id: 'keeper', pick: '拿去給霧燈', to: null, say: [{ mood: 6, text: ['這是誰家的？全城的壺底我都認得，沒有這個。', '十一紋。我刮了十一紋的黑東西，你拿一個乾淨的給我看。', '……再借我看一下。就一下。'] }], after: [{ k: 'bond', who: 'person:n99', n: 2 }, { k: 'talk', rumor: 'rumor:city.foreign-oil' }] },
         { id: 'owner', pick: '先回頭問禾鈴', to: null, say: [{ who: 'person:heling', mood: 7, text: ['你刮我的壺？下次刮完順便洗一下。', '有人半夜來添，我知道啊。我每天早上看它滿了，就安心開店。', '我沒有去看過。看了，說不定他就不來了。'] }], after: [{ k: 'bond', who: 'person:heling', n: 2 }] } ] },
