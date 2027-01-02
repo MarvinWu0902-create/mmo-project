@@ -1,5 +1,5 @@
-import { OLD_SAY, OLD_TALK, WARDEN_SAY, SPIRE_TALK, KEEPER, LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
-import { inOld, ERA, BELLS3, MOMENTS, type Echo, inSpire, tierAt, TIERS, PARRY, Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
+import { NEWS_CHAT, NEWS_FIRST, NEWS_TALK, OLD_SAY, OLD_TALK, WARDEN_SAY, SPIRE_TALK, KEEPER, LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { News, type Tale, inOld, ERA, BELLS3, MOMENTS, type Echo, inSpire, tierAt, TIERS, PARRY, Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
@@ -148,6 +148,7 @@ export class TownView {
     // 提燈隊伍的燈會跟著人走
     for (let i = 0; i < 4; i++) { const at = v(0, -99, 0); this.torches.push({ id: '', at }); this.air.carry(at, () => (at.y > -50 ? 0.35 + 0.65 * this.air.night : 0)); }
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
+    try { this.news.load(JSON.parse(localStorage.getItem(`${KEY}-news`) ?? '{}'), this.stamp); } catch { /* 沒有存檔就從頭 */ }
     this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; { const r = this.town.residents.find((q) => this.who.get(q.id)?.job === 'climber'); if (r) this.town.lodge(r); } this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low); this.stormview = new StormView(this.root, low); this.songview = new SongView(this.root); this.spireview = new SpireView(this.root, low); this.wardenview = new WardenView(this.root, low); this.oldview = new OldView(this.root, low);
     this.outing = new Outing({ toll: (i) => this.toll(i), warden: this.prowl.warden, talk: (text, p) => text.forEach((q, i) => setTimeout(() => { if (this.chat) return; this.ui.talk('數輪者', q); this.hear('growl', 0.5, p, 0.5 + 0.04 * (i % 3)); this.dry = 3.1; }, i * 3000)), chime: (n, k, q, p) => this.chime(n, k, q, p), rune: (c, i) => { if (i < 0) { this.songview.pulse(c); this.songview.sing(c, c.twist === 'mirror' ? [...c.order].reverse() : c.order, 0.72); } else this.songview.flash(c, i); }, blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
@@ -240,7 +241,7 @@ export class TownView {
     this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
-    this.bustle(g); this.mend(g); this.overhear(g); this.lawn.update(this.at, this.eye);
+    this.bustle(g); this.mend(g); this.overhear(g); this.gazette(g); this.lawn.update(this.at, this.eye);
     this.cityView.update(g, this.eye, this.input.yaw, t.wind); this.under(g); if (!isDeep(this.eye.x)) this.wild.update(g, this.eye, this.input.yaw, this.air.open); this.roamers.update(g, t, this.eye, (n, k, p, r) => this.hear(n, k, p, r), this.air.night, this.air.open, this.happen); this.roadview.update(g, t, this.happen.now, this.eye); this.tide(g); this.compose(g); this.squall(g); this.songview.update(g, t, this.outing.songs, this.eye, (n, k, q, p) => this.chime(n, k, q, p));
     const off = Math.hypot(this.eye.x, this.eye.z - 8);
     for (const c of this.corner) { const close = off < 30 || !c.lite; c.full.visible = c.inner ? off < 30 : close && off < 95; if (c.lite) c.lite.visible = !close && off < 130; }
@@ -708,6 +709,7 @@ export class TownView {
   }
   private lines(c: Chat): string[] {
     let s = this.scripts.get(c);
+    if (!s) { const k = this.news.shared(c.a.id, c.b.id, this.stamp, c.seed); if (k) { s = NEWS_CHAT[k]![Math.floor(c.seed / 100) % NEWS_CHAT[k]!.length]!; this.scripts.set(c, s); this.mark('news'); } }
     if (!s) {
       const a = this.who.get(c.a.id)!, b = this.who.get(c.b.id)!, t = this.town, all = [...this.who.values()], other = this.who.get(a.friend), who = other && other !== b ? other : all[c.seed % all.length]!;
       s = gossip({ a, b, kin: a.kin.includes(b.id), hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, feast: feastOf(t.day), helped: [...this.aided, ...new Set([...this.helped].map((id) => this.city.scenes.find((q) => q.id === id)?.kind).filter((q) => q !== undefined))], who: who.name, craft: JOB_NAMES[who.job]!, shop: this.city.rooms[1 + (c.seed % (this.city.rooms.length - 1))]!.name, street: STREETS[c.seed % STREETS.length]!.name }, c.seed);
@@ -724,6 +726,11 @@ export class TownView {
     const live = this.happen.now;
     if (c && live?.who === r && (live.stage === 'wait' || live.stage === 'busy') && ROAD[live.kind]!.ask.length) { this.chat = { id, talk: { mood: 6, text: live.kind === 'lost' ? [ROAD.lost!.word![this.words++ % ROAD.lost!.word!.length]!.replace(/[「」]/g, '')] : ROAD[live.kind]!.ask }, line: -1, t: 0 }; r.asked = 0.5; this.nextLine(); return; }
     if (r === t.keeper) { this.chat = { id, talk: { mood: 1, text: KEEPER[(this.purse.met[id] ?? 0) % KEEPER.length]! }, line: -1, t: 0 }; this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep(); r.asked = 0.5; this.mark('keeper'); this.nextLine(); return; }
+    if (c && this.town.yesterday.truth && !this.news.has('beast') && ['scholar', 'elder', 'lampkeeper'].includes(c.job)) {
+      this.chat = { id, talk: { mood: 3, text: NEWS_FIRST.text }, line: -1, t: 0 }; r.hail = 240; r.asked = 0.5; this.agree = () => { this.spread('beast'); this.news.tell(id, 'beast'); this.mark('spread'); this.ui.note(NEWS_FIRST.note); }; this.nextLine(); return;
+    }
+    const fresh = c ? this.news.fresh(id, this.stamp) : null;
+    if (c && fresh) { const l = NEWS_TALK[fresh]!, own = l[c.job], q = own ?? l.any; this.news.tell(id, fresh); this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep(); this.chat = { id, talk: { mood: fresh === 'bright' || fresh === 'street' ? 1 : 3, text: q[Number(id.slice(1)) % q.length]! }, line: -1, t: 0 }; r.hail = 240; r.asked = 0.5; this.mark('news'); this.mark('talk'); this.nextLine(); return; }
     if (c) {
       const way = this.outing.rumor(c.job, this.purse.met[id] ?? 0, Number(id.slice(1))), talk = way ? { mood: 0, text: way.say } : converse(c, this.scene(c), Number(id.slice(1)));
       if (way) this.telling = way;
@@ -763,7 +770,26 @@ export class TownView {
     const t = this.town, r = t.rng;
     return { hour: t.hour, rain: t.rain, fog: t.fog, wind: t.wind, bond: this.purse.bond[c.id] ?? 0, times: this.purse.met[c.id] ?? 0, parcel: this.parcel?.item ?? null, badge: this.cue.badge, name: (id) => this.nameOf(id), kind: (id) => JOB_NAMES[this.who.get(id)?.job ?? 'elder']!, shop: () => r.pick(this.city.rooms.slice(1)).name, street: this.streetAt(), out: this.town.outside ? (this.city.outland.camps.some((q) => Math.hypot(q.x - this.now.x, q.z - this.now.z) < 12) ? 'camp' : 'road') : undefined };
   }
-  private keep(): void { try { localStorage.setItem(`${KEY}-purse`, JSON.stringify(this.purse)); } catch { /* 無法儲存時只保留到離開 */ } }
+  // ---- 消息 ----
+  readonly news = new News();
+  private get stamp(): number { return this.town.day * 24 + this.town.hour; }
+  private spread(k: Tale): void { if (this.news.learn(k, this.stamp)) this.keep(); }
+  private newsT = 0;
+  /** 城外的改變傳進城裡；北門邊等牠回來的燈，知道的人越多掛得越多。 */
+  private gazette(dt: number): void {
+    this.newsT -= dt; if (this.newsT > 0) return; this.newsT = 1; const o = this.outing, y = this.town.yesterday;
+    if (o.songs.done.size) this.spread('songs'); if (this.town.ajar && this.town.spire.woken.size) this.spread('gate'); if (this.town.aloft) this.spread('bright'); if (y.whole) this.spread('street');
+    const n = Math.round(this.news.reach('beast', this.stamp) * 7), near = Math.hypot(this.eye.x - 72, this.eye.z + 112) < 150; if (!this.vigil) this.vigil = this.lanterns(); this.vigil.forEach((g, i) => { g.visible = near && i < n; });
+    if (n && near && !this.told9 && Math.hypot(this.eye.x - 72, this.eye.z + 112) < 16) { this.told9 = true; this.ui.note(NEWS_FIRST.lamp); } if (y.truth && !this.news.has('beast') && !this.hint9 && !this.town.outside && !isDeep(this.eye.x)) { this.hint9 = true; this.ui.note(NEWS_FIRST.wait); }
+  }
+  private vigil: THREE.Group[] | null = null; private told9 = false; private hint9 = false;
+  private lanterns(): THREE.Group[] {
+    const q = GATES[1]!; return Array.from({ length: 7 }, (_, n) => { const g = shape((m) => { for (let i = n * 4; i < n * 4 + 4; i++) {
+      const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), x = q.x + s * (4.4 + (k % 7) * 1.15), z = q.z - 3.2 - Math.floor(k / 7) * 1.5 - (k % 3) * 0.3, h = 1.1 + ((i * 37) % 10) * 0.09, c = ['#ffcf78', '#ffb860', '#ffe0a0'][i % 3]!;
+      m.at(x, this.city.map.land!(x, z), z, () => { m.tube([[0, -0.3, 0], [0.03, h, 0], [0.16, h + 0.16, 0]], 0.028, '#7a5640', 5); m.at(0.2, h - 0.08, 0, () => { m.lathe([[0.001, -0.17], [0.1, -0.13], [0.13, 0], [0.1, 0.13], [0.001, 0.17]], c, 8, 1, 1, 'glow'); for (const u of [-0.15, 0.14]) m.lathe([[0.1, u], [0.085, u + 0.035], [0.001, u + 0.04]], '#6a4434', 8); }); if (i % 4 === 0) m.at(-0.2, 0, 0.1, () => m.lathe([[0.12, 0], [0.16, 0.14], [0.001, 0.14]], '#c8784c', 8)); }, i * 0.7);
+    } }, n + 1, true); for (const o of g.children) o.castShadow = false; this.root.add(g); return g; });
+  }
+  private keep(): void { try { localStorage.setItem(`${KEY}-news`, JSON.stringify(this.news.save(this.stamp))); } catch { /* 無法儲存時只保留到離開 */ } try { localStorage.setItem(`${KEY}-purse`, JSON.stringify(this.purse)); } catch { /* 無法儲存時只保留到離開 */ } }
 
   // ---- 買賣、跑腿、送禮 ----
   private row(label: string, note: string, right: string, go: (() => void) | null): HTMLElement {
