@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { carve } from '../apps/client/src/town/carve.ts';
 import { buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, covey, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, landAt, mouthAt, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, WATER, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), ground = new Ground(buildCity(json('street'), json('city')).map);
@@ -80,9 +81,18 @@ test('包住的程度：洞口是 0，越走越深；腳步聲認得洞裡的地
   for (const w of HOLLOWS) { const way = w.ways[0]!, at = (q: V3) => shut(q[0], q[1] + 1.2, q[2], wild(q[0], q[2])); expect(at(way[0]!)).toBe(0); expect(Math.max(...way.map(at)), w.name).toBeGreaterThan(0.7); }
   expect(soilAt(-189.5, 1.9, -191.6)).toBe('stone'); expect(soilAt(-196.6, 1.3, -201.4)).toBe('water'); expect(soilAt(422, 12.7, 113)).toBe('dirt'); expect(soilAt(253, 1.3, 262)).toBe('wood'); expect(soilAt(-165, 3, -176)).toBe('grass');
 });
+test('洞壁的網格沒有破洞：破邊只出現在洞口那一圈地表的邊上；電腦與手機的粗細都一樣', () => {
+  for (const size of [0.6, 0.85]) for (const w of HOLLOWS) {
+    const job = carve(w, size, [], (_x, _y, _z, _a, _b, _c, _d, o) => { o.set('#888888'); }, (_x, _z, _h, _s, o) => { o.set('#888888'); }); let r = job.next(); while (!r.done) r = job.next();
+    const { geo, day } = r.value, ix = geo.index!.array, p = geo.getAttribute('position'), edge = new Map<number, number>(); expect(ix.length / 3).toBeLessThan(size < 0.7 ? 60000 : 30000);
+    for (let i = 0; i < ix.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) { const u = ix[i + a]!, v = ix[i + b]!, k = Math.min(u, v) * 1e6 + Math.max(u, v); edge.set(k, (edge.get(k) ?? 0) + 1); }
+    for (const [k, n] of edge) { if (n !== 1) continue; const v = Math.floor(k / 1e6), x = p.getX(v), y = p.getY(v), z = p.getZ(v), m = mouthAt(x, z, 4)!; expect(m, `${w.name} ${size} 破在 ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`).not.toBeNull(); expect(Math.hypot(m.x - x, m.z - z)).toBeGreaterThan(m.r); expect(gap(x, y, z), `${w.name} ${size} 洞壁破了 ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}，地表 ${wild(x, z).toFixed(1)}`).toBeLessThan(y > wild(x, z) - 0.9 ? 9 : -0.15); }
+    const a = w.ways[0]![1]!; expect(day(a[0], a[1] + 1.5, a[2])).toBeGreaterThan(0.9); expect(Math.min(...w.ways[0]!.map((q) => day(q[0], q[1] + 1, q[2]))), w.name).toBeLessThan(0.75);
+  }
+}, 120000);
 test('算距離不會因為有洞而變慢', () => {
   const time = (x: number, z: number): number => { let best = 1e9, s = 0; for (let r = 0; r < 5; r++) { const t = performance.now(); for (let i = 0; i < 30000; i++) s += field(x + (i % 40) - 20, 6, z + ((i * 7) % 40) - 20); best = Math.min(best, performance.now() - t); } expect(Number.isFinite(s)).toBe(true); return best; };
-  time(-60, 60); const far = time(-100, -60); expect(time(-205, -205)).toBeLessThan(far * 2.2);
+  time(-60, 60); const far = time(-100, -60); expect(time(-205, -205)).toBeLessThan(far * 1.6);
 }, 60000);
 test('什麼時候成立：跨夜、天氣、每幾天、雨剛停', () => {
   const k = { day: 5, hour: 22, weather: 'clear' as const, since: { rain: 100 } };
