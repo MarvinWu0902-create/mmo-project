@@ -169,6 +169,28 @@ describe('平衡：勝負由技術決定', () => {
   test('彈反時間符合設計', () => expect(PARRY).toBe(0.16));
 });
 
+describe('看得懂的人佔便宜', () => {
+  const flat = { height: () => 0, walk: (x: number, z: number, dx: number, dz: number): [number, number] => [x + dx, z + dz] };
+  /** 兩隻狼、平地、30 秒，只照一種方式走位。 */
+  const drift = (way: Partial<Input>) => { let hit = 0, warn = 0; for (let s = 1; s <= 4; s++) { const a = new Arena('wild', s, flat); a.player.pos = [0, 0, 0]; for (const i of [0, 1]) a.wolves.push(new Wolf(50 + i, i * 2 - 1, -4, 1e6, new Rng(s * 3 + i), flat)); for (let t = 0; t < 30; t += DT) { const p = a.player; p.hp = p.stamina = 100; const w = a.wolves.find((q) => q.attacking) ?? a.wolves[0]!; for (const e of a.step(DT, { ...IDLE, ...way, yaw: Math.atan2(-(w.pos[0] - p.pos[0]), -(w.pos[2] - p.pos[2])) })) { if (e.type === 'hurt') hit++; if (e.type === 'warn' || e.type === 'warn-bite') warn++; } } } return hit / warn; };
+  test('一直往旁邊走或一直後退，躲不掉狼', () => { expect(drift({ x: 1 })).toBeGreaterThan(0.5); expect(drift({ z: -1 })).toBeGreaterThan(0.3); });
+  test('有同伴牽制時，另一隻會繞到看不見的那一側', () => { const a = new Arena('wild', 5, flat); a.player.pos = [0, 0, 0]; for (const i of [0, 1]) a.wolves.push(new Wolf(50 + i, i * 2 - 1, -4, 1e6, new Rng(i + 2), flat)); let back = 0; for (let t = 0; t < 30; t += DT) { a.player.hp = a.player.stamina = 100; a.step(DT, IDLE); if (a.wolves.some((w) => w.pos[2] > a.player.pos[2] + 0.5)) back += DT; } expect(back).toBeGreaterThan(5); });
+  /** 破綻的 1.5 秒內，一種打法能造成多少傷害。 */
+  const open = (f: (t: number) => Partial<Input>) => { const { a, w } = duel(1.7); w.hp = 1e6; let d = 0; for (let t = 0; t < 1.5; t += DT) { w.pos = [0, 0, -1.7]; w.state = 'broken'; w.t = 0.1; a.player.pos = [0, 0, 0]; for (const e of a.step(DT, { ...IDLE, pitch: -0.3, ...f(t) })) if (e.type === 'hit') d += e.damage!; } return d; };
+  test('破綻時用曦斬收尾，比連打划算兩成以上', () => { const swing = Math.max(open((t) => ({ attack: Math.floor(t * 10) % 2 ? 'left' : 'right' })), open(() => ({ attack: 'down' }))); expect(open((t) => (t < 0.32 ? { charge: 'dawn' } : { attack: t > 0.9 ? 'down' : null }))).toBeGreaterThan(swing * 1.2); });
+  test('橫嵐把圍上來的狼一次掃開，每一隻都會站不穩', () => { const a = new Arena('practice'); a.posts = []; a.player.pos = [0, 0, 0]; for (const [i, x] of [-1.2, 0, 1.2].entries()) { const w = new Wolf(70 + i, x, -1.5, 500, new Rng(i + 1)); w.to('crouch'); w.tell = 9; a.wolves.push(w); } run(a, CHARGE + 0.05, { charge: 'gale' }); const e = run(a, 0.4, { pitch: -0.3 }); expect(e.filter((x) => x.type === 'hit').length).toBe(3); for (const w of a.wolves) { expect(w.state).toBe('broken'); expect(Math.hypot(w.pos[0], w.pos[2])).toBeGreaterThan(2); } });
+  test('輕揮打不斷牠的攻擊；上撩抓準那一瞬間可以把牠挑翻', () => {
+    const late = (dir: 'left' | 'up') => { const { a, w } = duel(1.9); bite(w); run(a, 0.6, (t) => ({ attack: Math.abs(t - 0.15) < DT / 2 ? dir : null, pitch: -0.3 })); return { s: w.state, hp: a.player.hp }; };
+    expect(late('left').hp).toBeLessThan(100); expect(late('up')).toEqual({ s: 'broken', hp: 100 });
+  });
+  test('體力用到見底，劍會變慢變軟；停下來才緩得過來，亂砍反而比較慢', () => {
+    const p = new Player(), said: string[] = []; for (let t = 0; t < 12; t += DT) p.step(DT, { ...IDLE, attack: 'left' }, (e) => said.push(e)); expect(p.spent).toBe(true); expect(said).toContain('spent'); expect(p.move!.damage).toBeLessThan(SWINGS.left.damage); expect(p.move!.windup).toBeGreaterThan(SWINGS.left.windup);
+    for (let t = 0; t < 2.6; t += DT) p.step(DT, IDLE, (e) => said.push(e)); expect(p.spent).toBe(false); expect(said).toContain('breath');
+  });
+  test('劍練到第三階：彈反之後劍技不用蓄也不用等', () => { const p = new Player(); p.flow = true; p.cooldown.dawn = 3; p.read(); const said: string[] = []; p.step(DT, { ...IDLE, charge: 'dawn' }, (e) => said.push(e)); p.step(DT, IDLE, (e) => said.push(e)); expect(said).toContain('skill'); expect(p.lit).toBe(0); const q = new Player(); q.read(); q.step(DT, { ...IDLE, charge: 'dawn' }, () => {}); q.step(DT, IDLE, () => {}); expect(q.act).toBe('none'); });
+  test('握著劍後退比前進慢，衝刺也跑不過空手', () => { const top = (i: Partial<Input>) => { const p = new Player(flat); for (let t = 0; t < 1; t += DT) p.step(DT, { ...IDLE, ...i }, () => {}); return Math.hypot(p.vel[0], p.vel[2]); }; expect(top({ z: -1 })).toBeLessThan(top({ z: 1 }) * 0.8); expect(top({ z: 1, sprint: true })).toBeLessThan(6.4); });
+});
+
 describe('資深玩家檢查', () => {
   test('鏡頭永遠不會進到狼的身體裡', () => {
     for (const bot of [() => still, () => masher(), (s: number) => reader(s), (s: number) => reader(s, 0.25, 0.05, false)]) for (let s = 1; s <= 6; s++) {

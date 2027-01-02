@@ -7,11 +7,11 @@ import { TOWER } from './wild.ts';
 export type WardenState = 'count' | 'rise' | 'walk' | 'slam' | 'stuck' | 'sweep' | 'rings' | 'roll' | 'broken' | 'hurt' | 'kneel' | 'finish' | 'calm';
 /** 每一招的預告、動作與收招；預告都比狼長，因為他的手也長。 */
 export const WARDEN = {
-  hp: 1020, rise: 3.4,
+  hp: 1320, rise: 3.4,
   slam: { tell: 1.02, drop: 0.16, stuck: 1.35, damage: 21, r: 1.9 },
-  sweep: { tell: 0.86, time: 0.42, rest: 0.95, damage: 16, reach: 5.6, high: 1.25 },
-  rings: { tell: 1.7, burst: 0.5, rest: 0.6, damage: 18 },
-  roll: { tell: 1.1, speed: 11.5, damage: 19, dizzy: 2.9 },
+  sweep: { tell: 1, time: 0.42, rest: 0.95, damage: 16, reach: 5.6, high: 1.25 },
+  rings: { tell: 2.1, burst: 0.5, rest: 0.6, damage: 18 },
+  roll: { tell: 1.45, speed: 11.5, damage: 19, dizzy: 2.9 },
   wave: { speed: 8.6, max: 15, wide: 0.6, damage: 9 }, broken: 2.7,
 };
 /** 五圈年輪，會輪流亮起來。 */
@@ -53,9 +53,9 @@ export class Warden {
   /** 手在哪裡。s 為 -1 左、1 右。 */
   hand(s: 1 | -1): V3 {
     const t = this.t, mine = s === this.arm, rest: V3 = [s * 2.35, 1.15 + 0.12 * Math.sin(t * 1.3 + s), 1.1]; let p = rest;
-    if (this.state === 'slam' && mine) { const up: V3 = [s * 1.5, 7, 0.2], down: V3 = [s * 0.3, 0.4, this.reach], k = ease(t / (WARDEN.slam.tell * 0.72)), d = clamp((t - WARDEN.slam.tell) / WARDEN.slam.drop, 0, 1) ** 2; p = [0, 1, 2].map((i) => lerp(lerp(rest[i]!, up[i]!, k), down[i]!, d)) as V3; }
+    if (this.state === 'slam' && mine) { const up: V3 = [s * 1.9, 4.9, 0.5], down: V3 = [s * 0.3, 0.4, this.reach], k = ease(t / (WARDEN.slam.tell * 0.72)), d = clamp((t - WARDEN.slam.tell) / WARDEN.slam.drop, 0, 1) ** 2; p = [0, 1, 2].map((i) => lerp(lerp(rest[i]!, up[i]!, k), down[i]!, d)) as V3; }
     else if (this.state === 'stuck' && mine) { const k = ease((t - WARDEN.slam.stuck + 0.45) / 0.45), down: V3 = [s * 0.3, 0.4, this.reach]; p = down.map((v, i) => lerp(v, rest[i]!, k)) as V3; }
-    else if (this.state === 'sweep' && mine) { const w = WARDEN.sweep, k = ease(t / (w.tell * 0.8)), u = clamp((t - w.tell) / w.time, 0, 1), back = ease((t - w.tell - w.time - 0.25) / 0.6), a = s * lerp(2.3, -1.5, ease(u)), r = w.reach * (0.82 + 0.18 * Math.sin(u * Math.PI)), swing: V3 = [Math.sin(a) * r, w.high, Math.cos(a) * r]; p = rest.map((v, i) => lerp(lerp(v, swing[i]!, k), v, back)) as V3; }
+    else if (this.state === 'sweep' && mine) { const w = WARDEN.sweep, k = ease(t / (w.tell * 0.8)), u = clamp((t - w.tell) / w.time, 0, 1), back = ease((t - w.tell - w.time - 0.25) / 0.6), a = s * lerp(1.5, -1.5, ease(u)), r = w.reach * (0.82 + 0.18 * Math.sin(u * Math.PI)), low = ease(u / 0.3), cock: V3 = [s * 2.9, 3.5, 0.9], swing = [Math.sin(a) * r, w.high, Math.cos(a) * r].map((v, i) => lerp(cock[i]!, v, low)) as V3; p = rest.map((v, i) => lerp(lerp(v, swing[i]!, k), v, back)) as V3; }
     else if (this.state === 'rings') { const k = ease(t / 0.9), d = ease((t - WARDEN.rings.tell + 0.15) / 0.15); p = [s * lerp(2.35, 1.6, k), lerp(lerp(1.15, 5.6, k), 0.5, d), lerp(1.1, 2, k)]; }
     else if (this.state === 'roll') p = [s * 1.1, 1.4, 1.1];
     else if (this.state === 'broken') p = [s * 1.9, 0.35, 2.4]; else if (this.state === 'kneel' || this.state === 'finish') p = [s * 1.5, 0.35, 2.7]; else if (this.state === 'count' || this.state === 'calm') p = s > 0 ? [1.2, 0.5 + 0.2 * Math.max(0, Math.sin(t * 0.9)), 3] : [-1.7, 0.6, 1.6];
@@ -78,7 +78,7 @@ export class Warden {
   hurt(n: number, hard: boolean): 'hit' | 'dead' {
     if (!this.fighting) return 'hit'; const was = this.phase; this.hp = Math.max(0, this.hp - n);
     if (this.hp <= 0) { this.to('kneel'); this.waves = []; this.lit = []; return 'dead'; }
-    this.ache += n * (hard ? 1.6 : 1); if (this.phase !== was) { this.to('hurt'); this.ringAt = 0; this.ache = 0; } else if (this.ache > 130 && (this.state === 'walk' || this.state === 'stuck')) { this.ache = 0; this.to('hurt'); }
+    if (hard || this.state === 'stuck') this.ache += n; if (this.phase !== was) { this.to('hurt'); this.ringAt = 0; this.ache = 0; } else if (this.ache > 170 && this.state === 'stuck') { this.ache = 0; this.to('hurt'); }
     return 'hit';
   }
   /** 一步。回傳動靜的名稱；打到人的部分放進 blows。 */
@@ -102,7 +102,7 @@ export class Warden {
       }
       case 'slam': {
         const w = WARDEN.slam, tell = w.tell; if (this.t < tell - 0.2) { face(2.6 * quick); this.reach = clamp(dist, 2.7, 6.2); }
-        if (!this.struck && this.t >= tell + w.drop) { this.struck = true; const h = this.hand(this.arm); if (Math.hypot(h[0] - foe.pos[0], h[2] - foe.pos[2]) < w.r && foe.pos[1] - this.pos[1] < 2.2) blows.push({ kind: 'slam', damage: w.damage, from: h, parry: true, solid: true }); if (this.state === 'slam') { this.waves.push({ x: h[0], z: h[2], r: w.r + 0.2, hit: Math.hypot(h[0] - foe.pos[0], h[2] - foe.pos[2]) < w.r + 0.9 }); out.push('slam'); this.to('stuck'); } } break;
+        if (!this.struck && this.t >= tell + w.drop) { this.struck = true; const h = this.hand(this.arm); if (Math.hypot(h[0] - foe.pos[0], h[2] - foe.pos[2]) < w.r && foe.pos[1] - this.pos[1] < 2.2) blows.push({ kind: 'slam', damage: w.damage, from: h, parry: true, solid: true }); if (this.state === 'slam') { this.waves.push({ x: h[0], z: h[2], r: 0.1, hit: blows.some((b) => b.kind === 'slam') }); out.push('slam'); this.to('stuck'); } } break;
       }
       case 'stuck': if (this.t > WARDEN.slam.stuck / quick + (this.again > 0 ? -0.55 : 0)) { if (this.again > 0) { this.again--; this.arm = this.arm > 0 ? -1 : 1; this.to('slam'); this.t = 0.3; out.push('warn'); } else { this.to('walk'); this.wait = this.rng.range(0.5, 1.1); } } break;
       case 'sweep': {
@@ -116,9 +116,9 @@ export class Warden {
         if (this.t > tell + w.burst) { this.lit = []; if (this.again > 0) { this.again--; this.to('rings'); this.t = 0.45; this.pick(fr); out.push('count'); } else if (this.t > tell + w.burst + w.rest) { this.to('walk'); this.wait = 0.4; this.ringAt = 13 - this.phase * 2; } } break;
       }
       case 'roll': {
-        const w = WARDEN.roll; if (this.t < w.tell) { face(2.4); this.spin = 0; const r = clamp(fr, NEAR, FAR), a = Math.atan2(this.pos[0] - TOWER.x, this.pos[2] - TOWER.z), q = Math.hypot(this.pos[0] - TOWER.x, this.pos[2] - TOWER.z), nr = q + clamp(r - q, -3.2 * dt, 3.2 * dt); if (this.t < w.tell - 0.3) this.pos = [TOWER.x + Math.sin(a) * nr, 0, TOWER.z + Math.cos(a) * nr]; this.settle(); this.from = a; this.dir = Math.sign(turn(a, Math.atan2(foe.pos[0] - TOWER.x, foe.pos[2] - TOWER.z))) || 1; this.arc = 0; break; }
+        const w = WARDEN.roll; if (this.t < w.tell) { face(2.4); this.spin = 0; const r = clamp(fr, NEAR, FAR), a = Math.atan2(this.pos[0] - TOWER.x, this.pos[2] - TOWER.z), q = Math.hypot(this.pos[0] - TOWER.x, this.pos[2] - TOWER.z), nr = q + clamp(r - q, -3.2 * dt, 3.2 * dt); if (this.t < w.tell - 0.95) this.pos = [TOWER.x + Math.sin(a) * nr, 0, TOWER.z + Math.cos(a) * nr]; this.settle(); this.from = a; this.dir = Math.sign(turn(a, Math.atan2(foe.pos[0] - TOWER.x, foe.pos[2] - TOWER.z))) || 1; this.arc = 0; break; }
         if (this.t - dt < w.tell) out.push('roll'); const r = Math.hypot(this.pos[0] - TOWER.x, this.pos[2] - TOWER.z), v = w.speed * (1 + this.phase * 0.08) * Math.min(1, (this.t - w.tell) / 0.35 + 0.2); this.arc += (v * dt) / r; this.spin += (v * dt) / 1.75; const a = this.from + this.dir * this.arc; this.pos = [TOWER.x + Math.sin(a) * r, 0, TOWER.z + Math.cos(a) * r]; this.settle(); this.yaw = a + (this.dir * Math.PI) / 2; this.speed = v;
-        if (!this.struck && Math.hypot(foe.pos[0] - this.pos[0], foe.pos[2] - this.pos[2]) < 2.95 && foe.pos[1] - this.pos[1] < 3) { this.struck = true; blows.push({ kind: 'roll', damage: w.damage, from: [this.pos[0], this.pos[1] + 1.6, this.pos[2]], parry: false, solid: true }); }
+        if (!this.struck && Math.hypot(foe.pos[0] - this.pos[0], foe.pos[2] - this.pos[2]) < 2.7 && foe.pos[1] - this.pos[1] < 3) { this.struck = true; blows.push({ kind: 'roll', damage: w.damage, from: [this.pos[0], this.pos[1] + 1.6, this.pos[2]], parry: false, solid: true }); }
         if (this.arc > TAU * 0.86) { this.rollAt = 12; this.to('broken'); out.push('dizzy'); } break;
       }
       case 'broken': if (this.t > WARDEN.broken) { this.to('walk'); this.wait = 0.5; } break;

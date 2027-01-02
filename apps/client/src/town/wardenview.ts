@@ -49,7 +49,28 @@ export class WardenView {
     });
     // 陪他數完以後，塔頂又亮了：從城裡抬頭看得見
     { const p: number[] = [], ix: number[] = [], N = 40; for (let i = 0; i <= N; i++) { const a = (i / N) * TAU; for (const [r, y] of [[24.6, 0], [24.6, 3.4], [25.4, 7], [25.4, 8]] as const) p.push(Math.sin(a) * r, y, Math.cos(a) * r); if (i) { const b = i * 4; for (const o of [0, 2]) ix.push(b - 4 + o, b + o, b - 3 + o, b + o, b + 1 + o, b - 3 + o); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); this.halo = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffcf70', fog: false, side: THREE.DoubleSide })); this.halo.position.set(TOWER.x, CROWN.y + 1, TOWER.z); this.halo.frustumCulled = false; this.halo.visible = false; parent.add(this.halo); }
-    this.root.visible = false;
+    this.kindle(); this.root.visible = false;
+  }
+  /** 砸地與橫掃會落在哪裡：地上先出現一塊影子，變紅就是方向已經鎖定。 */
+  private readonly zone = ((): { o: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; p: THREE.BufferAttribute } => {
+    const R = 10, S = 44, ix: number[] = [], at: number[] = []; for (let j = 0; j <= R; j++) for (let i = 0; i <= S; i++) { const a = (i / S) * TAU, r = (j / R) * 8.4; at.push(Math.sin(a) * r, Math.cos(a) * r); if (i && j) { const b = j * (S + 1) + i; ix.push(b - S - 2, b - 1, b - S - 1, b - S - 1, b - 1, b); } }
+    const g = new THREE.BufferGeometry(), p = new THREE.Float32BufferAttribute(new Float32Array((at.length / 2) * 3), 3); g.setAttribute('position', p); g.setAttribute('at', new THREE.Float32BufferAttribute(at, 2)); g.setIndex(ix);
+    const o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, lock: { value: 0 }, arm: { value: 1 }, far: { value: 4 }, sweep: { value: 0 } },
+      vertexShader: 'attribute vec2 at; varying vec2 q; void main(){ q = at; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 q; uniform float k, lock, arm, far, sweep;
+        void main(){ float a; if (sweep > 0.5) { float r = length(q), w = atan(q.x, q.y) * arm, u = (1.5 - w) / 3.0; a = step(0.0, u) * step(u, k) * smoothstep(6.5, 6.2, r) * smoothstep(1.2, 2.6, r) * (0.45 + 0.55 * smoothstep(0.3, 0.55, fract(r * 0.9 + u * 2.0))); }
+          else { float d = length(q - vec2(arm * 0.3, far)); a = max(step(d, 1.9 * k) * 0.75, smoothstep(0.14, 0.0, abs(d - 1.9))); }
+          if (a < 0.01) discard; gl_FragColor = vec4(mix(vec3(0.16, 0.06, 0.09), vec3(1.0, 0.33, 0.1), lock), a * (0.5 + lock * 0.3)); }` }));
+    o.frustumCulled = false; o.renderOrder = 2; o.visible = false; this.root.add(o); return { o, p };
+  })();
+  /** 要出手的那隻手，指節會亮起來。 */
+  private embers: THREE.Group[] = [];
+  private kindle(): void { this.embers = this.hands.map((h) => { const g = shape((m) => { for (let i = 0; i < 5; i++) { const a = -0.8 + i * 0.4; m.at(Math.sin(a) * 0.6, 0.14, Math.cos(a) * 0.62, () => m.lathe([[0.001, -0.12], [0.16, 0], [0.001, 0.14]], AMBER, 7, 1, 1, 'glow')); } m.at(0, 0.36, 0, () => m.lathe([[0.3, 0], [0.22, 0.14], [0.001, 0.18]], AMBER, 9, 1, 1, 'glow')); }, 5, false); g.visible = false; for (const o of g.children) o.frustumCulled = false; h.add(g); return g; }); }
+  private warn(w: Warden): void {
+    const S = w.state === 'slam', W = w.state === 'sweep', tell = S ? WARDEN.slam.tell : WARDEN.sweep.tell, on = (S || W) && w.t < tell + (S ? WARDEN.slam.drop : 0.12), { o, p } = this.zone, u = o.material.uniforms; o.visible = on;
+    this.embers.forEach((g, i) => { const k = (S || W) && (i ? 1 : -1) === w.arm ? Math.min(1, w.t / (tell * 0.5)) * (w.t > tell + 0.5 ? 0 : 1) : 0; g.visible = k > 0.02; g.scale.setScalar(Math.max(0.01, k * (1 + 0.15 * Math.sin(this.t * 24)))); }); if (!on) return;
+    u.k!.value = Math.min(1, w.t / (tell - 0.2)); u.lock!.value = w.t > tell - 0.2 ? 1 : 0; u.arm!.value = w.arm; u.far!.value = w.reach; u.sweep!.value = W ? 1 : 0;
+    const q = o.geometry.getAttribute('at'), c = Math.cos(w.yaw), s = Math.sin(w.yaw); for (let i = 0; i < p.count; i++) { const a = q.getX(i), b = q.getY(i), x = w.pos[0] + a * c + b * s, z = w.pos[2] - a * s + b * c; p.setXYZ(i, x, crownTop(Math.hypot(x - TOWER.x, z - TOWER.z)) + 0.09, z); } p.needsUpdate = true;
   }
   private bone(g: THREE.Group, a: THREE.Vector3, b: THREE.Vector3): void { const d = b.clone().sub(a), l = d.length() || 0.01; g.position.copy(a); g.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); g.scale.set(1, l, 1); }
   spike(): void { this.burst = 0; }
@@ -74,7 +95,7 @@ export class WardenView {
     this.pivot.position.y = roll ? 1.75 * curl : 0; this.pivot.rotation.x = roll ? w.spin : 0; for (const o of P0(this.pivot)) o.position.y -= roll ? 1.75 * curl : 0;
     const hot = w.state === 'broken' ? 1.9 + 0.3 * Math.sin(this.t * 12) : w.state === 'kneel' ? 0.5 : calm ? 1 : 1 + 0.15 * Math.sin(this.t * 2); this.core.scale.set(1, 1, 1); this.core.position.set(0, 1.55 * (1 - hot), 1.05 * (1 - hot)); this.core.scale.setScalar(hot); this.cracks.forEach((g, i) => { g.visible = w.phase > i || w.state === 'broken' || w.state === 'kneel'; });
     this.waves.forEach((g, i) => { const q = w.waves[i]; g.visible = !!q; if (!q) return; const y = crownTop(Math.hypot(q.x - TOWER.x, q.z - TOWER.z)), k = 1 - q.r / WARDEN.wave.max; g.position.set(q.x, y - 0.05 - q.r * 0.01, q.z); g.scale.set(q.r, 0.5 + k, q.r); });
-    this.burst += dt; if (w.lit.length) this.shown = [...w.lit]; const quiet = w.state === 'finish';
+    this.warn(w); this.burst += dt; if (w.lit.length) this.shown = [...w.lit]; const quiet = w.state === 'finish';
     this.bands.forEach((b, i) => { const on = w.lit.includes(i), tell = WARDEN.rings.tell / (0.9 + w.phase * 0.12), to = on ? (quiet ? 0.5 : w.struck ? 0.2 : 0.2 + 0.8 * Math.min(1, w.t / tell)) : 0; b.k.value += (to - b.k.value) * Math.min(1, dt * 10); b.o.visible = b.k.value > 0.01; const g = this.spikes[i]!, u = this.burst / 0.62; g.visible = u < 1 && this.shown.includes(i); if (g.visible) g.scale.set(1, Math.max(0.01, Math.min(1, u * 7) * Math.min(1, (1 - u) * 2.4)), 1); });
   }
 }
