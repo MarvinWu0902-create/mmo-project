@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>恆木試玩</title>
+<title>恆木</title>
 <meta name="claude:search" content="原創第一人稱遊戲《恆木》的試玩版。可以走進一座有五百名居民的城，逛商店、跑腿、和人說話，感受日夜與天氣；也能揮劍對抗一波波鬃尾狼。支援鍵盤滑鼠與手機觸控，畫面為手繪卡通風格。">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;600&display=swap">
@@ -17,7 +17,6 @@
   <p id="tip" role="status"></p>
   <p id="call" aria-live="polite"></p>
   <div id="me"><span class="bar hp"><i id="hp"></i></span><span class="bar st"><i id="st"></i></span></div>
-  <div id="arts"><span id="dawnIcon" class="art"><i></i><b>曦斬</b><small></small></span><span id="galeIcon" class="art"><i></i><b>橫嵐</b><small></small></span></div>
   <p id="tally"><span id="where"></span><span id="errand"></span></p>
   <p id="cap"></p>
   <p id="found"></p>
@@ -45,12 +44,13 @@
     <button type="button" data-hold="jump">跳</button>
   </div>
 </div>
-<div id="page" hidden><article><header><h2 id="pageTitle"></h2><button type="button" id="shut">闔上</button></header><div id="pageMap"></div><div id="pageText"></div></article></div>
-<main id="menu">
+<div id="gate" hidden><p id="gateText">按一下，推開門</p></div>
+<div id="page" hidden><article class="paper-bg"><header><h2 id="pageTitle"></h2><button type="button" id="shut">闔上<kbd>Esc</kbd></button></header><div id="pageMap"></div><div id="pageText"></div></article></div>
+<main id="menu" class="home">
   <div id="panel">
-    <h1 id="title">恆木</h1>
-    <p id="lead">初環試玩</p>
-    <div id="body"><p id="wait" role="status">正在載入</p></div>
+    <header><h1 id="title">恆木</h1><button type="button" id="back" hidden></button></header>
+    <p id="lead">抬頭看得到上一環的根。沒有人記得上面是什麼樣子。</p>
+    <div id="body"><p id="wait" role="status">正在點燈</p></div>
   </div>
 </main>
 <noscript>這個遊戲需要 JavaScript。</noscript>
