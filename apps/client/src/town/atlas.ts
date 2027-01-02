@@ -6,7 +6,7 @@ export function atlas(s: Sheet): HTMLElement {
   const box = document.createElement('div'), c = document.createElement('canvas'), x = c.getContext('2d')!, bar = document.createElement('div');
   box.className = 'atlas'; c.className = 'map'; bar.className = 'zoom'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', '地圖');
   const view = { x: s.me.x, z: s.me.z, k: 0 }; let W = 0, H = 0;
-  const fit = () => Math.min(W, H) / s.w, clampTo = (v: number, lo: number, half: number) => (half * 2 >= s.w ? lo + s.w / 2 : Math.min(lo + s.w - half, Math.max(lo + half, v)));
+  const fit = () => Math.min(W, H) / s.w, clampTo = (v: number, lo: number, half: number) => (half * 2 >= s.w ? lo + s.w / 2 : Math.min(lo + s.w - half * 0.74, Math.max(lo + half * 0.74, v)));
   const zoom = (k: number): void => { view.k = Math.min(fit() * 6, Math.max(fit(), k)); };
   const home = (): void => { view.x = s.me.x; view.z = s.me.z; zoom(fit() * Math.min(2.1, Math.max(1.25, 760 / Math.min(W, H)))); };
   function draw(): void {
@@ -14,14 +14,14 @@ export function atlas(s: Sheet): HTMLElement {
     const d = Math.min(3, devicePixelRatio || 1); if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
     view.x = clampTo(view.x, s.x0, W / 2 / view.k); view.z = clampTo(view.z, s.z0, H / 2 / view.k);
     const k = view.k, X = (a: number) => W / 2 + (a - view.x) * k, Z = (b: number) => H / 2 + (b - view.z) * k;
-    x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = '#d9c394'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(s.base, X(s.x0), Z(s.z0), s.w * k, s.w * k);
+    x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = '#b6966a'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(s.base, X(s.x0), Z(s.z0), s.w * k, s.w * k);
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     const boxes: [number, number, number, number][] = [[X(s.me.x) - 11, Z(s.me.z) - 13, X(s.me.x) + 11, Z(s.me.z) + 13]], list = s.labels.filter((q) => k >= (q.min ?? 0)).sort((a, b) => a.rank - b.rank);
     for (const q of list) if (q.dot) { const a = X(q.x), b = Z(q.z), r = q.r ?? 4; if (a < -9 || b < -9 || a > W + 9 || b > H + 9) continue; x.fillStyle = '#fdf4df'; x.beginPath(); x.arc(a, b, r + 1.6, 0, 7); x.fill(); x.fillStyle = q.dot; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); }
     for (const q of list) {
       const a = X(q.x), b = Z(q.z), n = q.size * s.text, half = W < 300 ? 4 : 6; if (!q.text || a < 0 || b < 0 || a > W || b > H) continue;
       x.font = `700 ${n}px "Noto Sans TC", "PingFang TC", sans-serif`; const w = x.measureText(q.text).width / 2 + 3, h = n / 2 + 2, gap = q.dot ? (q.r ?? 4) + 3 + h : 0;
-      const tries: [number, number][] = q.dot ? [[a, b - gap], [a, b + gap], [a + w + 8, b], [a - w - 8, b]] : [[a, b], [a, b + n], [a, b - n]];
+      const tries: [number, number][] = q.dot ? [[a, b - gap], [a, b + gap], [a + w + 8, b], [a - w - 8, b]] : [[a, b], [a, b + n + 4], [a, b - n - 4], [a, b + n * 2 + 6], [a, b - n * 2 - 6], [a + w + 16, b], [a - w - 16, b]];
       const put = tries.map(([u, v]): [number, number] => [Math.min(W - w - half, Math.max(w + half, u)), Math.min(H - h - 2, Math.max(h + 2, v))]), ok = put.find(([u, v]) => boxes.every(([m, o, p, r]) => u + w < m || u - w > p || v + h < o || v - h > r)) ?? (q.rank === 0 ? put[0] : undefined);
       if (!ok) continue; boxes.push([ok[0] - w, ok[1] - h, ok[0] + w, ok[1] + h]);
       x.lineWidth = Math.max(3, n / 3.6); x.strokeStyle = '#fdf4df'; x.fillStyle = q.color ?? '#3a2230'; x.strokeText(q.text, ok[0], ok[1]); x.fillText(q.text, ok[0], ok[1]);

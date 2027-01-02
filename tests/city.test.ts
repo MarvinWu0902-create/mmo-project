@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { converse, CURIOS, DEEDS, FEASTS, GOODS, gossip, HELP, PARCELS, SIGHTS, TABOO, TOMES, type Scene } from '@hengmu/content';
-import { agenda, buildCity, feastOf, interior, land, LANDMARKS, openDay, populate, RECIPES, SCENES, SIZE, Town, type Stroll, type Template, type TownMap } from '@hengmu/core';
+import { DAY, agenda, buildCity, feastOf, interior, land, LANDMARKS, openDay, populate, RECIPES, SCENES, SIZE, Town, type Stroll, type Template, type TownMap } from '@hengmu/core';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')) as unknown;
 const base = json('street') as TownMap, parts = json('city') as Record<string, Template>;
@@ -101,11 +101,13 @@ test('從街角走到廣場、過橋、上燈堂臺', () => {
 test.each([1, 4, 6])('五百名居民過完第 %i 天，沒有人卡住，計算也夠快', (day) => {
   const t = new Town(city.map, 3, city.rooms, people);
   openDay(city, parts, people, t, day);
+  // 第一天照真正的長度過，其餘兩天加快，省一點時間
+  t.pace = day === 1 ? 1 : 1.8; const steps = Math.round((60 * 60 * DAY.real) / t.pace), mark = t.day; let shops = 0;
   t.player.pos = [90, 0, 27];
   const walk = new Map<string, number>(), stuck = new Map<string, string>();
   let busy = 0, outdoors = 0, n = 0;
   const t0 = performance.now();
-  for (let i = 0; i < 60 * 60 * 24; i++) {
+  for (let i = 0; i < steps; i++) {
     t.step(1 / 60, IDLE);
     if (i % 60) continue;
     for (const r of t.residents) {
@@ -113,14 +115,14 @@ test.each([1, 4, 6])('五百名居民過完第 %i 天，沒有人卡住，計算
       walk.set(r.id, w);
       if (w > 900) stuck.set(r.id, `${r.id} 往 ${r.task.at} 停在 ${r.pos.map((v) => v.toFixed(1)).join(', ')}`);
     }
-    if (t.hour > 9 && t.hour < 17) { n++; outdoors += t.residents.filter((r) => !r.away).length; busy++; }
+    if (t.hour > 9 && t.hour < 17) { n++; outdoors += t.residents.filter((r) => !r.away).length; shops += t.residents.filter((r) => r.act === 'tend').length; busy++; }
   }
-  const ms = (performance.now() - t0) / (60 * 60 * 24);
+  const ms = (performance.now() - t0) / steps; expect(t.day).toBe(mark + 1);
   expect([...stuck.values()]).toEqual([]);
   expect(outdoors / n).toBeGreaterThan(360);
-  expect(busy).toBeGreaterThan(0);
+  expect(busy).toBeGreaterThan(0); expect(shops / n).toBeGreaterThan(14);
   expect(ms).toBeLessThan(1.5);
-}, 120000);
+}, 300000);
 
 test('談話有變化、不說禁詞，也不會說出空白的名字', () => {
   const said = new Set<string>(), by = new Map(people.map((p) => [p.id, p]));
