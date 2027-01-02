@@ -127,7 +127,6 @@ export class Outing {
       case 'bounce': s('push', 0.9, 1.6); s('lid', 0.5, 0.6); this.h.mark('bounce'); if (!this.told.has('high')) { this.teach('high'); this.how('air', 3); } break;
       case 'puff': s('flap', 1.2, 0.5); s('sweep', 0.9, 0.7); break;
       case 'gust': s('sweep', 0.5, 0.45); this.how('gust'); this.h.mark('gust'); break;
-      case 'thud': s('hit-wood', 0.8, 0.7); break;
       case 'splash': s('splash', 0.9); break;
       case 'tired': s('dodge', 0.4, 0.6); if (this.h.town.player.mode === 'climb') this.how('tired', 3); break;
     }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Controls } from '../game/controls.ts';
 import type { Grasp, Hero } from '../game/hero.ts';
+import type { Knees } from '../game/knees.ts';
 import { fill, keyName, type Settings } from '../game/settings.ts';
 import { air, dress, setMood } from '../look.ts';
 import type { Sound } from '../sound.ts';
@@ -52,7 +53,7 @@ export function lastVisit(): string | null {
   try { const d = Number(localStorage.getItem(`${KEY}-day`)); return localStorage.getItem(KEY) || localStorage.getItem(`${KEY}-purse`) ? `第 ${Number.isInteger(d) && d > 0 ? d : 1} 天` : null; } catch { return null; }
 }
 /** 戰鬥的畫面，由遊戲主程式提供。 */
-export interface Duel { read(): Input; armed(on: boolean): void; step(e: GameEvent[]): void; /** 沒拔劍時，狼與首領的聲音。 */ hear(e: GameEvent[]): void; sync(w: readonly Wolf[]): void; view(dt: number, alpha: number): THREE.Vector3; update(dt: number, alpha: number): void; shift(): void; /** 鏡頭震一下。 */ quake(k: number): void }
+export interface Duel { read(): Input; armed(on: boolean): void; step(e: GameEvent[]): void; /** 沒拔劍時，狼與首領的聲音。 */ hear(e: GameEvent[]): void; sync(w: readonly Wolf[]): void; view(dt: number, alpha: number): THREE.Vector3; update(dt: number, alpha: number): void; shift(): void; /** 鏡頭震一下。 */ quake(k: number): void; /** 落地：膝蓋、聲音與草屑。 */ knees: Knees; touchdown(speed: number): void }
 /** 餘燈街角。規則在 core 的 Town，這裡負責畫面、聲音與雙手。 */
 export class TownView {
   readonly root = new THREE.Group();
@@ -367,7 +368,7 @@ export class TownView {
     if (this.surge > 1050) this.surge = -1;
   }
   private cornerNear = true; private readonly stowed: THREE.Object3D[] = [];
-  private cornerShade = true;
+  private cornerShade = true; private ducked = false; private sore = false; private bruised = false;
   private cling = 0; private readonly face = v();
   private look(dt: number): void {
     const t = this.town, p = t.player, cam = this.stage.camera, yaw = this.input.yaw, pitch = this.input.pitch;
@@ -378,7 +379,8 @@ export class TownView {
     const speed = Math.hypot(p.vel[0], p.vel[2]), move = p.ground && !seat ? Math.min(1, speed / 3) : 0;
     const s = (this.set.shake / 100) * (this.calm ? 0.25 : 1), w = this.hero.phase * Math.PI * 2;
     this.cling += ((p.mode === 'climb' ? 1 : 0) - this.cling) * (1 - Math.exp(-9 * dt)); if (p.mode === 'climb') this.face.set(p.wall[0], p.wall[1] * 0.4, p.wall[2]);
-    this.eye.set(this.at.x, this.eyeY + Math.abs(Math.cos(w)) * 0.022 * move * s, this.at.z).addScaledVector(this.face, this.cling * 0.34);
+    const k9 = this.duel.knees, sunk = k9.update(dt); if (p.crouched > 0.5 !== this.ducked && !seat) { this.ducked = p.crouched > 0.5; this.sound.play('crouch', 0.4, 0, 0.95 + Math.random() * 0.1).catch(() => {}); }
+    this.eye.set(this.at.x, this.eyeY - sunk + Math.abs(Math.cos(w)) * 0.022 * move * s, this.at.z).addScaledVector(this.face, this.cling * 0.34);
     const q9 = (this.roamers?.titan.quake ?? 0) * s; if (q9 > 0.01) this.eye.y += Math.sin(performance.now() * 0.045) * 0.035 * q9;
     cam.position.copy(this.eye);
     cam.rotation.set(pitch, yaw, Math.sin(w) * 0.003 * move * s, 'YXZ');
@@ -386,6 +388,8 @@ export class TownView {
     this.hero.root.visible = true; this.hero.sword.visible = false;
     this.act(dt);
     this.outing.update(dt, this.at, this.eye);
+    // 重重落地時兩隻手撐在前面的地上
+    if (k9.plant > 0.02 && p.mode === 'walk') for (const [q, x] of [['l', -0.24], ['r', 0.26]] as const) { const h = this.hands[q], c = Math.cos(yaw), n = Math.sin(yaw); h.pos.set(this.at.x + c * x - n * 0.8, this.at.y + 0.07, this.at.z - n * x - c * 0.8); h.thumb.set(-c * Math.sign(x), 0, n * Math.sign(x)); h.curl = 0.12; h.k = Math.max(h.k, k9.plant); }
     cam.updateMatrixWorld();
     this.hero.stroll(dt, p, this.at, yaw, pitch, seat ? seat.h : 0, this.hands);
     const m = this.motion;
@@ -507,11 +511,12 @@ export class TownView {
     switch (e.type) {
       case 'door': s(e.on ? 'door-open' : 'door-close', 0.8); break;
       case 'sit': s('sit', 0.9); break;
-      case 'land': s(this.town.indoors ? 'step-wood-1' : 'step-dirt', 0.5); break;
+      case 'land': case 'thud': if (!this.town.indoors && this.town.outside) { if (this.town.player.ground) this.eyeY = Math.min(this.eyeY, this.now.y + EYE - this.town.player.crouched * 0.5); this.duel.touchdown(this.town.player.fell); } else s(this.town.indoors ? 'step-wood-1' : 'step-dirt', 0.5); break;
+      case 'jump': s('jump', 0.7, 0.94 + Math.random() * 0.12); break; case 'swoop': s('swoop', 0.9, 0.9 + Math.random() * 0.2); break;
       case 'sweep': s('sweep', 0.5, 0.9 + Math.random() * 0.2); break;
       case 'say': if (!this.chat || this.chat.id !== e.id) this.voice(e.id!, e.at!, 0.4); break;
       case 'lamp': s('lamp-on', e.on ? 0.9 : 0.5); break;
-      case 'climb': case 'leap': case 'glide': case 'fold': case 'bounce': case 'puff': case 'gust': case 'thud': case 'splash': case 'tired': case 'weary': this.outing.react(e, v(...e.at!)); break;
+      case 'climb': case 'leap': case 'glide': case 'fold': case 'bounce': case 'puff': case 'gust': case 'splash': case 'tired': case 'weary': this.outing.react(e, v(...e.at!)); break;
       case 'dawn': this.turn(); this.ui.note(this.greet); break;
       case 'greet': {
         if (this.chat || this.motion) break;
@@ -652,7 +657,8 @@ export class TownView {
       case 'draw': if (this.chat) this.endTalk(); this.ui.unsay('wolf'); this.duel.armed(true); break;
       case 'sheath': this.duel.armed(false); this.now.set(...t.player.pos); this.prev.copy(this.now); this.eyeY = this.stage.camera.position.y; break;
       case 'notice': this.hear('growl', 1.3, at(s.at), 0.9); if (!this.outing.taught('wolf')) { this.outing.teach('wolf'); this.ui.note(fill(this.input.touch ? '狼看見你了。點{draw}迎戰，或點{crouch}慢慢退開。' : '狼看見你了。按 {draw} 拔劍迎戰，或按住 {crouch} 蹲低慢慢退開。', this.set, this.input.touch), 3, 'wolf'); } break;
-      case 'wake': this.ui.call('數輪者'); setTimeout(() => this.ui.note(WARDEN_SAY.wake), 1500); this.hear('growl', 2.4, at(s.at), 0.4); this.hear('winch', 2, at(s.at), 0.4); break;
+      case 'wake': this.ui.call('數輪者'); setTimeout(() => this.ui.note(WARDEN_SAY.wake), 1500); this.hear('warden-groan', 2.4, at(s.at), 0.85); this.sound.warm(['warden-draw', 'warden-sweep', 'warden-slam', 'warden-step', 'warden-groan', 'warden-roll']).catch(() => {}); break;
+      case 'bruise': this.sound.play('oof', 0.8).catch(() => {}); document.getElementById('hurt')!.style.opacity = '0.7'; if (!this.bruised) { this.bruised = true; setTimeout(() => this.ui.note('摔得不輕，過一會兒就好。下次記得在半空張開葉翼。'), 700); } break;
       case 'howl': this.hear('howl', 2.6, at(s.at), 0.92 + Math.random() * 0.14); break;
       case 'hunt': this.hear('growl', 1.6, at(s.at), 0.75); break;
       case 'leave': if (s.pack!.loot) this.spoils(s.pack!, true); else if (was || this.prowl.calm < 1) this.ui.note(was ? '牠們退回去了。' : '牠們不追了。'); break;
@@ -663,6 +669,7 @@ export class TownView {
     if (this.prowl.armed) this.duel.step(e); else if (e.length) this.duel.hear(e);
     this.duel.sync(w.packs.flatMap((k) => (Math.hypot(k.x - this.now.x, k.z - this.now.z) < 150 ? k.wolves : [])));
     if (this.drop && this.drop.o.position.distanceTo(this.now) < 1.6 && !this.down) { this.purse.coins += this.drop.coins; this.hear('coin', 1, this.eye); this.ui.note(`撿回 ${this.drop.coins} 枚銅葉。`); this.root.remove(this.drop.o); this.drop = null; this.keep(); this.store(); }
+    const sore = !w.armed && t.outside && w.arena.player.hp < 99; if (sore !== this.sore) { this.sore = sore; document.body.classList.toggle('sore', sore); }
     this.now.set(...t.player.pos);
   }
   private heard9 = false;
@@ -671,18 +678,18 @@ export class TownView {
     const d = at.distanceTo(this.eye), near = Math.max(0, 1 - d / 26), g = this.prowl.warden, say = (s: string, ms = 0) => setTimeout(() => this.ui.note(s), ms), thud = (k: number) => this.duel.quake(k * near);
     switch (word) {
       case 'tap': if (d < 60) this.hear('hit-wood', 1.4, at, 0.62); if (d < 24 && !this.heard9) { this.heard9 = true; say(WARDEN_SAY.hear); } break;
-      case 'step': this.hear('fall', 0.8, at, 0.55); thud(0.25); break;
-      case 'warn': this.hear('winch', 1.5, at, 0.9 + Math.random() * 0.1); this.hear('wolf-warn', 0.8, at, 0.5); break;
-      case 'whoosh': this.hear('skill-2', 1.6, at, 0.5); this.hear('swing-1', 1.6, at, 0.4); break;
-      case 'slam': this.hear('hit-stone', 2, at, 0.42); this.hear('fall', 1.6, at, 0.5); thud(1); break;
+      case 'step': this.hear('warden-step', 1.5, at, 0.92 + Math.random() * 0.16); thud(0.25); break;
+      case 'warn': this.hear('warden-draw', 1.9, at, 0.92 + Math.random() * 0.16); break;
+      case 'whoosh': this.hear('warden-sweep', 2, at, 0.95 + Math.random() * 0.1); break;
+      case 'slam': this.hear('warden-slam', 2.4, at, 0.94 + Math.random() * 0.12); thud(1); break;
       case 'count': this.hear('bell-big', 1.5, at, 0.8); this.hear('growl', 1.3, at, 0.5); this.how9('count', WARDEN_SAY.count); break;
       case 'burst': this.wardenview.spike(); this.hear('shatter', 1.6, this.eye, 0.55); this.hear('hit-wood', 1.6, this.eye, 0.5); this.duel.quake(0.7); break;
-      case 'curl': this.hear('winch', 1.8, at, 0.55); this.hear('growl', 1.4, at, 0.45); break;
-      case 'roll': this.hear('fall', 2, at, 0.4); for (let i = 1; i < 6; i++) setTimeout(() => { if (g.state === 'roll') this.hear('hit-wood', 1.3, v(...g.pos), 0.4 + i * 0.03); }, i * 420); break;
-      case 'dizzy': this.hear('fall', 1.6, at, 0.45); thud(0.8); say(WARDEN_SAY.broken, 300); break;
-      case 'crack': this.hear('shatter', 1.6, at, 0.8); this.hear('growl', 2, at, 0.38); this.ui.call(g.phase === 1 ? '年輪裂開了' : '最後一圈'); say(WARDEN_SAY.phase[g.phase - 1]!, 1400); break;
+      case 'curl': this.hear('warden-groan', 1.9, at, 1.25); break;
+      case 'roll': for (let i = 0; i < 4; i++) setTimeout(() => { if (g.state === 'roll') this.hear('warden-roll', 1.9, v(...g.pos), 1 + i * 0.05); }, i * 1500); break;
+      case 'dizzy': this.hear('warden-slam', 1.6, at, 0.75); thud(0.8); say(WARDEN_SAY.broken, 300); break;
+      case 'crack': this.hear('shatter', 1.6, at, 0.8); this.hear('warden-groan', 2.2, at); this.ui.call(g.phase === 1 ? '年輪裂開了' : '最後一圈'); say(WARDEN_SAY.phase[g.phase - 1]!, 1400); break;
       case 'forget': say(WARDEN_SAY.forget); break;
-      case 'kneel': this.hear('fall', 2.2, at, 0.36); this.hear('bell-big', 1.8, at, 0.4); say(WARDEN_SAY.kneel, 1500); setTimeout(() => this.prowl.sheath(), 1800); break;
+      case 'kneel': this.hear('warden-slam', 2, at, 0.62); this.hear('warden-groan', 2, at, 0.8); this.hear('bell-big', 1.8, at, 0.4); say(WARDEN_SAY.kneel, 1500); setTimeout(() => this.prowl.sheath(), 1800); break;
       case 'number': { const n = g.tally; this.hear('hit-wood', 1.4, at, 0.62); for (let i = 0; i < 3; i++) setTimeout(() => this.chime('bell', [0, 3, 7, 10, 12][n - 1]! + i * 12 - 12, 1.3 - i * 0.3, at), i * 120); say(WARDEN_SAY.numbers[n - 1]!); break; }
       case 'peace': this.town.aloft = true; this.outing.save(); this.mark('warden'); this.purse.coins += 120; this.keep(); this.outing.train('sword', 30); this.hear('bell-big', 2.4, this.eye, 0.5); this.ui.call('三百一十二圈'); say(WARDEN_SAY.peace, 1200); say(WARDEN_SAY.after, 7600); say('他從木牌裡翻出一把銅葉給你。一百二十枚，每一枚都很舊。', 13000); break;
     }

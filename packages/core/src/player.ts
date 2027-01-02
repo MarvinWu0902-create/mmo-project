@@ -1,5 +1,6 @@
 import { FIELD, type Terrain } from './field.ts';
 import { BLOCK, CHARGE, DOWN, GUARD, mixPose, READY, RUN, SKILLS, SPENT, SWINGS, swingPose, weary, type Dir, type Move, type Pose, type SkillId } from './moves.ts';
+import { slog } from './roam.ts';
 import { clamp, type V3 } from './vec.ts';
 
 export interface Input {
@@ -51,6 +52,9 @@ export class Player {
   private chain = 0;
   private chainAt = 9;
   rest = 0;
+  /** 最近一次落地有多快。 */
+  fell = 0;
+  private slant = 1;
   /** 預輸入：早一點按也算數。next 為下一劍，early 為閃避還會等多久。 */
   private next: Dir | null = null;
   /** 上一次閃避是多久以前。 */
@@ -63,6 +67,8 @@ export class Player {
   get safe(): boolean { return this.act === 'dodge' && this.t < DODGE.safe; }
   /** 剛按下格擋的一小段時間。連續亂按不會成立。 */
   parrying(window: number): boolean { return this.blocking && this.blockAt <= window && this.lastPress > 0.32; }
+  /** 上撩的劍正在往上走。 */
+  get rising(): boolean { return this.act === 'swing' && this.dir === 'up' && !this.spent && !this.hits.size && this.t > this.move!.windup - 0.05 && this.t < this.move!.windup + this.move!.active; }
   get stance(): 'windup' | 'active' | 'recover' | null {
     if (!this.move) return null;
     return this.t < this.move.windup ? 'windup' : this.t < this.move.windup + this.move.active ? 'active' : 'recover';
@@ -192,7 +198,8 @@ export class Player {
     if (this.act === 'skill' || this.act === 'stagger') speed = 0.7;
     speed *= 1 - this.crouched * 0.45;
     const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
-    let tx = (fx * i.z - fz * i.x) * speed, tz = (fz * i.z + fx * i.x) * speed;
+    let tx = fx * i.z - fz * i.x, tz = fz * i.z + fx * i.x;
+    const way = Math.hypot(tx, tz); this.slant += ((this.ground && way > 0.1 && this.land.grade ? slog(this.land.grade(this.pos[0], this.pos[2], tx / way, tz / way, this.pos[1])) : 1) - this.slant) * Math.min(1, 7 * dt); speed *= this.slant; tx *= speed; tz *= speed;
     // 出招時順著視線踏進一小步
     if (this.move && this.stance === 'active') { const k = this.act === 'skill' ? 2.8 : 0.9; tx += fx * k; tz += fz * k; }
     if (this.act === 'dodge') {
@@ -207,7 +214,7 @@ export class Player {
     if (i.jump && this.ground && (this.act === 'none' || this.act === 'swing') && this.stamina > 5) { this.vel[1] = 5.2; this.ground = false; this.spend(7); say('jump'); }
     const [x, z] = this.land.walk(this.pos[0], this.pos[2], this.vel[0] * dt, this.vel[2] * dt, 0.34, this.pos[1]);
     this.pos[0] = x; this.pos[2] = z;
-    if (this.fall(dt)) say('land');
+    const drop = -this.vel[1]; if (this.fall(dt)) { this.fell = drop; say('land'); }
   }
 
   private fall(dt: number): boolean {

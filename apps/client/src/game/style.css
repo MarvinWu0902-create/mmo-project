@@ -124,7 +124,12 @@ body::after { content: ''; position: fixed; inset: 0; background: #1c1018; opaci
 #era { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(circle at 50% 46%, #fff6d8, #ffd68c 46%, #e8a050); }
 
 /* 戰鬥鍵區：上排是少按的，下排是拇指一直放著的三顆。寫在最後，蓋過前面的尺寸 */
-#keys { --keys: min(232px, 100vw - 158px); width: var(--keys); bottom: 14px; grid-template-columns: repeat(12, 1fr); gap: 6px; }
+#keys { --keys: min(232px, 100vw - 168px); width: var(--keys); bottom: 14px; grid-template-columns: repeat(12, 1fr); gap: 6px; }
 #keys button { grid-column: span 3; min-height: 44px; order: 1; } #keys [data-toggle=crouch], #keys [data-hold=jump] { order: 0; } #keys .big, #keys [data-hold=dodge] { grid-column: span 4; min-height: 72px; order: 2; font-size: 17px; } #keys [data-hold=block] { order: 3; } #keys #strike { order: 4; }
-.touch.town.armed #hop, .touch.town.armed #duck { display: none; } .touch.town.armed #draw { right: calc(max(14px, env(safe-area-inset-right)) + min(232px, 100vw - 158px) + 10px); bottom: 14px; }
-.flip #keys [data-hold=dodge] { order: 4; } .flip #keys #strike { order: 2; } .touch.town.armed.flip #draw { right: auto; left: calc(24px + min(232px, 100vw - 158px)); }
+.touch.town.armed #hop, .touch.town.armed #duck { display: none; } .touch.town.armed #draw { right: calc(max(14px, env(safe-area-inset-right)) + min(232px, 100vw - 168px) + 10px); bottom: 14px; }
+.flip #keys [data-hold=dodge] { order: 4; } .flip #keys #strike { order: 2; } .touch.town.armed.flip #draw { right: auto; left: calc(24px + min(232px, 100vw - 168px)); }
+/* 收著劍、身上還有傷：左下看得到自己的血與紅邊 */
+.sore.town #me { display: grid; } .sore.town #hurt { display: block; } .touch.sore.town:not(.armed) #me { top: 82px; width: 120px; } .sore.town:not(.armed) #me .st { display: none; }
+#cue { position: absolute; left: 50%; top: 50%; width: 148px; height: 148px; margin: -74px; border-radius: 50%; background: conic-gradient(from -32deg, #ffc45c 64deg, transparent 0); mask: radial-gradient(circle, #0000 62px, #000 63px 70px, #0000 71px); opacity: 0; } #cue.on { opacity: .95; } #cue.hot { background: conic-gradient(from -32deg, #ff3d1f 64deg, transparent 0); mask: radial-gradient(circle, #0000 57px, #000 58px 71px, #0000 72px); }
+/* 電腦拔劍時，說明移到敵人血條下面，不擋住狼的臉 */
+body:not(.touch).town.armed #tip { top: 104px; bottom: auto; }

@@ -30,7 +30,7 @@ export interface TownMap {
 export type Weather = 'clear' | 'fog' | 'rain' | 'wind';
 export const WEATHERS: Weather[] = ['clear', 'fog', 'rain', 'wind'];
 export interface Stroll { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; gust?: boolean }
-export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired' | 'weary'; id?: string; at?: V3; on?: boolean }
+export interface TownEvent { type: 'step-in' | 'step-out' | 'door' | 'greet' | 'excuse' | 'say' | 'weather' | 'lamp' | 'land' | 'sweep' | 'bell' | 'sit' | 'mug' | 'dawn' | 'climb' | 'leap' | 'glide' | 'fold' | 'bounce' | 'thud' | 'splash' | 'gust' | 'puff' | 'tired' | 'weary' | 'jump' | 'swoop'; id?: string; at?: V3; on?: boolean }
 
 const STEP = 0.42, R = 0.27, RAD = Math.PI / 180;
 

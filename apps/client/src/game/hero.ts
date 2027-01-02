@@ -1,4 +1,4 @@
-import { mixPose, view, type Player, type Pose, type V3 } from '@hengmu/core';
+import { mixPose, unit, view, type Player, type Pose, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dress } from '../look.ts';
@@ -37,6 +37,15 @@ export class Hero {
   private readonly walk: THREE.AnimationAction;
   private readonly rest: Record<string, THREE.Vector3> = {};
   private sway = { x: 0, y: 0, yaw: 0, pitch: 0 };
+  /** 手與劍被震開再回位的彈簧：位置三軸，以及劍尖左右、上下甩的角度。鏡頭不參與。 */
+  private readonly rock = { p: [0, 0, 0, 0, 0], v: [0, 0, 0, 0, 0] };
+  jolt(x: number, y: number, z: number, side: number, tip: number): void { [x, y, z, side, tip].forEach((k, i) => { this.rock.v[i] = THREE.MathUtils.clamp(this.rock.v[i]! + k, -9, 9); }); }
+  private settle(dt: number, pose: Pose): Pose {
+    const { p, v } = this.rock; for (let n = Math.max(1, Math.ceil(dt * 120)), h = Math.min(dt, 0.1) / n; n > 0; n--) for (let i = 0; i < 5; i++) { v[i]! += (-p[i]! * 190 - v[i]! * 17) * h; p[i]! += v[i]! * h; }
+    if (p.every((q) => Math.abs(q) < 1e-4)) return pose;
+    const d = pose.dir, side: V3 = [d[1], -d[0], 0];
+    return { grip: [pose.grip[0] + p[0]!, pose.grip[1] + p[1]!, pose.grip[2] + p[2]!], dir: unit([d[0] + side[0] * p[3]!, d[1] + side[1] * p[3]! + p[4]! * 0.5, d[2] + p[4]!]), edge: pose.edge };
+  }
   /** 走路循環的位置，供腳步聲使用。 */
   phase = 0;
 
@@ -110,7 +119,7 @@ export class Hero {
   private moving = 0;
 
   update(dt: number, p: Player, at: THREE.Vector3, eye: THREE.Vector3, yaw: number, pitch: number, pose: Pose, shake: number): void {
-    const body = this.body(dt, p, at, yaw, pitch), moving = this.moving;
+    pose = this.settle(dt, pose); const body = this.body(dt, p, at, yaw, pitch), moving = this.moving;
     // 手部的慣性：轉動視角時劍會稍微落後
     const k = 1 - Math.exp(-14 * dt);
     const dy = Math.atan2(Math.sin(yaw - this.sway.yaw), Math.cos(yaw - this.sway.yaw));
@@ -119,10 +128,10 @@ export class Hero {
     this.sway.yaw = yaw; this.sway.pitch = pitch;
     // 出招時收起呼吸與走路的晃動，逐漸切換才不會抖一下
     this.calm += ((p.move ? 0.15 : 1) - this.calm) * (1 - Math.exp(-12 * dt));
-    const steady = this.calm;
+    const steady = this.calm; this.tire += ((p.spent ? 1 : 0) - this.tire) * (1 - Math.exp(-5 * dt)); if (this.tire > 0.01) pose = { ...pose, dir: unit([pose.dir[0], pose.dir[1] - 0.34 * this.tire * steady, pose.dir[2] - 0.12 * this.tire * steady]) };
     const step = this.phase * Math.PI * 2;
     const bob = moving * steady * (0.35 + shake * 0.65);
-    const grip: V3 = [pose.grip[0] + this.sway.x * steady + Math.sin(step) * 0.012 * bob, pose.grip[1] + this.sway.y * steady + Math.abs(Math.cos(step)) * 0.016 * bob - 0.008 * bob + Math.sin(performance.now() / 900) * 0.0035 * steady, pose.grip[2]];
+    const grip: V3 = [pose.grip[0] + this.sway.x * steady + Math.sin(step) * 0.012 * bob, pose.grip[1] + this.sway.y * steady + Math.abs(Math.cos(step)) * 0.016 * bob - 0.008 * bob + Math.sin(performance.now() / 900) * 0.0035 * steady - this.tire * (0.07 + 0.016 * Math.sin(performance.now() / 260)) * steady, pose.grip[2]];
     const world = (q: V3) => new THREE.Vector3(...view(q, yaw, pitch));
     const hold = world(grip).add(eye), dir = world(pose.dir), edge = world(pose.edge);
 
@@ -144,7 +153,7 @@ export class Hero {
     this.hand('l', near, side, yaw, pitch, body, right, both ? 1 : p.blocking ? 0.25 : 0.55);
   }
   private leftAt?: THREE.Vector3;
-  private calm = 1;
+  private calm = 1; private tire = 0;
   private readonly lean: Partial<Record<'spine' | 'chest', THREE.Quaternion>> = {};
 
   /** 讓手掌包住握把：thumb 為拇指側的方向，curl 為手指彎曲程度。 */

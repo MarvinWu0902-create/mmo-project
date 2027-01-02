@@ -508,6 +508,87 @@ def wild():
     save('howl', out, .6, pad=.1)
 
 
+def feel():
+    """身體與劍的重量：抽劍、起落、喘氣、出力，以及數輪者自己的聲音。"""
+    buf = lambda d: np.zeros(int(d * SR))
+    def breath(d, f0, f1, out=True, rough=.0):
+        """氣音：聲帶不振動，只有口腔的共鳴在動。rough 為喉嚨出力的程度。"""
+        t = T(d)
+        u = t / d
+        e = (np.minimum(1, u / .08) * (1 - u) ** 1.3) if out else np.sin(math.pi * np.clip(u, 0, 1)) ** 1.4
+        n = noise(d)
+        k = np.clip(u, 0, 1)
+        x = band(n, f0 * .7, f0 * 1.5) * (1 - k) + band(n, f1 * .7, f1 * 1.5) * k + band(n, 2300, 5200) * .22
+        if rough:
+            ph = np.cumsum(132 * (1 - .28 * u) * (1 + .03 * np.sin(math.tau * 38 * t))) / SR * math.tau
+            src = sum(np.sin(ph * q) / q ** .9 for q in range(1, 20))
+            x = x * .55 + (band(src, 480, 820) + .6 * band(src, 1000, 1500) + .5 * low(src, 300)) * rough
+        return x * e
+    boom = lambda f, d, k: np.sin(math.tau * np.cumsum(f * (1 + 1.4 * np.exp(-T(d) * 30))) / SR) * np.exp(-T(d) * k)
+    # 抽劍：皮鞘的摩擦、劍身滑出、最後一聲輕鳴；收劍倒過來
+    t = T(.34)
+    scrape = band(noise(.34), 2200, 7600) * (.35 + .65 * (t / .34) ** 1.5) * np.minimum(1, t / .03) * np.minimum(1, (.34 - t) / .02) * (.75 + .25 * np.sin(math.tau * 58 * t))
+    ring = struck(1., 2140, [1, 1.48, 2.31, 3.1], .34, .7)
+    x = add(add(buf(1.25), low(noise(.1), 900) * env(.1, .004, .03), 0, .7), scrape, .03, .8)
+    save('sword-out', add(x, ring, .33, .34), .5)
+    x = add(buf(.62), scrape[::-1] * np.linspace(1, .5, len(scrape)), 0, .6)
+    save('sword-in', add(add(x, wood(240, .2, .03), .33, .8), struck(.2, 1500, METAL, .02, .7), .33, .2), .42)
+    # 起跳：衣料一甩、腳尖蹬地；蹲下：皮帶與布料
+    cloth = lambda d, g: band(noise(d), 700, 3200) * np.sin(math.pi * T(d) / d) ** 2 * g
+    x = add(add(buf(.34), low(noise(.12), 700) * env(.12, .003, .04), 0, 1.5), cloth(.24, .5), .02)
+    save('jump', add(x, breath(.18, 700, 1100), .01, .22), .4)
+    creak = np.clip(np.sin(math.tau * np.cumsum(np.linspace(70, 48, int(.16 * SR))) / SR), .88, 1) - .88
+    save('crouch', add(add(buf(.36), cloth(.3, .7), 0), band(creak * 8, 500, 2400), .08, .25), .3)
+    # 落地：輕的是腳掌與衣服；重的悶、低，之後才聽到一口氣被震出來
+    save('land-soft', add(add(add(buf(.4), boom(74, .22, 22), 0, .8), low(noise(.16), 700) * env(.16, .002, .05), 0, 1.4), cloth(.22, .35), .05), .5)
+    x = add(add(buf(1.), boom(47, .6, 8), 0, 1.3), low(noise(.34), 420) * env(.34, .002, .12), 0, 2.2)
+    add(x, band(noise(.4), 900, 3000) * env(.4, .01, .14), .03, .22)
+    save('land-hard', add(x, breath(.36, 560, 420, True, .5), .1, .55), .8)
+    # 出力與挨打
+    for k, (a, b, d) in enumerate(((820, 560, .2), (700, 500, .24), (940, 620, .17))):
+        save(f'effort-{k + 1}', breath(d, a, b, True, .45 + .12 * k), .34)
+    save('oof', add(breath(.3, 620, 380, True, .9), boom(70, .2, 20), 0, .5), .5)
+    # 喘不過氣：急促的兩吸兩吐；緩過來：一口長長的氣
+    x = buf(1.9)
+    for at, d, a, b, o, g in ((0, .34, 1500, 2100, False, .6), (.36, .4, 900, 560, True, 1.), (.84, .32, 1500, 2100, False, .55), (1.18, .5, 860, 480, True, .9)):
+        add(x, breath(d, a, b, o, .18 if o else 0), at, g)
+    save('winded', x, .42)
+    save('breath', add(add(buf(1.3), breath(.45, 1400, 1900, False), 0, .5), breath(.75, 800, 460), .47, .8), .3)
+    # 砍在狼身上：厚毛、皮肉、骨頭、擦過，四種不同的手感
+    fur = lambda f, k, a, b, g: add(add(buf(.4), boom(f, .32, k), 0, 1.), band(noise(.22), a, b) * env(.22, .001, .075), 0, g)
+    save('hit-fur-1', add(fur(88, 14, 500, 2600, .8), band(noise(.16), 2500, 7000) * env(.16, .004, .05), .012, .3))
+    save('hit-fur-2', add(fur(74, 12, 300, 1500, 1.1), low(noise(.14), 500) * env(.14, .002, .05), .02, 1.))
+    save('hit-fur-3', add(fur(98, 18, 700, 3200, .7), struck(.14, 520, WOOD, .018), .006, .55))
+    save('hit-fur-4', add(fur(108, 22, 1500, 6200, .8), whoosh(.16, 2400, 5200), .03, .4), .75)
+    save('lift', add(add(buf(.6), whoosh(.3, 500, 4200), 0, .9), struck(.4, 620, [1, 1.9, 2.7, 4.3], .07, .8), .08, .8))
+    save('swoop', whoosh(1.1, 240, 1500, 1., .42) + low(whoosh(1.1, 120, 420, 1.1, .4), 600) * .8, .6)
+
+    # 數輪者：年輪繃緊、枯幹呻吟、巨木落地
+    def groan(d, f0, f1, g=1.):
+        t = T(d)
+        f = f0 + (f1 - f0) * (t / d) + 3 * np.sin(math.tau * 2.1 * t) + np.cumsum(rng.standard_normal(len(t))) * .003
+        pulse = np.clip(np.sin(np.cumsum(f) / SR * math.tau), .8, 1) - .8
+        body = band(pulse * 5, 160, 900) + 1.2 * band(pulse * 5, 900, 2100)
+        return body * np.sin(math.pi * t / d) ** .6 * g
+    def crack(n, d):
+        x = buf(d)
+        for i in range(n):
+            add(x, wood(rng.uniform(190, 620), .2, rng.uniform(.01, .035)), (i / n) ** 1.5 * d * .7, rng.uniform(.3, 1.) * (1 - i / n * .6))
+        return x
+    trunk = lambda d, f, k: add(boom(f, d, k) * 1.2, struck(min(d, .9), f * 1.9, WOOD, .16, .7), 0, .7)
+    save('warden-draw', add(groan(1., 24, 46, 1.) + buf(1.), crack(7, .8), .1, .22), .75)
+    save('warden-sweep', add(whoosh(.9, 90, 620, 1.2, .45) * 1.2, groan(.5, 60, 38, .5), .1), .85)
+    x = add(add(buf(1.9), trunk(1.4, 38, 4.5), 0, 1.3), low(noise(.7), 300) * env(.7, .002, .26), 0, 2.2)
+    save('warden-slam', add(x, crack(13, 1.1), .03, .95), .95)
+    save('warden-step', add(add(buf(.8), trunk(.6, 46, 9), 0, 1.), groan(.35, 48, 34, .3), .12), .7)
+    t = T(2.4)
+    save('warden-groan', add(groan(2.4, 31, 19, 1.2) + np.sin(math.tau * 82 * t) * np.sin(math.pi * t / 2.4) ** 2 * .12, crack(9, 1.6), .5, .16), .8)
+    x = buf(1.8)
+    for k in range(5):
+        add(x, trunk(.5, 44 + 3 * (k % 2), 9), k * .33, .9 - .06 * k)
+    save('warden-roll', add(x, low(noise(1.8), 260) * np.sin(math.pi * T(1.8) / 1.8) ** .5, 0, 1.1), .9)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     buf = lambda d: np.zeros(int(d * SR))
@@ -534,10 +615,11 @@ def main():
     score()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
+    feel()
     for p in sorted(OUT.glob('*.mp3')):
         print(p.name, p.stat().st_size // 1024, 'KB')
 
 
 if __name__ == '__main__':
     import sys
-    {'town': town, 'wild': wild, 'score': score}.get(''.join(sys.argv[1:]), main)()
+    {'town': town, 'wild': wild, 'score': score, 'feel': feel}.get(''.join(sys.argv[1:]), main)()

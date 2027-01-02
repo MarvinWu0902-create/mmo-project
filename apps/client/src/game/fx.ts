@@ -52,6 +52,8 @@ export class Fx {
     if (s.chip) for (let i = 0; i < 7 * power; i++) add('chip', 2.6, 0.035, 0.6);
   }
 
+  /** 落地揚起的草屑或塵土。 */
+  dust(at: [number, number, number], color: string, n: number, power: number): void { const r = this.rng, c = new THREE.Vector3().setFromColor(new THREE.Color(color)); for (let i = 0; i < n; i++) { const a = r.range(0, 6.283), v = power * r.range(0.4, 1); this.push({ p: new THREE.Vector3(at[0] + Math.cos(a) * 0.3, at[1] + 0.05, at[2] + Math.sin(a) * 0.3), v: new THREE.Vector3(Math.cos(a) * v, r.range(0.5, 1.4) * power * 0.7, Math.sin(a) * v), t: 0, life: r.range(0.4, 0.8), size: r.range(0.015, 0.045), kind: 'chip', spin: r.range(-10, 10), home: c }); } }
   ring(at: [number, number, number], color: string, size: number, life: number, flat = false): void {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     m.position.set(...at);

@@ -231,6 +231,8 @@ export class Arena {
     if (p.safe) { this.dodge(w, at); return; }
     const dx = w.pos[0] - p.pos[0], dz = w.pos[2] - p.pos[2], d = Math.hypot(dx, dz) || 1;
     const facing = (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d > 0.35;
+    // 劍正由下往上走，剛好把牠挑開
+    if (facing && p.rising) { const n = Math.round(p.move!.damage * this.might); p.hits.add(w.id); if (w.hurt(n, true) === 'dead') { this.score.kills++; this.events.push({ type: 'hit', id: w.id, at, damage: n, stuff: 'fur', lift: true, dir: 'up' }, { type: 'kill', id: w.id, at: [...w.pos] }); return; } w.reel(1.1); w.shove(dx / d, dz / d, 3); p.read(); this.score.hits++; this.events.push({ type: 'hit', id: w.id, at, damage: n, stuff: 'fur', lift: true, dir: 'up' }); return; }
     if (facing && p.parrying(this.parryWindow)) {
       w.reel(); p.read();
       w.shove(dx / d, dz / d, 7);
