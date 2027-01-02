@@ -45,7 +45,7 @@ export const legends: Legend[] = [
       ] },
     ], after: [{ k: 'talk', rumor: 'rumor:wild.tree-turns' }] },
 
-  { id: 'b.tall-bell', kind: 'legend', name: '廣場的鐘長高了', who: 'person:yadou', from: '廣場的鐘是從地裡長出來的。平常頂多翻個身，把石板頂歪；真正長高，只在廣場有人醒來的那一晚，一個人一指。塔門打開那天，它一口氣長了三十四指，所以芽豆量了兩紋，忽然有一天輸得很慘。鐘埋在石板底下的部分還有三十六指沒有綠鏽，那是 0 紋那天早上長的，要挖開才看得到，沒有人挖過。陶窗那條打結比大人還高的量身繩，是她偷偷替鐘量的。', links: ['quest:plaza.tilting-table', 'thing:raw.bell-green', 'place:town.square', 'letter:city.wall-marks', 'rumor:city.wake-day'], why: '芽豆本來比鐘高。有一天早上起來，輸了。',
+  { id: 'b.tall-bell', kind: 'legend', name: '廣場的鐘長高了', who: 'person:yadou', from: '廣場的鐘是從地裡長出來的。平常頂多翻個身，把石板頂歪；真正長高，只在廣場有人醒來的那一晚，一個人一指。塔門打開那天，它一口氣長了三十四指，所以芽豆量了兩紋，忽然有一天輸得很慘。鐘埋在石板底下的部分還有三十六指沒有綠鏽，那是 0 紋那天早上長的，要挖開才看得到，沒有人挖過。陶窗那條打結比大人還高的量身繩，是她偷偷替鐘量的。', links: ['tune:tunes.grow-by-one', 'quest:plaza.tilting-table', 'thing:raw.bell-green', 'place:town.square', 'letter:city.wall-marks', 'rumor:city.wake-day'], why: '芽豆本來比鐘高。有一天早上起來，輸了。',
     says: [
       { by: 'person:yadou', text: ['它偷長！我睡覺的時候它偷長！', '我昨天還比它高，今天就只到它的這裡！'], truth: 'yes', clash: 'grow' },
       { by: 'person:n366', text: ['鐘是銅的。銅只會熱了脹一點，涼了縮一點。', '是石板往下沉。老廣場都這樣。'], truth: 'no', clash: 'grow' },

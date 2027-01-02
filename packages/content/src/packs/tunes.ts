@@ -1,8 +1,15 @@
 import type { Tune } from './kit.ts';
 
-/** 樂句。編號以 `tunes.` 開頭。 */
+/** 樂句。編號以 `tunes.` 開頭。街上有人哼，酒館有人唱；詞裡的線索寫在 `from`。全部原創。 */
 export const tunes: Tune[] = [
-  // ---- 示範：證明引擎走得通，這本分冊的寫手可以改寫或刪掉 ----
-  { id: 'tunes.last-orders', name: '收杯子的人', notes: "5 5 6 - 3 _ 2 1 - _ 5, 1 2 - 1 - -", by: 'person:heling', words: ['最後一個杯子留給門', '門不喝，風會喝'], from: '餘燈打烊時禾鈴哼的，她說是奶奶教的，少了一句。', links: ['place:inn', 'story:stories.empty-seat'] },
-  { id: 'tunes.third-door', name: '第三扇門', notes: "1 1 3 5 _ 5 3 1 - 2 2 4 6 _ 5 - -", by: 'person:zhudan', words: ['敲第一扇，不是你', '敲第二扇，不是你', '敲第三扇，狗出來了'], from: '送貨的人邊走邊編的，每天多一扇門。', links: ['place:lane.cloth', 'scene:more.wrong-delivery'] },
+  { id: 'tunes.last-orders', name: '收杯子的人', notes: "5 5 6 - 3 _ 2 1 - _ 5, 1 2 - 1 - -", by: 'person:heling', words: ['最後一個杯子留給門', '門不喝，風會喝'], from: '餘燈打烊時禾鈴哼的，她說是奶奶教的，少了一句。', links: ['place:inn', 'story:stories.empty-seat', 'letter:city.packing-list'] },
+  { id: 'tunes.third-door', name: '第三扇門', notes: "1 1 3 5 _ 5 3 1 - 2 2 4 6 _ 5 - -", by: 'person:zhudan', words: ['敲第一扇，不是你', '敲第二扇，不是你', '敲第三扇，狗出來了'], from: '送貨的人邊走邊編的，每天多一扇門。', links: ['place:lane.cloth', 'scene:more.wrong-delivery', 'letter:city.parcel-two'] },
+  { id: 'tunes.three-mouths', name: '三張嘴', notes: "6, 1 2 - _ 2 1 6, - 3 2 1 - _ 6, - - -", by: 'person:n274', words: ['高的吞，矮的吐', '南邊那口不說話', '你要等我，別等在同一口'], from: '椿枝洗帽子的時候哼。詞是另一個人寫的，第三句椿枝到老才聽懂。藏的線索：丟進高井的東西，會從草井上來。', links: ['legend:b.well-hat', 'place:wellC', 'person:n274'] },
+  { id: 'tunes.make-way', name: '讓一讓', notes: "1 - 3 - 2 - 5, - _ 1 - 2 - 1 - 5, - -", by: 'person:n113', words: ['半步，半步，左邊的讓一讓', '半步，半步，右邊的讓一讓', '中間誰要過？噓'], from: '禾蜜在林中營地唱的搖籃歌，她說是聽樹走路聽來的。藏的線索：樹往兩邊退，中間空出一條。', links: ['legend:b.half-step', 'quest:forest.hammock', 'person:n113'] },
+  { id: 'tunes.nine-lamps', name: '九盞', notes: "3 _ 3 _ 2 1 - _ 3 _ 5 - 3 - _ 2 _ 1 - - -", by: 'person:n131', words: ['一盞給門，兩盞給橋', '三四五六，給還沒到的腳', '第九盞滅過，不要講', '不要講，不要講，有人提著油來了'], from: '陶圓半夜在圓頂底下練的。前兩句燈堂的人都會唱，後兩句他是從後牆白灰底下看來的。藏的線索：第九夜燈堂也黑過。', links: ['legend:a.ninth-oil', 'quest:lamp.under-the-white', 'quest:lamp.silent-round'] },
+  { id: 'tunes.third-sound', name: '兩下是果子', notes: "5 5 _ _ 5 5 _ _ 5 _ 5 - 1' - - _", by: 'person:n305', words: ['咚咚，果子，不要怕', '咚咚，果子，不要怕', '咚，咚，咚。換你去看'], from: '茶雨守夜壯膽用的，唱到第三句會看旁邊的人。最後那個高音，剛好是昨日街那口鐘的音。', links: ['quest:forest.two-knocks', 'place:old', 'rumor:wild.old-bell'] },
+  { id: 'tunes.rain-tubes', name: '兩頭拍', notes: "1 1 5 _ 1 1 5 _ 3 5 _ 3 5 _ 1 1 5 5", by: 'person:n225', words: ['你在那頭嗎，咚咚答', '我在這頭啊，咚咚答', '雨停以前不要承認'], from: '豆根跟露蜜在捲皮谷拍出來的，詞是後來補的。中間空掉的那一拍，以前以為是山谷的。', links: ['quest:forest.rain-beat', 'place:forest.long-tube', 'person:n276'] },
+  { id: 'tunes.grow-by-one', name: '量身謠', notes: "1 2 3 1 _ 1 2 3 1 _ 3 4 5 - 5 6 5 3 1 -", by: 'person:yadou', words: ['來一個，長一指', '來兩個，長兩指', '那天來了好多個，它就比我高了', '不算！'], from: '根心廣場的孩子跳格子唱的，芽豆改過最後一句。大人都當成數數歌。藏的線索：鐘長多少，看廣場醒來幾個人。', links: ['legend:b.tall-bell', 'letter:city.wall-marks', 'place:town.square'] },
+  { id: 'tunes.wind-owes', name: '風欠我三頂帽子', notes: "5 3 5 3 6 - _ 5 3 2 3 1 - _ 1' 6 5 - - -", by: 'person:n292', words: ['第一頂它說借一下', '第二頂它說忘記了', '第三頂還沒有買，它已經還了'], from: '岩下營地那條線的送貨員都會唱，梧灰領頭。第三句大家當笑話，只有木灰聽了沒有笑。藏的線索：風還東西，不照順序。', links: ['legend:b.wind-keeps', 'letter:wild.throat-slip-hat', 'rumor:city.hat-wind'] },
+  { id: 'tunes.pull-and-count', name: '拉繩的號子', notes: "1 - 5, - 1 - 5, - _ 2 2 1 6, 5, - - _", by: 'person:n193', words: ['拉！上面有人沒有？有！', '拉！下面有人沒有？有！', '拉！中間那個是誰？——我忘了！'], from: '回繩會拉繩子時喊的，一人喊、眾人應。最後一句大家都笑著喊，沒有人知道是誰編的。醒來那天，三十四個人手心都有繩痕。', links: ['order:orders.ropes', 'rumor:city.rope-hand', 'letter:wild.tower-foot'] },
 ];

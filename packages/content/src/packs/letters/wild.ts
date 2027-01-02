@@ -1,7 +1,45 @@
 import type { Letter } from '../kit.ts';
 
-/** 書信刻文告示・野外。編號以 `wild.` 開頭。 */
+/**
+ * 書信刻文告示・野外與地底。編號以 `wild.` 開頭。
+ * 昨日街那八篇的原主都不在了，`by` 是抄回來、或撿到那張紙的人；抄的人常常忍不住加一句。
+ * 塔裡那幾面牆的 `by` 是「現在的那個人」，他們自己不記得刻過。畫面上不要直接秀出 `by` 的名字。
+ */
 export const letters: Letter[] = [
-  // ---- 示範：證明引擎走得通，這本分冊的寫手可以改寫或刪掉 ----
-  { id: 'wild.pillar-sketch', title: '柱子的圖', sort: 'diary', by: 'person:n289', at: 'place:camp2', text: ['炭筆畫的舊環，從上往下看。', '柱子一根一根標了號，標到十三。', '十三旁邊寫著：「昨天沒有你。」'], from: '櫟鈴守夜時畫的，第二天就回城了，圖沒帶走。', links: ['legend:a.thirteenth', 'place:circle'] },
+  { id: 'wild.pillar-sketch', title: '舊環柱陣的草圖', sort: 'diary', by: 'person:n33', at: 'place:camp2', text: ['第一張：十二根。', '第二張：十三根，多出來的那根沒有影子。', '第三張沒畫完，炭筆斷在紙上。'], from: '麥灰在舊環營地的本子裡連畫了三天，每天數都不一樣。', links: ['place:circle', 'legend:a.thirteenth', 'letter:wild.guess-sheet'] },
+
+  // ---- 昨日街：最後一天，每個人都在忙自己的事，每個人都替「明天」留了一樣東西
+  { id: 'wild.old-loaves', title: '爐邊的名單（抄本）', sort: 'list', by: 'person:n262', at: 'place:old', text: ['每人一條。從街頭開始發：補鞋的，發了。兩個下棋的，發了，只看棋，沒有說謝謝。', '三號那家要兩條，說孩子長得快。給了。', '發到街尾多一條。點了兩次，還是多一條。先放爐裡，明天看是誰沒拿到。', '（抄的人：）那一條還在爐子裡。我沒有拿。藍蜜。'], from: '顧著爐子的人記的。藍蜜認得那種寫「兩」字少一橫的寫法，她自己也這樣寫。', links: ['person:n262', 'rumor:city.thumb-print', 'letter:wild.old-lamps'] },
+  { id: 'wild.old-lamps', title: '點燈的順序（抄本）', sort: 'list', by: 'person:n323', at: 'place:old', text: ['一到六：照常。七：梯子借給隔壁修屋頂，先跳過，回頭再點。', '八：有人在燈下講悄悄話，我繞一圈再來。', '十二，最後一盞：點完就回家。油多帶一壺，今天街上人少，說不定有人回來得晚。', '（抄的人：）燈堂也是這樣教的，多帶一壺。沒有人說過為什麼。蘆雨。'], from: '點燈的人寫給替班的。那多帶的一壺，後來不在這條街上。', links: ['person:n323', 'legend:a.ninth-oil', 'letter:wild.old-chess'] },
+  { id: 'wild.old-chess', title: '棋盤底下的紙條（抄本）', sort: 'list', by: 'person:n438', at: 'place:old', text: ['第四十一手，你下得很慢，所以我贏了三步。', '今天先這樣。棋不要收。桌子不要擦。誰擦了，算誰輸。', '明天輪到你。', '（抄的人：）哪裡贏三步，第三十手就走錯了。笨。槐線。'], from: '橘色那一邊寫給對面的。槐線抄完以後，自己在家把那盤棋擺了出來，一直輪到他。', links: ['person:n438', 'quest:forest.orange-move', 'letter:wild.old-keys'] },
+  { id: 'wild.old-keys', title: '鑰匙牌（抄本）', sort: 'list', by: 'person:n34', at: 'place:old', text: ['一號：糧倉。二號：學校。三號：水門（卡，要往上提）。', '四號：觀天樓，今天不收，讓他們看。', '五號：牌子上寫「明天」。', '（抄的人：）我每一把都試過了！五號哪一扇門都打不開！欸你不要跟別人說我有下去！櫟燈。'], from: '守門的人掛的。五號配的那把鎖，這條街上沒有。', links: ['person:n34', 'place:old', 'letter:wild.old-hide'] },
+  { id: 'wild.old-hide', title: '桶底的粉筆字（抄本）', sort: 'carving', by: 'person:n342', at: 'place:old', text: ['躲貓貓規定。一：不准躲家裡。二：不准叫狗來找。三：數到一百才能動。', '四：天黑了還沒找到，就算躲的人贏，明天他當鬼。', '鞋子放外面，不然他都找不到我，很無聊。', '（抄的人：）我小時候在這裡也掉了一隻鞋，放在他的旁邊，一直沒有去拿。蘆澤。'], from: '躲起來的那個孩子寫的。桶邊的鞋一共三隻，兩隻很小，一隻比較大。', links: ['person:n342', 'quest:forest.too-well-hidden', 'letter:wild.old-drip'] },
+  { id: 'wild.old-drip', title: '貼在門上的抗議（抄本）', sort: 'notice', by: 'person:n242', at: 'place:old', text: ['三號：', '你家的衣服又滴到我的窗台。第六次了。', '今天大家都去樓上看天，我不跟你吵。明天早上你自己過來，我們當面講清楚。我會煮茶，不是因為客氣。', '（抄的人：）滴水就要講，隔夜就忘了。沒用的東西。露錘。'], from: '三號就是要了兩條麵包的那家。茶壺還擺在桌上，兩個杯子，都是乾淨的。', links: ['person:n242', 'letter:wild.old-loaves', 'letter:wild.old-ticket'] },
+  { id: 'wild.old-ticket', title: '入場籤的背面（抄本）', sort: 'diary', by: 'person:n70', at: 'place:lookout', text: ['發到四百二十。再上去，樓會垮。', '沒拿到的人站在下面，問上面的人：看到沒有？上面沒有人回答。', '我留了一張沒剪，放在籤筒底下。總有人會晚來。', '（抄的人：）我把籤筒扶正了。底下那張還在，我沒有動它，只是跟它打了個招呼。霧圓。'], from: '發籤的人寫的。他自己沒有上去，所以他是唯一寫下樓下聲音的人。', links: ['thing:keep.sky-ticket', 'place:lookout', 'letter:wild.old-drafts'] },
+  { id: 'wild.old-drafts', title: '沒有寄的開頭（抄本）', sort: 'letter', by: 'person:n9', at: 'place:old', text: ['「給走在上面的你：今天這裡很好。」（劃掉）', '「給你：湯太鹹了，我還是喝完了。」（劃掉）', '「它走得很慢，你不要催它。腳冷的話，把手放在它耳朵後面。」（沒有劃掉）', '（抄的人：）廢、廢紙簍裡一共十九張。每一張的開頭都在講吃的，或是天氣。木灰。'], from: '寫信的人丟掉的草稿。「它」是誰，木灰沒有註。', links: ['person:n9', 'place:bones', 'letter:wild.old-lamps'] },
+
+  // ---- 三十六個人（二）：訓練場、營地、塔裡。越往上，字越像在問自己
+  { id: 'wild.ring-rules', title: '舊環的規矩', sort: 'notice', by: 'person:muchuan', at: 'place:circle', text: ['一、三個人靠一根。自己記住是哪一根，不要每天換。', '二、數的人坐中間。數的時候不准講話，不准打噴嚏。', '（不同的筆跡）榆火打噴嚏不算。（又一種）算。（又一種）他是故意的。', '三、吃魚的時候把鱗收好。是誰寫這條的？——我。川。'], from: '出發前的訓練場。木川負責數人，也負責帶魚。他不喜歡別人提起這張板子，可是每紋有人替它上一次漆。', links: ['person:muchuan', 'legend:a.thirteenth', 'letter:wild.bet-list'] },
+  { id: 'wild.bet-list', title: '打賭的單子', sort: 'list', by: 'person:n129', at: 'place:camp3', text: ['賭誰第一個喊腳痛。蓼生五票，麥粒四票，榆火一票（他自己投的）。', '賭上去幾天下來。三天的二十九個。四天的五個。', '「不下來」一個。字很小。沒有人問是誰寫的，只有人把那一行描粗了一點。', '（最底下）賭金放在石頭下面，回來的人分。'], from: '遠征隊在髓門前最後一晚寫的。茶朮守營地時在石頭下面挖到，錢他一枚都沒有少放回去。', links: ['person:n129', 'place:camp3', 'letter:wild.night-list'] },
+  { id: 'wild.night-list', title: '守夜的順序', sort: 'list', by: 'person:n321', at: 'place:camp3', text: ['頭班：苧安。二班：桐尾。三班：麥粒（不准一個人講鬼故事給自己聽）。', '四班空著，禾穗說她本來就睡不著，不用排。', '袋子掛帳口。滅了就去叫那個人。第七個不用叫，蕎心說他自己會醒。', '（後來的人用炭補的）我們照著這張排。第七個還是不用叫。麥雨。'], from: '上半張是四十六紋前的，下半張是現在的營地。麥雨覺得字很親切，就沒有換新的。', links: ['quest:forest.seventh-pouch', 'person:n321', 'letter:wild.tower-hammer'] },
+  { id: 'wild.tower-hammer', title: '塔壁上的字・鎚子', sort: 'carving', by: 'person:n65', at: 'place:spire', text: ['第一層。這裡有草。我敲了三下牆，實的。', '我刻得深一點，這樣下來的時候摸得到。', '（旁邊刻了一把很小的鎚子）'], from: '跟廣場藍桌巾上那把小鎚子一模一樣。縫的人是登環者松錘，他說那是隨手想到的。', links: ['quest:plaza.cloth-goes-round', 'person:n65', 'letter:wild.tower-fish'] },
+  { id: 'wild.tower-fish', title: '塔壁上的字・魚', sort: 'carving', by: 'person:n241', at: 'place:spire', text: ['第三層，有水。水往上流，魚也跟著往上。我、我沒有帶網子。', '有人說已經第五層了。我們停下來數，數出兩個數字，大家都很確定。', '先不數了。（旁邊刻著一條魚）'], from: '刻的人跟現在水邊營地的霧影一樣，話講到一半會停。霧影每天下水，說不出自己在找什麼。', links: ['person:n241', 'place:camp4', 'letter:wild.tower-foot'] },
+  { id: 'wild.tower-foot', title: '塔壁上的字・一隻腳', sort: 'carving', by: 'person:n161', at: 'place:spire', text: ['第幾層，不知道。剛剛經過一把鎚子跟一條魚，是誰刻的？', '好像是我們的人。我想不起他們的臉，只記得鎚子很吵。', '繩子還在手上，繩子那頭有人在拉，所以我們往上。', '拉我們的是誰？（旁邊刻著一隻腳，腳尖朝下）'], from: '走到這裡的人已經開始忘了。舊根里的登環者柚遠走路都看自己的腳，他說這樣才知道是誰在走。', links: ['person:n161', 'rumor:city.rope-hand', 'letter:wild.ring-rules'] },
+
+  // ---- 風喉吐出來的三張
+  { id: 'wild.throat-slip-hat', title: '風喉口的紙（一）', sort: 'letter', by: 'person:n292', at: 'place:throat', text: ['風：', '帽子三頂，還我！最少還一頂！我老闆說再丟就從我的工錢扣！', '你要是不會還，學一下！梧灰。', '（背面有人用手指沾水寫過什麼，乾了，只剩一圈白）'], from: '梧灰真的寫了一張抗議給風，放手之前還念了一遍。', links: ['person:n292', 'legend:b.wind-keeps', 'letter:wild.throat-slip-soup'] },
+  { id: 'wild.throat-slip-soup', title: '風喉口的紙（二）', sort: 'letter', by: 'person:n17', at: 'place:throat', text: ['給上次借我鍋子的那一位：', '鍋子洗好了，放在營地後面的石頭上。底部那塊焦的本來就有，不是我。', '湯很好喝。你說你要去找一個聲音，找到了沒有？', '不知道你的名字，所以請風轉交。楓錘。'], from: '楓錘上高地採藥遇到的人。鍋子三天後不見了，石頭上多一把洗好的湯匙，不是楓錘的。', links: ['person:n17', 'place:camp1', 'letter:wild.throat-slip-dot'] },
+  { id: 'wild.throat-slip-dot', title: '風喉口的紙（三）', sort: 'letter', by: 'person:n9', at: 'place:throat', text: ['木灰：', '紅墨水不要買那家的，會暈開。買第二家。', '店裡那本書不用藏了，下個來問的人，會自己喝完茶再問一次。', '（紙角有一個紅點。字是木灰的。木灰說他沒有寫過。）'], from: '第六十一張。木灰把它夾在鈴蘭底下，然後去買了第二家的紅墨。', links: ['person:n9', 'thing:keep.stub-third', 'letter:wild.throat-slip-hat'] },
+
+  // ---- 井邊、路邊
+  { id: 'wild.hook-list', title: '高井撈物單', sort: 'list', by: 'person:n30', at: 'place:wellB', text: ['草帽三。同一頂，三次。', '湯匙一。布鞋一，左腳。椅腳一截。', '補丁布一塊，打了結。我、我沒有撈它。它自己翻過井欄，又被風帶下去了。', '貓一隻。活的，很生氣。已放走。'], from: '柚川修井欄時順手記的。椿枝要是看到這張單子，會先找「草帽」那一行，然後看日期。', links: ['person:n30', 'legend:b.well-hat', 'letter:wild.stone-tally'] },
+  { id: 'wild.stone-tally', title: '井欄內側的字', sort: 'carving', by: 'person:n449', at: 'place:wellB', text: ['第三十八顆。你那邊還在丟。很好。', '第三十九顆。今天聽到兩聲。你是不是丟偏了。', '第四十顆。腳痛，走了兩天才到。你不要學我，你就在家裡丟。', '第四十一顆。下面還有人在丟鹽。是誰？叫他好好丟。'], from: '葉尾刻在只有趴下去才看得到的那一面。榛安住在城裡，從來沒有來過這口井。', links: ['person:n449', 'quest:forest.count-for-me', 'letter:wild.hook-list'] },
+  { id: 'wild.road-stone', title: '路石上的字', sort: 'carving', by: 'person:n494', at: 'place:deep', text: ['到林門三百八十步。', '（刻掉）到林門三百七十步。', '（底下留了一塊很平的空白，邊上刻著）下次寫這裡。'], from: '楓尾刻的。他量過，空白夠寫九次。', links: ['quest:anvil.short-road', 'letter:city.lost-ten-steps', 'legend:b.drag-marks'] },
+
+  // ---- 營地的本子
+  { id: 'wild.guess-sheet', title: '舊環營地的賭單', sort: 'list', by: 'person:n305', at: 'place:camp2', text: ['柱子幾根？猜錯的洗碗。', '十二：櫟鈴、槐針。十三：我。十一：路過的守衛。二十四：一個賣書的，他說書上寫的，他洗了三天碗。', '沒有人對過答案。所以目前是大家輪流洗。', '建議：改賭別的。再建議：不要在傍晚賭，會聽到三下。茶雨。'], from: '茶雨主辦。他其實最怕數柱子，因為要走到圈子中間去。', links: ['person:n305', 'quest:forest.two-knocks', 'letter:wild.pillar-sketch'] },
+  { id: 'wild.pot-roster', title: '岩下營地的煮飯表', sort: 'list', by: 'person:n337', at: 'place:camp1', text: ['第一天蘆舟。糊。第二天藍芽。沒有熟。第三天葉尾，只有鹽。', '第四天是我。大家說好吃，可是他們都沒有添第二碗，我有看到。', '第五天石丘送貨來，順便煮了。大家添了三碗。我們商量了一下，決定明天把他的車輪藏起來。', '（第六天，只畫了一個車輪）'], from: '霧錘寫的。石丘多待了兩天，臨走自己把輪子從鍋子後面拿出來，什麼都沒說，留下半包鹽。', links: ['person:n187', 'thing:food.camp-porridge', 'letter:wild.throat-slip-soup'] },
+  { id: 'wild.face-book', title: '收臉的帳', sort: 'list', by: 'person:n97', at: 'place:mirror', text: ['第一張：牙齒很白。不是。第四張到第七張：同一位太太。都不是。付一次。', '第九張：小孩。做鬼臉。不是，可是我看了很久。', '第十二張：一個登環者。水裡的手腕上有繩子，岸上的沒有。我忘了收錢，也忘了付錢。', '今天花了九十六枚。還剩八枚。再找一張就好。'], from: '椿雨記的。他要找的那一張，從頭到尾都坐在他背後那片水裡。', links: ['person:n97', 'quest:river.eight-leaves', 'legend:a.mirror-hand'] },
+  { id: 'wild.reed-quarrel', title: '水邊營地的留言板', sort: 'notice', by: 'person:n257', at: 'place:camp4', text: ['霧影：井再叫下去，我要搬去跟青蛙睡。竹鈴。', '竹鈴：對不起。可是沒有它，我回不來。', '霧影：你可以不要在霧裡出去啊！', '竹鈴：東西就是霧裡才看得到。', '霧影：什麼東西？', '（下面空了三天，沒有人接著寫）'], from: '兩個人睡在同一頂帳篷，用板子講話。霧影不是不肯說，是不知道怎麼說：他在水底看過一扇門。', links: ['person:n241', 'legend:b.high-well', 'letter:wild.basket-notes'] },
+  { id: 'wild.basket-notes', title: '籃子裡的紙條', sort: 'letter', by: 'fellow:teams.rope-second', at: 'place:camp0', text: ['今天有蛋。下來吃比較熱。', '（回條，字很小）蛋很好吃。繩子還好。', '今天有人生日，大家唱得很難聽，你在上面有沒有聽到？', '（回條）有。第二句唱錯了。', '你到底要等到什麼時候？', '（籃子下來的時候是洗乾淨的，裡面沒有紙）'], from: '葉線每隔幾天把飯菜吊上崖去。上面的人在等另外兩個，只有一件事他不肯回答。', links: ['fellow:teams.rope-second', 'rumor:wild.cliff-fire', 'quest:gate.the-missing-one'] },
 ];

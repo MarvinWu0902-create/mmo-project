@@ -1,8 +1,88 @@
 import type { Letter } from '../kit.ts';
 
-/** 書信刻文告示・城裡。編號以 `city.` 開頭。 */
+/**
+ * 書信刻文告示・城裡。編號以 `city.` 開頭。
+ * 單看每一篇都只是某個人的某一天；同一組連起來，看得出紙上沒有寫的另一件事（寫在 `from`）。
+ * 三十六人那幾篇的 `by` 是「現在的那個人」：他們從塔裡出來，自己不記得寫過。畫面上不要直接秀出 `by` 的名字。
+ */
 export const letters: Letter[] = [
-  // ---- 示範：證明引擎走得通，這本分冊的寫手可以改寫或刪掉 ----
-  { id: 'city.short-list', title: '夾在門縫的單子', sort: 'list', by: 'person:n0', at: 'place:b2', text: ['鹽。蛋。別再買燭台。', '（最後一行被劃掉三次）問他要不要回來吃飯。'], from: '木針寫給自己的。「他」是搬去城東的兒子。', links: ['place:lane.long', 'nook:city.third-bowl'] },
-  { id: 'city.margin-note', title: '簿子邊上的畫', sort: 'diary', by: 'person:n4', at: 'place:b95', text: ['紙先哈氣，炭橫著走，不要壓。', '旁邊畫了一隻貓，貓的尾巴拓得很清楚。', '底下一行小字：石碑最後一格，不敢拓。'], from: '霧尾整理缺頁時隨手畫的，原本要教芽豆拓樹皮。', links: ['recipe:smith.rubbing', 'legend:a.last-slot'] },
+  { id: 'city.short-list', title: '夾在門縫的單子', sort: 'list', by: 'person:n0', at: 'place:b2', text: ['鹽。蛋。別再買燭台。', '（最後一行被劃掉三次）問他要不要回來吃飯。'], from: '木針寫給自己的。「他」是搬去城東的兒子。', links: ['place:lane.long', 'nook:city.third-bowl', 'letter:city.first-loaf-b2'] },
+  { id: 'city.margin-note', title: '簿子邊上的畫', sort: 'diary', by: 'person:n4', at: 'place:b95', text: ['紙先哈氣，炭橫著走，不要壓。', '旁邊畫了一隻貓，貓的尾巴拓得很清楚。', '底下一行小字：石碑最後一格，不敢拓。'], from: '霧尾整理缺頁時隨手畫的，原本要教芽豆拓樹皮。', links: ['recipe:smith.rubbing', 'legend:a.last-slot', 'letter:city.cat-hours'] },
+
+  // ---- 作文〈我家門口〉：四個孩子各看到一段。連起來是同一雙靴子每晚走的一圈：爐灰巷底 → 餘燈後門 → 石碑背面 → 燈堂坡 → 回巷底
+  { id: 'city.door-essay-luyan', title: '作文〈我家門口〉露鹽', sort: 'diary', by: 'person:n153', at: 'place:b545', text: ['我家門口沒有什麼。', '只有隔壁的牆會出門。它很晚才出門，腳步聲很慢，腳印是白的，走到巷口往左。', '媽媽說牆不會走路。那不然是誰？老師你說。', '（紅筆）往左是哪裡？要寫清楚。字太大，扣一分。'], from: '露鹽住爐灰巷，隔壁就是那面夾牆。', links: ['place:lane.ash', 'person:n338', 'letter:city.door-essay-yadou'] },
+  { id: 'city.door-essay-yadou', title: '作文〈我家門口〉芽豆', sort: 'diary', by: 'person:yadou', at: 'place:b545', text: ['我家門口是餘燈！！有橘子！！', '晚上後門會響一下，油的味道，然後再響一下。我也有去，可是我不能寫我去做什麼，因為是祕密。', '每次都有白白的腳印比我先到。他的腳好大。', '（紅筆）不能寫就不要寫。「橘子」兩個字寫了十一次。'], from: '芽豆自己也偷偷去添油，差一點在作文裡說出來。', links: ['place:inn', 'legend:a.ninth-oil', 'letter:city.door-essay-luya'] },
+  { id: 'city.door-essay-luya', title: '作文〈我家門口〉露芽', sort: 'diary', by: 'person:n233', at: 'place:b545', text: ['我家對面是石碑的背面。大家都看前面，所以背面是我的。', '有人會在很晚的時候來放花。他放好了不走，把手放在最後一格上面，像在量它有沒有發燒。', '他走了我才敢睡。我沒有跟別人說，老師是第一個。', '（紅筆）寫得好。這一篇不貼出來。'], from: '露芽很少開口，作文是她說最多話的時候。柚根看完去翻了舊的點名簿。', links: ['place:town.tablet', 'rumor:city.back-flowers', 'letter:city.door-essay-denghui'] },
+  { id: 'city.door-essay-denghui', title: '作文〈我家門口〉燈灰', sort: 'diary', by: 'person:n144', at: 'place:b545', text: ['我家門口有一百階。', '半夜有一個老人走上來，到九十九就坐下，看燈堂的門。坐完下去。他從來沒有走到第一百。', '我數過，他下去比上來快。', '（紅筆）你半夜為什麼不睡覺？'], from: '燈灰起來喝水看到的。他以為每個老人都這樣。', links: ['place:lane.hundred-steps', 'quest:lamp.hundredth-step', 'letter:city.door-essay-luyan'] },
+
+  // ---- 送貨交接單：一包東西繞了全城。寄的人就是收的人
+  { id: 'city.parcel-one', title: '交接單・第一手', sort: 'list', by: 'person:n283', at: 'place:b139', text: ['品項：一包。輕。搖起來沒有聲音。', '地址：鬼屋……舊根那邊那間空屋。沒有人住。', '敲了。沒人。貼了條子。第二天條子被收走了，可是沒有人開門。', '不送了。轉下一手。'], from: '椿鐘寫的。條子是隔壁的孩子撕去摺船。', links: ['person:n283', 'thing:keep.spare-plate', 'letter:city.parcel-two'] },
+  { id: 'city.parcel-two', title: '交接單・第二手', sort: 'list', by: 'person:n36', at: 'place:lane.long', text: ['椿鐘就是沒耐心！我來！我人緣好！', '問了整條街：左邊說搬走了，右邊說沒搬、只是很安靜，對面說你是不是要推銷東西。', '對面請我喝了茶，還跟我說他女兒的事，說了很久。所以今天只送了這一件，也沒送到。', '轉下一手。對面那家的茶不錯。'], from: '蕨尾每一站都能聊，貨常常晚到。', links: ['person:n36', 'place:b139', 'letter:city.parcel-three'] },
+  { id: 'city.parcel-three', title: '交接單・第三手', sort: 'list', by: 'person:n251', at: 'place:b257', text: ['上一手廢話太多。', '寄件人那一欄被雨糊掉，只剩一個「木」字邊。全城一半的人都有木字邊。', '退也退不了，送也送不掉。放我車上三天，佔位子。', '轉下一手。'], from: '霧枝寫的。他在車上替那包東西蓋了一塊油布，這裡沒有寫。', links: ['person:n251', 'place:lane.old-root', 'letter:city.parcel-four'] },
+  { id: 'city.parcel-four', title: '交接單・第四手', sort: 'list', by: 'person:n315', at: 'place:town.chapel', text: ['對不起，我把紙角弄破了一點點。', '裡面是衣服。一件舊的、一件很小的，疊得很整齊。衣服中間夾著一張紙：「有人在家。」', '我重新包好了。我覺得不應該是我看到的。', '麻煩下一位。'], from: '菱針把破的地方用自己的手帕補起來，手帕沒有要回來。', links: ['person:n315', 'person:n114', 'letter:city.parcel-five'] },
+  { id: 'city.parcel-five', title: '交接單・第五手', sort: 'list', by: 'person:n228', at: 'place:lane.lamp-rise', text: ['我把五張單子排在一起看。每個人都送過一次，一次都沒有問寄的人是誰。', '木字邊，字會抖，最後一捺拖得很長。送到燈堂坡，開門的人看到那包東西就把門關小了。', '他說他搬家以後怕舊房子看起來沒人，孫子回來會走錯。所以一直往那裡寄東西。', '我說要不要乾脆貼一張新地址。他說那樣就像他真的走了。', '東西還他了。隔天又在我車上。照送。'], from: '槐根寄的。麥影後來每個輪月都送一次，路上會繞去把空屋的窗戶擦一擦，因為這是貨單上寫的：「請勿讓人看出來。」', links: ['person:n114', 'quest:meadow.goodnight', 'letter:city.parcel-one'] },
+
+  // ---- 第一爐之爭：告示越貼越早。半夜來買麵包的是誰，寫告示的人沒有想過
+  { id: 'city.first-loaf-b2', title: '灰麥坊的告示', sort: 'notice', by: 'person:n0', at: 'place:b2', text: ['各位街坊：本店第一爐，初流出爐，先給送貨的。這是老規矩。', '聽說有人比我們早。早不一定熟。', '（用鉛筆補的）木鹽，我不是在說你。好吧，是。'], from: '木針一輩子沒跟人吵過架，這張寫了四次。', links: ['place:b2', 'thing:food.first-loaf', 'letter:city.first-loaf-b153'] },
+  { id: 'city.first-loaf-b153', title: '第二爐的告示', sort: 'notice', by: 'person:n5', at: 'place:b153', text: ['本店叫第二爐，但是我們比第一爐早。', '初流前兩刻。現烤。不服的來站著等。', '今天有四個人站著等，所以有人服。'], from: '木鹽取這個店名的時候，只是剛好租到第二間。為了這件事跟人解釋了九紋。', links: ['place:b153', 'rumor:city.lazy-thumb', 'letter:city.first-loaf-b431'] },
+  { id: 'city.first-loaf-b431', title: '早起的爐子的告示', sort: 'notice', by: 'person:n15', at: 'place:b431', text: ['真的不想湊熱鬧，可是店名在這裡。', '從今天起，半夜就開。', '怪的是半夜真的有客人。一個手上有油的守衛，一個燈堂的，一個光腳的小孩說是替別人買。', '他們在店裡看到彼此，都說是睡不著。三個人買的都一樣：一條，切兩半。'], from: '櫟火只覺得好玩。那三個人各自去餘燈添完油，肚子餓了。', links: ['place:b431', 'legend:a.ninth-oil', 'letter:city.first-loaf-truce'] },
+  { id: 'city.first-loaf-truce', title: '三家合貼的一張', sort: 'notice', by: 'person:n10', at: 'place:town.board', text: ['我們三家昨天都睡過頭了！！全城到滿流才有麵包！！', '不是我們三家啦，我是麥穗與蜜，我代筆的，因為他們三個站著睡著了！！', '協議：大家都初流出爐。誰先誰後，用聞的。', '半夜那三位客人，抱歉。麵包會放在門口的籃子裡，錢丟著就好。'], from: '藍鹽代筆。籃子擺了三天，第四天籃子裡多了一罐油，沒有人知道要拿它做什麼。', links: ['place:b299', 'place:b2', 'letter:city.first-loaf-b2'] },
+
+  // ---- 隔牆字條：兩個人從頭到尾講的不是同一件事
+  { id: 'city.fence-one', title: '夾在籬笆上的字條', sort: 'letter', by: 'person:n86', at: 'place:lane.lamp-rise', text: ['隔壁的：', '你窗台上那朵會亮的，晚上照到我的枕頭。', '不是要你拿走。只是說一聲，它會照到。'], from: '棉灰想說的是，那道光他每天晚上都看到睡著為止。', links: ['person:n86', 'quest:lamp.ring-came-back', 'letter:city.fence-two'] },
+  { id: 'city.fence-two', title: '籬笆上的回條', sort: 'letter', by: 'person:n34', at: 'place:lane.lamp-rise', text: ['對不起對不起！我馬上搬！', '我搬到廚房去了！再也不會照到你！你好好睡！', '還有你家的貓在我這裡，牠很好，吃很多！'], from: '櫟燈嚇了一跳，當天就把低光菇搬走。棉灰那天晚上很晚才睡。', links: ['person:n34', 'thing:raw.low-light', 'letter:city.fence-three'] },
+  { id: 'city.fence-three', title: '籬笆上的第三張', sort: 'letter', by: 'person:n86', at: 'place:lane.lamp-rise', text: ['不用搬的。', '貓不是我的。', '你晾的那件藍衣服，扣子要掉了。我這裡有線。'], from: '棉灰寫完放了兩天才夾上去，紙被露水泡過。', links: ['person:n86', 'place:town.chapel', 'letter:city.fence-four'] },
+  { id: 'city.fence-four', title: '籬笆上的第四張', sort: 'letter', by: 'person:n34', at: 'place:lane.lamp-rise', text: ['貓不是你的？！那牠是誰的！我餵了九天！', '扣子的事謝謝你！我自己縫好了，縫得很醜，你不要看！', '（背面，字很小）線的事，是不是我會錯意？算了。當我沒寫。'], from: '背面那一行，棉灰沒有翻過來看。紙條到現在還夾在籬笆上。', links: ['person:n34', 'letter:city.cat-hours', 'letter:city.fence-one'] },
+
+  // ---- 借條：一把鎚子在鐵砧區借了一圈
+  { id: 'city.iou-one', title: '借條（釘在門上）', sort: 'list', by: 'person:n231', at: 'place:lane.anvil', text: ['茲向隔壁銅圓借鎚子一把，說好用一下午！', '用完放哪裡我忘了，可是一定還在這條街上！', '陶枝。附註：鎚子很好用，你不要太早來要！'], from: '陶枝借了東西一定寫借條，還不還是另一回事。', links: ['person:n231', 'person:n238', 'letter:city.iou-two'] },
+  { id: 'city.iou-two', title: '借條（壓在石頭下）', sort: 'list', by: 'person:n238', at: 'place:lane.anvil', text: ['陶枝你還敢貼門上！那把我也是借的！', '我是跟葉舟借的，他要我三天內還，已經過了一個輪月。', '你快找！他看到我都不打招呼了！'], from: '銅圓其實覺得那把鎚子放在自己家比較久，慢慢就像自己的了。', links: ['person:n238', 'person:n343', 'letter:city.iou-three'] },
+  { id: 'city.iou-three', title: '借條（字很用力）', sort: 'list', by: 'person:n343', at: 'place:lane.anvil', text: ['我沒有在等他還。', '那把是我六紋前在三聲鐵砧門口撿的，靠在牆邊，沒有人拿。我問過一次，裡面沒有人應。', '誰的，誰來拿。握把上有三道刻痕。'], from: '葉舟一直覺得那叫撿。他寫「問過一次」，那一次他敲得很小聲。', links: ['person:n343', 'place:b29', 'letter:city.iou-four'] },
+  { id: 'city.iou-four', title: '借條（最後一張）', sort: 'list', by: 'person:n1', at: 'place:b29', text: ['鎚子在我這裡。今天早上，靠在門口。', '三道刻痕的是我師傅的。', '你們繼續借，沒關係。借條請寫我的名字，我會一直說「不急」。'], from: '棉歌寫的。有人把鎚子放回門口，陶枝、銅圓、葉舟都說不是自己。握把是新纏的，纏法三個人都不會。', links: ['person:n1', 'quest:anvil.left-glove', 'letter:city.iou-one'] },
+
+  // ---- 三家藥鋪的帳：買安神茶的全是登環者，夢都一樣
+  { id: 'city.ledger-b51', title: '苔與根的帳本', sort: 'list', by: 'person:n2', at: 'place:b51', text: ['苔茶兩份。客人說睡不好。', '苔茶一份。客人說睡不好。問他夢到什麼，他說有人在數數。', '……苔茶四份。他們在店裡對數字，一個數到九十，一個數到兩百多。好像是接著的。', '我沒有問。今天茶賣完了。'], from: '竹籃不愛問，可是字記得很仔細。', links: ['place:b51', 'thing:mosstea', 'letter:city.ledger-b344'] },
+  { id: 'city.ledger-b344', title: '七種苦味的帳本', sort: 'list', by: 'person:n12', at: 'place:b344', text: ['甲客。夢見一個人背對著他敲木頭，邊敲邊數。開第三味，苦在後面，醒來會忘。', '乙客。同一個背影。開第五味。', '丙客。同一個背影。他說那個人數錯了，少數一圈，他想提醒，醒了。', '丁是我自己。昨天晚上也夢到了。我沒有去過塔上。第七味，雙份。'], from: '椿芽也不記得自己小時候的事，從來不覺得奇怪。', links: ['place:b344', 'foe:warden', 'letter:city.ledger-b209'] },
+  { id: 'city.ledger-b209', title: '乾葉鋪的帳本', sort: 'list', by: 'person:n7', at: 'place:b209', text: ['葉子今天也很乾。', '有位客人要「可以數到完的藥」。他說夢裡每次都停在三百一十二，後面就沒有聲音了，他醒在那裡。', '我說那不是病，那是數完了。他說不是，後面還有。', '給他一包薄荷。錢忘了收。'], from: '櫟籃自己記帳都記得像在作夢，所以沒有覺得這件事特別。', links: ['place:b209', 'place:crown', 'letter:city.ledger-b51'] },
+
+  // ---- 牆裡的字：一塊歪石頭，三個石匠
+  { id: 'city.wall-tilt-one', title: '牆縫裡的刻字（上）', sort: 'carving', by: 'person:n46', at: 'place:lane.west-wall', text: ['這塊歪的。我看到了。', '不是我砌的。我來的時候就歪。', '要扶正，得先拆旁邊四塊。今天下雨，不拆。木安。'], from: '木安把抱怨都刻在牆上，省得回家講。', links: ['person:west.ropewright', 'place:lane.west-wall', 'letter:city.wall-tilt-two'] },
+  { id: 'city.wall-tilt-two', title: '牆縫裡的刻字（中）', sort: 'carving', by: 'person:n71', at: 'place:lane.west-wall', text: ['木安，你下雨不拆，晴天也沒拆。十四紋了。', '我拆過。底下那塊有字，老的。看完又照原樣蓋回去了。', '別扶。禾根。'], from: '禾根話說一半，是故意要木安睡不著。', links: ['person:n71', 'rumor:city.extra-slot', 'letter:city.wall-tilt-three'] },
+  { id: 'city.wall-tilt-three', title: '牆縫裡的刻字（下）', sort: 'carving', by: 'person:n94', at: 'place:lane.west-wall', text: ['你們兩個把這裡當信箱。', '老的那塊我也看了：「此石故歪。扶正者，北牆倒。四十一紋。」', '我量過，是真的。整面北牆都靠在這一塊上。蓋牆的人沒有算好，又不好意思重蓋。', '灰補上了。以後誰要講話，用紙。木歌。'], from: '四十一紋是第一道城牆的年代。木歌補灰的時候在老字旁邊多刻了一筆，讓它深一點。', links: ['person:n94', 'place:town.rootgate', 'letter:city.wall-tilt-one'] },
+
+  // ---- 廣場
+  { id: 'city.quarrel-script', title: '吵架的稿子', sort: 'list', by: 'person:n19', at: 'place:town.stalls', text: ['杉圓：你的根薯是石頭！　杉遠：你的蔥是草！（停一下，等人圍過來）', '杉圓：我早就想搬走了！　杉遠：你搬啊！', '（旁邊換了一種筆跡）這句不要。昨天講完你收攤的時候都沒跟我說話。', '（底下又是原來的字）好。改成「我早就想把你的蔥丟了」。', '（再底下，沒有署名）你是不是真的問過路。'], from: '杉遠寫、杉圓改。最後那一行沒有人回。稿子隔天照演。', links: ['person:n20', 'quest:plaza.staged-quarrel', 'rumor:city.frost-stall'] },
+  { id: 'city.wall-marks', title: '量身高的牆', sort: 'carving', by: 'person:yadou', at: 'place:town.square', text: ['左邊一排寫「我」，右邊一排畫著小鐘。每一格旁邊都有日期，寫得歪歪的。', '「我贏。我贏。我贏。平手。我贏。」', '然後一格很高很高的鐘，旁邊寫：「好多人躺在地上的那天。不算！！」', '底下大人的筆跡：「算的。陶窗。」'], from: '芽豆刻的。陶窗買菜經過，忍不住加了一筆。', links: ['person:n8', 'thing:keep.growth-stick', 'legend:b.tall-bell'] },
+  { id: 'city.size-book', title: '兩尺半的尺寸簿', sort: 'list', by: 'person:n8', at: 'place:b235', text: ['登環者三十四位，量完了！手好痠！', '怪事：他們醒來身上那件裡衣，三十四件，領口都是回針縫，收線收在左邊。', '這樣收線的只有我祖母！她教過我，我嫌醜，沒有學！', '祖母說過她年輕時接過一筆大的，三十六件，趕了九個晚上。問她給誰，她說：「出遠門的。」'], from: '陶窗寫到這裡停筆，去翻祖母的針線盒，裡面還有一件沒有人來拿的。三十六減三十四，還有一件，陶窗沒有想到要問。', links: ['person:n8', 'legend:a.last-slot', 'letter:city.packing-list'] },
+
+  // ---- 告示板：四樣不見的東西
+  { id: 'city.lost-hat', title: '尋物・草帽（第四次）', sort: 'notice', by: 'person:zhudan', at: 'place:town.board', text: ['帽子又不見了！！上次那張請撕掉，那頂找到了！！這是新的不見！！', '特徵：有我的味道！！', '拾獲者：請不要再幫我換帽帶！！我已經有四種結，我自己解不開！！'], from: '竹擔邊跑邊寫的，紙上有半個鞋印。', links: ['quest:gate.hat-knot', 'rumor:city.hat-post', 'letter:city.lost-long-thing'] },
+  { id: 'city.lost-long-thing', title: '尋物・長條形', sort: 'notice', by: 'person:n229', at: 'place:town.board', text: ['遺失物一件。長條形，一頭是鐵的。不是矛。', '最後一次看到的時候，它在空中。', '拾獲請放草原門邊，不要出聲。不必具名。我也不具名。', '（底下有人用別的筆寫）柚安，這是你的字。——棉川'], from: '柚安的。那天風大，他說是風的問題。', links: ['person:n229', 'quest:gate.slipped-spear', 'letter:city.lost-ten-steps'] },
+  { id: 'city.lost-ten-steps', title: '尋物・十步', sort: 'notice', by: 'person:n494', at: 'place:town.board', text: ['從林門到孤石，原來三百八十步，現在三百七十。', '少掉的十步，如果有人撿到，我想知道它們長什麼樣子。', '不急。它們應該走不遠。'], from: '楓尾貼完在旁邊站了一會兒，看有沒有人笑。沒有，大家都以為是詩。', links: ['person:n494', 'rumor:wild.short-road', 'letter:city.lost-tooth'] },
+  { id: 'city.lost-tooth', title: '尋物・牙齒', sort: 'notice', by: 'person:n48', at: 'place:town.board', text: ['我的門牙不見了。昨天還在。', '我放在廣場的地上，要給鐘看，鐘沒有吃，它滾走了。', '它往東邊滾。為什麼什麼東西都往東邊滾。煩。露安。'], from: '鐘在西邊把石板頂高了。露安的牙後來在蕨鐘攤子底下找到，混在芝麻裡。', links: ['person:n25', 'quest:plaza.tilting-table', 'letter:city.lost-hat'] },
+
+  // ---- 矮草哨位的日誌：五個守衛都寫「無事」
+  { id: 'city.post-rice', title: '哨位日誌・棉籃', sort: 'diary', by: 'person:n58', at: 'place:town.meadowgate', text: ['無事。', '便當：灰麥餅兩塊。吃一塊。另一塊風吹走了。', '今天沒有風。這句不用抄。'], from: '棉籃把那塊餅放在矮草中間，回頭再看就沒有了。他不肯承認自己是放的。', links: ['person:n58', 'quest:meadow.nothing-post', 'letter:city.post-dream'] },
+  { id: 'city.post-dream', title: '哨位日誌・杉澤', sort: 'diary', by: 'person:n42', at: 'place:town.meadowgate', text: ['無事。蝴蝶二十七隻，有二十六隻繞過去，一隻停在半空中，停了很久。', '我把水壺蓋打開放在旁邊。沒有為什麼。', '回來的時候水少一口。也可能是我記錯滿的樣子。'], from: '杉澤被罰站這個哨，因為他畫的圖跟別人不一樣。他很喜歡這裡。', links: ['person:n42', 'legend:b.drag-marks', 'letter:city.post-hazel'] },
+  { id: 'city.post-hazel', title: '哨位日誌・榛窗', sort: 'diary', by: 'person:n37', at: 'place:town.meadowgate', text: ['無事。', '有人在矮草上放了一整盒霧餃，還有一張紙寫「不是要挖」。不知道什麼意思，先沒有動。', '換班的時候盒子空了，筷子擺得很整齊。', '杉澤說不是他。我信他，他夾不起餃子。'], from: '霧安放的。前一天他問人家借過鏟子。', links: ['person:n37', 'person:n21', 'letter:city.post-lamp'] },
+  { id: 'city.post-lamp', title: '哨位日誌・菱火', sort: 'diary', by: 'person:n181', at: 'place:town.meadowgate', text: ['無、無事。', '凝的時候霧很大，我講了一些家裡的事。不是講給誰聽，是怕睡著。', '講到我媽的手不好，旁邊的草往我這邊倒了一下。', '還在。'], from: '菱火以後每次站這班哨，都會先想好要講什麼。', links: ['person:n181', 'rumor:wild.post-order', 'letter:city.post-soup'] },
+  { id: 'city.post-soup', title: '哨位日誌・柚安', sort: 'diary', by: 'person:n229', at: 'place:town.meadowgate', text: ['無事。前面四個人寫的我都看了。', '餅、水、餃子、廢話。你們以為我不識字？', '規矩是看到什麼都別寫。你們寫了這麼多，還敢說無事。', '湯我分了一半。碗不准收，要放到明天。'], from: '柚安值完班補的。他是五個人裡站最久的一個。', links: ['person:n229', 'place:meadow.short-grass', 'letter:city.post-rice'] },
+
+  // ---- 水井、鐘樓、鳥、貓
+  { id: 'city.rope-tags', title: '三十二條繩子的牌子', sort: 'list', by: 'person:n50', at: 'place:town.well', text: ['第一條：大女兒學會走路那紋換的。', '第九條：被偷剪過一截，後來發現是拿去晒蘿蔔。剪的人還我一罐，還行。', '第十七條：這一條沒有磨細。整整一紋，井都沒有出聲。那一紋街上沒有魚賣。', '第三十二條：太粗，不好打水。誰建議的？'], from: '岩蜜每條繩子都掛牌子。第十七條那紋，是塔門關上的隔年，漁夫木川沒有出船。井為什麼沒有出聲，沒有人對過。', links: ['person:n50', 'quest:gate.worn-rope', 'legend:b.high-well'] },
+  { id: 'city.clock-book', title: '鐘匠交接的本子', sort: 'diary', by: 'person:n366', at: 'place:b411', text: ['（第一種筆跡）今天滿流，慢一刻。再等一天。', '（同一種筆跡，往後翻了很多頁）慢一刻。再等一天。', '（第二種筆跡）爸說不要問。慢一刻。再等一天。', '（第三種筆跡）今天有人來罵鐘。請他喝水。慢一刻。再等一天。'], from: '三代鐘匠接著寫的，最新的是銅火。四十六紋，每一天都只寫一行，從來沒有漏過。', links: ['person:n366', 'quest:plaza.quarter-late', 'rumor:city.broken-clock'] },
+  { id: 'city.bird-words', title: '鳥會說的話（隨時補）', sort: 'list', by: 'person:n111', at: 'place:b566', text: ['綠的：「太貴了。」跟客人學的。「好啦賣你。」跟棉歌學的。', '黃的：「吃飽沒。」跟我學的。', '灰的，很老，是跟著房子一起來的：「鞋子擺好。」「門沒有鎖。」「敲兩下就好。」', '灰的我不知道牠跟誰學的。前一個住在這裡的人，搬走很久了。'], from: '岩尾列給新來的幫手看的。灰鳥那三句，跟風喉那封送不到的信一字不差，兩件事還沒有人放在一起。', links: ['person:n111', 'quest:lamp.no-address', 'thing:raw.bird-down'] },
+  { id: 'city.cat-hours', title: '橘子的一天', sort: 'list', by: 'person:heling', at: 'place:inn', text: ['初流：睡。滿流：換一張椅子睡。緩流：去燈堂坡，有人餵牠，吃完回來裝沒吃。', '凝：坐在油壺旁邊，不睡。眼睛睜好大。門一響牠就看門，看完又看壺。', '牠一定知道是誰。我問過。牠說喵。', '（貼在廚房，提醒大家：牠吃過了！！）'], from: '禾鈴寫的。燈堂坡餵貓的是櫟燈，他以為那是隔壁的貓。', links: ['person:heling', 'person:n34', 'legend:a.ninth-oil'] },
+
+  // ---- 三十六個人（一）：出發前
+  { id: 'city.soup-tally', title: '木板上的點菜單', sort: 'list', by: 'person:n209', at: 'place:inn', text: ['明天的人今晚都來。根薯湯三十六。', '不要蔥的五個。榆火要兩碗，說明天的先吃。蓼生說他吃不下，喝了三碗。', '桐尾問可不可以賒，說回來給。可以。寫在牆上。', '付錢的三十五。剩下那一碗是川的，他在廚房站著喝的，沒有出來坐。'], from: '出發前一晚，禾穗在餘燈記的。木板後來拿去補了貯藏室的門，字朝裡面。寫字的手勢跟現在麥香區的栗穗一樣。', links: ['place:inn', 'person:muchuan', 'letter:city.packing-list'] },
+  { id: 'city.packing-list', title: '摺成四摺的行李單', sort: 'list', by: 'person:n209', at: 'place:inn', text: ['繩。刀。襪子四雙。針。', '醃葉一罐。（劃掉）太重，留給店裡。', '給川：杯子收右邊那格，左邊那格會卡。湯滾了攪三圈。窗邊那副碗不要收。不知道為什麼，媽也說不要收。', '給我自己：不要回頭看。回頭看一次就好。'], from: '禾穗夾在圍裙口袋裡忘了帶走的。左邊那格到現在還是會卡，禾鈴每次都用踢的。', links: ['person:heling', 'story:stories.empty-seat', 'letter:city.soup-tally'] },
+  { id: 'city.mianli-note', title: '麥粒留在枕頭底下的信', sort: 'letter', by: 'person:n418', at: 'place:lane.west-bank', text: ['穗：你醒來我就走了，所以不用罵我，罵了我也聽不到，哈哈。', '鞋不要丟，我回來還穿得下。我床底下那塊板子是鬆的，裡面有十一枚，你拿去買那個你一直在看的梳子。', '你說我會怕。我昨天晚上真的有怕一下。現在沒有了。', '到上面我會掛一塊牌子，你抬頭看就知道是我。麥粒，十九紋又九天。'], from: '弟弟寫的，姊姊麥穗抄了一份，原本那張摺痕太深，再打開就要破了。她把鞋留著，梳子沒有買。', links: ['person:n418', 'thing:keep.crown-tag', 'letter:city.unsent-pupil'] },
+  { id: 'city.unsent-pupil', title: '粉筆盒裡沒有寄的信', sort: 'letter', by: 'person:n338', at: 'place:b545', text: ['麥粒：', '你那天舉手問，第一天以前的人在哪裡。我說下課再講。下課你就去報名了。', '我後來把題目裁掉，這樣就不會再有人問。這不是好辦法，我知道。扣分。', '你要是回來，第一排中間的位子沒有換過人。課本翻到第十七頁，我陪你看。'], from: '柚根三十幾紋前寫的。他不承認是信，說是教案。', links: ['person:n338', 'legend:a.cut-page', 'letter:city.mianli-note'] },
+  { id: 'city.frost-rollcall', title: '霜鈴鎮的點名順序', sort: 'list', by: 'person:zhudan', at: 'place:town.board', text: ['我去霜鈴鎮送貨！他們鈴響三聲就點名，我抄下來給大家看，很有趣！', '念到的人要喊有。念到後面有一長串，沒有人喊，點名的人就自己停一下，再念下一個。我數了，三十四個！', '最後一個他念得很小聲，念完自己喊：「有。」', '我問他那些人是誰，他說老客人。他請我吃糖。糖不錯！'], from: '竹擔抄回來貼著玩的。點名的是遠征隊裡唯一自己走到霜鈴鎮的人，改了名字。最後一個是他原來的名字。', links: ['thing:keep.roll-bell', 'story:stories.two-counts', 'letter:city.soup-tally'] },
+
+  // ---- 不敢交的三封
+  { id: 'city.quit-long', title: '揉過又攤平的信（一）', sort: 'letter', by: 'person:n465', at: 'place:lane.lamp-rise', text: ['苔影：', '我想了很久，想了三個輪月，想離開隊伍。不是你們不好，你們都很好，你上次還把毯子給我。', '是我每次站在前面的時候，手會抖，我怕有一天抖在不該抖的時候。我怕你們因為我，所以我想', '（寫到這裡，墨點了很大一個黑點）'], from: '第一稿。苔燈寫了一整晚。', links: ['person:n465', 'person:n81', 'letter:city.quit-short'] },
+  { id: 'city.quit-short', title: '揉過又攤平的信（二）', sort: 'letter', by: 'person:n465', at: 'place:town.square', text: ['苔影：', '我想離開隊伍。謝謝毯子。', '（背面）苔影昨天問我草原的事可不可以講給大家聽。我說好。他講的時候我坐最後一排，他講得比我勇敢。'], from: '第二稿。背面那幾句是寫給自己的。', links: ['quest:plaza.borrowed-story', 'person:n81', 'letter:city.quit-last'] },
+  { id: 'city.quit-last', title: '揉過又攤平的信（三）', sort: 'letter', by: 'person:n465', at: 'place:inn', text: ['苔影：', '我想', '（以下換成別的筆跡）想什麼？想吃什麼？寫快一點我要點菜了。湯兩碗，餅四塊，還有呢？', '（又換回來）蛋。'], from: '第三稿寫到一半被苔影看到，以為是菜單。苔燈沒有解釋。隊伍現在還是同一隊。', links: ['quest:forest.late-echo', 'place:inn', 'letter:city.quit-long'] },
 ];
