@@ -3,7 +3,7 @@ import type { Quest } from '../kit.ts';
 /** 委託・鐵砧區。編號以 `anvil.` 開頭。 */
 export const quests: Quest[] = [
   // 鐵砧區的氣味：手藝與面子。東西做得好不好，大家都看得出來，只是不一定有人說。前兩件給第一天的人。
-  { id: 'anvil.first-edge', kind: 'quest', name: '敲一下，三聲', who: 'person:n1', from: '登環者醒來時手裡都握著同一種劍，城裡沒有鐵匠承認打過。敲下去會響三聲，那是棉歌的師傅才有的手法。師傅在塔門打開前三紋就離開了，走的時候爐子是滿的，少了三十幾塊料。', links: ['quest:anvil.left-glove', 'thing:raw.amber-powder', 'rumor:city.no-maker'],
+  { id: 'anvil.first-edge', kind: 'quest', name: '敲一下，三聲', who: 'person:n1', from: '登環者醒來時手裡都握著同一種劍，城裡沒有鐵匠承認打過。敲下去會響三聲，那是棉歌的師傅才有的手法。師傅在塔門打開前三紋就離開了，走的時候爐子是滿的，少了三十幾塊料。', links: ['quest:anvil.fourth-strike', 'quest:anvil.left-glove', 'thing:raw.amber-powder', 'rumor:city.no-maker'],
     ask: ['你的劍。', '借我敲一下。不收錢。', '敲完不要跟別人說我敲過。'], why: '他怕別的鐵匠也聽出來，跑來問他師傅去了哪裡。', turn: '登環者的劍全是同一個人打的，那個人是棉歌不見了的師傅。', snag: 'silence', plight: 'afraid', drop: '好。那你走路的時候，別讓它碰到門框。',
     beats: [
       { id: 'whet', do: 'mend', at: 'place:b29', what: 'thing:whetstone', hint: '到三聲鐵砧買一塊磨刀石，照棉歌說的推一推刃口。', say: [{ text: ['順著琥珀線。對。', '這道線填得很細。城裡填得出來的，兩個人。'] }, { who: 'me', text: ['他說兩個人的時候，只看了自己一眼。'] }], next: 'ring' },
@@ -33,7 +33,7 @@ export const quests: Quest[] = [
       { id: 'show', do: 'give', at: 'person:n1', what: 'gear:wear.left-glove', hint: '把手套和字條交給棉歌。', say: [{ text: ['……他什麼時候縫的。', '手套你留著。我用不到左手的了。'] }], after: [{ k: 'give', item: 'gear:wear.left-glove', n: 1 }, { k: 'open', ref: 'recipe:smith.fine-oil' }, { k: 'stock', item: 'thing:tool.fine-oil', n: 6 }], next: null },
       { id: 'hand', do: 'give', at: 'person:n1', what: 'gear:wear.left-glove', hint: '把補好的手套還給棉歌。', say: [{ text: ['補得很好。硬硬的那個還在嗎？', '還在就好。哪天我再拆。'] }], after: [{ k: 'bond', who: 'person:n1', n: 3 }, { k: 'talk', rumor: 'rumor:city.left-foot' }], next: null },
     ], after: [{ k: 'pay', n: 14 }] },
-  { id: 'anvil.fourth-strike', kind: 'quest', name: '第四聲', who: 'person:n118', from: '燈錘每晚溜進三聲鐵砧，只敲砧上第四個凹痕，因為那個凹痕沒有人用。棉歌第一晚就發現了。上一個學徒是被他的沉默嚇跑的，這次他不敢出聲，只把小錘子往下挪了一格，旁邊放一塊餅。', links: ['place:b29', 'thing:keep.first-nail', 'gear:blades.fourth-dent'],
+  { id: 'anvil.fourth-strike', kind: 'quest', name: '第四聲', who: 'person:n118', from: '燈錘每晚溜進三聲鐵砧，只敲砧上第四個凹痕，因為那個凹痕沒有人用。棉歌第一晚就發現了。上一個學徒是被他的沉默嚇跑的，這次他不敢出聲，只把小錘子往下挪了一格，旁邊放一塊餅。', links: ['quest:anvil.cart-race', 'place:b29', 'thing:keep.first-nail', 'gear:blades.fourth-dent'],
     ask: ['我睡得淺。', '那間鋪子，打鐵都是三聲。這幾晚，凝了以後，有第四聲。', '很小聲。我不想吵到誰，你去聽一下就好。'], why: '她丈夫以前也是學徒，也是半夜偷偷練。她聽得出那是初學的手。', turn: '鐵匠早就知道有個孩子半夜來敲，還替他把小錘放低了。', snag: 'dark', plight: 'old', drop: '沒事。我數到第四聲再睡也可以。',
     beats: [
       { id: 'night', do: 'listen', at: 'place:b29', when: { hour: [21, 2] }, hint: '凝時去三聲鐵砧外面聽。', say: [{ who: 'me', text: ['爐子蓋著灰。黑裡頭，鐵砧輕輕響了一下。', '隔很久，又一下。每一次都落在同一個地方。'] }], next: 'door' },
@@ -46,7 +46,7 @@ export const quests: Quest[] = [
         { id: 'mouse', pick: '說是老鼠', to: null, say: [{ mood: 1, text: ['老鼠敲得很準呢。', '那就好。老鼠也會長大的。'] }], after: [{ k: 'bond', who: 'person:n492', n: 3 }] },
         { id: 'child', pick: '說是隔壁的孩子在學', to: null, say: [{ mood: 1, text: ['燈錘啊。頭兩晚是歪的，第三晚就正了。', '我去跟他媽媽說，這幾天我睡得很好。', '這樣她才不會半夜起來找人。'] }], after: [{ k: 'bond', who: 'person:n118', n: 2 }, { k: 'give', item: 'thing:salve', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 8 }] },
-  { id: 'anvil.squeaking-hinge', kind: 'quest', name: '我打的不會叫', who: 'person:n98', from: '林門的門軸其實是陶鈴打的。當年兩個人打賭誰的門軸先叫，陶鈴贏了，葉川卻先報了自己的名字。輸的人要掃一紋的地，陶鈴以為自己輸，就真的掃了。', links: ['person:n322', 'place:town.forestgate', 'thing:tool.hinge-drop'],
+  { id: 'anvil.squeaking-hinge', kind: 'quest', name: '我打的不會叫', who: 'person:n98', from: '林門的門軸其實是陶鈴打的。當年兩個人打賭誰的門軸先叫，陶鈴贏了，葉川卻先報了自己的名字。輸的人要掃一紋的地，陶鈴以為自己輸，就真的掃了。', links: ['quest:anvil.better-fake', 'person:n322', 'place:town.forestgate', 'thing:tool.hinge-drop'],
     ask: ['林門的門軸在叫。', '那是我打的。我打的東西不會叫。', '你晚上去上油。有人問，就說你在散步。'], why: '全鐵砧區都當那門軸是他的，他說了三十紋，說到自己都快信了。', turn: '軸底刻的名字是別人的，而那個人從來沒有說出來過。', snag: 'shame', plight: 'proud', drop: '那就讓它叫。反正耳朵不好的是我。',
     beats: [
       { id: 'oil', do: 'mend', at: 'place:town.forestgate', what: 'thing:tool.hinge-drop', when: { hour: [20, 5] }, hint: '帶一瓶門軸油，入夜後去林門。', say: [{ who: 'me', text: ['油一滲進去，門就安靜了。', '軸底露出兩個字：陶鈴。字很小，像是不想打擾誰。'] }], next: 'her' },
@@ -55,8 +55,8 @@ export const quests: Quest[] = [
         { id: 'saw', pick: '說門不叫了，也說你看到了名字', to: null, say: [{ mood: 7, text: ['看到就看到。', '那年她的軸比我的好。我嘴快，先報了我的名字。', '掃把在門後。拿來。一紋的地，我從今天開始掃。'] }], after: [{ k: 'bond', who: 'person:n322', n: 2 }, { k: 'give', item: 'thing:broomlet', n: 1 }] },
         { id: 'hush', pick: '只說門不叫了', to: null, say: [{ mood: 6, text: ['我就說嘛。', '等等。你袖口那塊油，是軸底的油。', '……洗掉。多拿兩枚，買你沒看到。'] }], after: [{ k: 'pay', n: 4 }, { k: 'bond', who: 'person:n98', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 8 }] },
-  { id: 'anvil.borrowed-fire', kind: 'quest', name: '沒熄過的火', who: 'person:n422', from: '老紅爐、三聲鐵砧、餘燈都說自己的火從來沒有熄過。其實三家的火一直在互相借：誰家快滅了，就半夜去另一家夾一塊炭回來。每一家都以為只有自己丟過這個臉。', links: ['place:town.furnace', 'person:heling', 'rumor:city.fire-lent'],
-    ask: ['今天炭車沒有來，老紅爐快餓壞了。', '這爐火從我曾祖父那一代燒到現在，沒有熄過。', '拜託你，先去湊三包灰木炭。錢我晚點補。'], why: '他答應過爸爸，爐子不會斷在自己手上，而他今天下午睡著了。', turn: '三家「從沒熄過」的火，這些紋來一直在互相借。', snag: 'too-late', plight: 'old', drop: '不要緊，我把椅子劈了。這張本來就會晃。',
+  { id: 'anvil.borrowed-fire', kind: 'quest', name: '沒熄過的火', who: 'person:n422', from: '老紅爐、三聲鐵砧、餘燈都說自己的火從來沒有熄過。其實三家的火一直在互相借：誰家快滅了，就半夜去另一家夾一塊炭回來。每一家都以為只有自己丟過這個臉。', links: ['quest:anvil.tree-on-the-road', 'place:town.furnace', 'person:heling', 'rumor:city.fire-lent'],
+    ask: ['今天炭車沒有來。槐火說路上長了一棵樹，這孩子。', '這爐火從我曾祖父那一代燒到現在，沒有熄過。', '拜託你，先去湊三包灰木炭。錢我晚點補。'], why: '他答應過爸爸，爐子不會斷在自己手上，而他今天下午睡著了。', turn: '三家「從沒熄過」的火，這些紋來一直在互相借。', snag: 'too-late', plight: 'old', drop: '不要緊，我把椅子劈了。這張本來就會晃。',
     beats: [
       { id: 'coal', do: 'give', at: 'person:n422', what: 'thing:raw.grey-charcoal', n: 3, hint: '鐵匠鋪有賣灰木炭。買三包，送到老紅爐給麥鹽。', say: [{ mood: 5, text: ['哎呀，是濕的。不怪你，這一批都濕。', '陪我顧一會兒好不好？我一個人，眼皮會重。'] }], next: 'watch' },
       { id: 'watch', do: 'guard', at: 'place:town.furnace', n: 20, when: { hour: [20, 4] }, hint: '凝時陪麥鹽顧著爐火。', say: [{ who: 'me', text: ['火越縮越小，最後剩下一顆紅的，跟指甲一樣大。', '麥鹽脫下帽子擋在風口，手一直在抖。'] }], next: 'where' },
@@ -66,7 +66,7 @@ export const quests: Quest[] = [
       { id: 'smith', do: 'talk', at: 'person:n1', hint: '跟棉歌借一塊火。', say: [{ who: 'person:n1', text: ['拿。', '師傅的帳本，第一頁：「火，借自老紅爐。」', '第六頁：「火，還老紅爐。」後面還有很多頁。'] }], after: [{ k: 'bond', who: 'person:n1', n: 2 }], next: 'light' },
       { id: 'light', do: 'mend', at: 'place:town.furnace', hint: '把火放回爐心，吹一口氣。', say: [{ mood: 2, text: ['接上了！你看，顏色一模一樣。', '這把火沒有熄過。嗯，這樣說沒有錯，對不對？', '它只是偶爾，出去住一晚。'] }], next: null },
     ], after: [{ k: 'pay', n: 12 }, { k: 'stock', item: 'thing:raw.grey-charcoal', n: 6 }] },
-  { id: 'anvil.tree-on-the-road', kind: 'quest', name: '路中間的樹', who: 'person:n299', from: '密林的樹每晚挪半步。其中一棵每晚都往炭車路挪，因為車夫習慣把燒剩的餘燼倒在路中間。它是來烤火的。', links: ['legend:b.half-step', 'thing:tool.tree-ribbon', 'nook:wild.warm-stone'],
+  { id: 'anvil.tree-on-the-road', kind: 'quest', name: '路中間的樹', who: 'person:n299', from: '密林的樹每晚挪半步。其中一棵每晚都往炭車路挪，因為車夫習慣把燒剩的餘燼倒在路中間。它是來烤火的。', links: ['quest:anvil.short-road', 'legend:b.half-step', 'thing:tool.tree-ribbon', 'nook:wild.warm-stone'],
     ask: ['炭為什麼漲價？我告訴你，因為路中間長了一棵樹！', '昨天沒有，今天有！我車停在那裡跟它大眼瞪小眼！', '你去幫我看，是它真的有問題，還是我喝太多！'], why: '大家都說他編故事躲懶，他想帶一個清醒的人去看。', turn: '樹是自己走到路中間的，它想靠近車夫倒在路上的餘燼。', snag: 'beast', plight: 'stubborn', board: 'place:town.board', drop: '好，那我明天帶鋸子去。它要是再走一步，我就改行！',
     beats: [
       { id: 'road', do: 'go', at: { near: 'place:camp5', r: 40 }, hint: '出林門往西，快到林中營地的那段炭車路。', say: [{ who: 'me', text: ['一棵比你粗三倍的樹，端端正正站在兩道車轍中間。', '根邊的土是鬆的，像剛把腳放下來。'] }], next: 'wolves' },
@@ -77,7 +77,7 @@ export const quests: Quest[] = [
         { id: 'tie', pick: '在樹上綁布條，叫大家繞著它走', to: 'tell', after: [{ k: 'talk', rumor: 'rumor:wild.warm-tree' }, { k: 'give', item: 'thing:tool.tree-ribbon', n: 1 }] } ] },
       { id: 'tell', do: 'talk', at: 'person:n299', hint: '回去告訴槐火，他沒有喝醉。', say: [{ mood: 2, text: ['我就說嘛！我就說我沒喝！……沒喝那麼多！', '它怕冷啊？早講啊！樹又不會講。', '以後我多帶一塊炭，算它的過路錢！'] }], next: null },
     ], after: [{ k: 'pay', n: 18 }, { k: 'bond', who: 'person:n299', n: 2 }] },
-  { id: 'anvil.better-fake', kind: 'quest', name: '比真的還緊', who: 'person:n38', from: '蕨錘白天是根鬚園的園丁，晚上在花圃角落打扣環。他試過賣自己的東西，沒有人肯試；刻上三聲的記號，一天就賣光了。', links: ['thing:buckle', 'place:town.park', 'quest:anvil.first-edge'],
+  { id: 'anvil.better-fake', kind: 'quest', name: '比真的還緊', who: 'person:n38', from: '蕨錘白天是根鬚園的園丁，晚上在花圃角落打扣環。他試過賣自己的東西，沒有人肯試；刻上三聲的記號，一天就賣光了。', links: ['quest:anvil.other-hand', 'quest:anvil.bird-haggles', 'thing:buckle', 'place:town.park', 'quest:anvil.first-edge'],
     ask: ['有人賣假的三聲！銅扣環，記號刻得有模有樣！', '棉歌那個悶葫蘆不敢吭聲，我敢！', '這個是我買到的。你去給我查出來！'], why: '他氣的是自己用了半紋才發現，而且捨不得換掉。', turn: '假的那個做得比真的還緊，只是刻自己的記號沒有人肯買。', snag: 'lie', plight: 'cheated', drop: '你不查，我就坐在廣場罵，罵到他自己出來！',
     beats: [
       { id: 'clue', do: 'take', at: 'person:n38', what: 'thing:buckle', hint: '跟茶歌拿那個假的銅扣環。', say: [{ mood: 6, text: ['看這三點！真的那種，第三點會偏一點點。', '這個沒有偏。做得太好了，好得很可惡！'] }], next: 'stall' },

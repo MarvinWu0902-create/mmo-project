@@ -3,7 +3,7 @@ import type { Quest } from '../kit.ts';
 /** 委託・城門與城西。編號以 `gate.` 開頭。 */
 export const quests: Quest[] = [
   // 城門這一冊的氣味：出去與回來。前四件給第一天的人，都從餘燈街角開始，不出城。
-  { id: 'gate.first-line', kind: 'quest', name: '補一行', who: 'person:azhen', from: '塔門重新打開的那天，登環者一個一個在廣場上醒來，手裡握著劍，不記得來處。阿榛那天只顧著數人，簿子上整整一頁都是正字，沒有名字。', links: ['place:town.tablet', 'quest:gate.two-counts', 'legend:a.knock-back'],
+  { id: 'gate.first-line', kind: 'quest', name: '補一行', who: 'person:azhen', from: '塔門重新打開的那天，登環者一個一個在廣場上醒來，手裡握著劍，不記得來處。阿榛那天只顧著數人，簿子上整整一頁都是正字，沒有名字。', links: ['quest:plaza.cloth-goes-round', 'place:town.tablet', 'quest:gate.two-counts', 'legend:a.knock-back'],
     ask: ['塔門打開那天，在廣場醒來的人：', '你們還沒有登記，來找我補一行。', '名字、從哪裡來、要去哪裡。阿榛'], why: '他把那天醒來的人畫成正字，夜裡老是想起那些正字其實都有臉。', turn: '「從哪裡來」那一欄，整頁的登環者都空著，沒有一個人寫得出來。', snag: 'memory', plight: 'busy', board: 'place:town.board', drop: '那我先幫你寫一個「在」。',
     beats: [
       { id: 'saw', do: 'talk', at: 'person:n24', hint: '廣場賣傳話糕的菱歌看到你醒來。先去問她。', say: [{ who: 'person:n24', mood: 3, text: ['你喔？你就躺在我攤子前面，劍抱得比枕頭還緊！', '塔那邊轟一聲，門開了。我再低頭，地上多了一排人。', '大家說你們是來登環的，就叫你們登環者。要加蔥嗎？'] }], next: 'mark' },
@@ -43,7 +43,7 @@ export const quests: Quest[] = [
         { id: 'again', pick: '什麼都不綁，跟他約好再走一趟', to: null, say: [{ mood: 2, text: ['再走一趟啊。那下次你走右邊，右邊我還沒背。', '蔥拔兩根去。自己種的，不用跟我客氣。'] }], after: [{ k: 'bond', who: 'person:n178', n: 3 }, { k: 'give', item: 'thing:onion', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 6 }] },
   // 從這裡開始，紙上寫的跟真正的事會差得比較遠
-  { id: 'gate.two-counts', kind: 'quest', name: '兩個數字', who: 'person:azhen', from: '阿榛的登記簿上，出去的比回來的多一個。那天他在門邊睡著了，漏記了一個出去找人的朋友。', links: ['place:town.tablet', 'letter:city.margin-note'],
+  { id: 'gate.two-counts', kind: 'quest', name: '兩個數字', who: 'person:azhen', from: '阿榛的登記簿上，出去的比回來的多一個。那天他在門邊睡著了，漏記了一個出去找人的朋友。', links: ['quest:gate.standing-in-line', 'place:town.tablet', 'letter:city.margin-note'],
     ask: ['登記簿的兩個數字對不起來。', '幫我問問那天在門口的人。只是對數字，不用多問。'], why: '他怕是自己那天打瞌睡，漏了一個沒回來的人。', turn: '多出來的那個人，是去替他找另一個人的。', snag: 'shame', plight: 'guilty', board: 'place:town.board', drop: '沒關係，我再數一次。',
     beats: [
       { id: 'count', do: 'look', at: 'place:town.tablet', hint: '阿榛說先到石碑旁邊，照簿子把名字對一遍。', say: [{ who: 'me', text: ['三十六個名字，最後一格是磨掉的。', '簿子上這一天，出去七個，回來六個。'] }], next: 'ask' },
@@ -95,7 +95,7 @@ export const quests: Quest[] = [
         { id: 'tell', pick: '告訴他，有個孩子用了他的字', to: null, say: [{ mood: 7, text: ['叫什麼？櫟安？', '哼。那面牆的灰縫，我下午去重勾一遍。', '不收錢。你別跟來。'] }], after: [{ k: 'place', nook: 'nook:city.stove-stone', state: 'swept' }, { k: 'bond', who: 'person:west.ropewright', n: 3 }] },
         { id: 'bring', pick: '什麼都不說，帶櫟安來看他砌牆', to: null, say: [{ mood: 6, text: ['小鬼，手別放那裡。放這裡。', '摸得到涼的那一面？嗯。那一面朝北。', '再摸一塊。今天剛好缺人遞石頭。'] }], after: [{ k: 'bond', who: 'person:n112', n: 3 }, { k: 'give', item: 'gear:wear.mason-mitts', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 8 }] },
-  { id: 'gate.voice-in-fog', kind: 'quest', name: '先別應', who: 'person:n474', from: '霧天，草原門外的老根會把前一天有人喊過的話再放一次。木頭記得聲音，不記得是誰喊的。棉川上次聽見有人求救，應了一聲，真正迷路的人循著他的聲音走反了，在外面多待了一夜。', links: ['legend:a.mirror-hand', 'legend:a.knock-back', 'rumor:wild.fog-voice'], when: { weather: ['fog'] },
+  { id: 'gate.voice-in-fog', kind: 'quest', name: '先別應', who: 'person:n474', from: '霧天，草原門外的老根會把前一天有人喊過的話再放一次。木頭記得聲音，不記得是誰喊的。棉川上次聽見有人求救，應了一聲，真正迷路的人循著他的聲音走反了，在外面多待了一夜。', links: ['quest:gate.slipped-spear', 'quest:plaza.borrowed-story', 'legend:a.mirror-hand', 'legend:a.knock-back', 'rumor:wild.fog-voice'], when: { weather: ['fog'] },
     ask: ['霧這麼重，陪我站一班好不好？我有帶餅。', '等一下門外要是有人喊你，先別應。', '上次我應了，害一個人多走了一整晚。'], why: '他分不出哪一聲是現在的，哪一聲是昨天的，又不敢跟隊長說。', turn: '霧裡喊你名字的，是你自己昨天的聲音。', snag: 'weather', plight: 'afraid', drop: '好，那你回去把門關好。餅拿著。',
     beats: [
       { id: 'stand', do: 'guard', at: 'place:town.meadowgate', n: 15, when: { weather: ['fog'] }, hint: '起霧的時候，到草原門陪棉川站一班。', say: [{ who: 'me', text: ['霧貼到鼻尖。門燈只照得到自己的手。'] }, { mood: 1, text: ['餅掰一半給你。聽，來了。'] }], next: 'hear' },
@@ -105,7 +105,7 @@ export const quests: Quest[] = [
       { id: 'raise', do: 'try', how: 'raise', at: 'place:town.meadowgate', hint: '把手舉高，讓燈離開霧最濃的那一層。', say: [{ who: 'person:n363', mood: 5, text: ['燈！我看到燈了！', '有個聲音一直叫我往回走。我差一點就聽他的了。'] }], after: [{ k: 'bond', who: 'person:n363', n: 2 }, { k: 'talk', rumor: 'rumor:wild.fog-voice' }], next: null },
       { id: 'knock', do: 'try', how: 'knock', at: 'place:town.meadowgate', hint: '敲兩下，停一下，再兩下。', say: [{ who: 'me', text: ['外面停了一下，然後越敲越快，直直往門口來。', '先走出霧的是一隻缺了半邊耳朵的狼。牠看看燈，坐下了。', '送貨員抓著牠的鬃毛跟在後面，還閉著眼睛。'] }], after: [{ k: 'bond', who: 'person:n474', n: 2 }, { k: 'talk', rumor: 'rumor:wild.one-ear' }], next: null },
     ], after: [{ k: 'pay', n: 12 }, { k: 'give', item: 'thing:ration', n: 1 }] },
-  { id: 'gate.slipped-spear', kind: 'quest', name: '矛又飛了', who: 'person:n229', from: '規定每五天上一次油，柚安覺得天天上比較勤快，矛桿滑得像魚。這是他這一紋第三次把矛甩出去，前兩次他都說是借給人了。', links: ['thing:tool.blade-oil', 'person:n16', 'place:town.meadowgate'],
+  { id: 'gate.slipped-spear', kind: 'quest', name: '矛又飛了', who: 'person:n229', from: '規定每五天上一次油，柚安覺得天天上比較勤快，矛桿滑得像魚。這是他這一紋第三次把矛甩出去，前兩次他都說是借給人了。', links: ['quest:gate.voice-in-fog', 'thing:tool.blade-oil', 'person:n16', 'place:town.meadowgate'],
     ask: ['看什麼看，沒看過守衛空手？', '我的矛插在外面，膝蓋拱那邊。你出去，拔起來，拿回來。', '不准喊，不准笑，不准跟棉川說。'], why: '隊長說再丟一次，就讓他回去守糧倉，守一紋。', turn: '圍著矛的狼沒有要攔人，牠們在舔矛桿上的灰麥油。', snag: 'beast', plight: 'stubborn', drop: '行，我自己去。你幫我站這裡，手握成這樣，像拿著矛。',
     beats: [
       { id: 'knee', do: 'go', at: 'place:knee', hint: '出草原門往東北，矛插在膝蓋拱附近。', say: [{ who: 'me', text: ['矛桿亮得滴油。兩隻狼圍著它，一隻扶著，一隻在舔。'] }], next: 'how' },
@@ -116,7 +116,7 @@ export const quests: Quest[] = [
       { id: 'pull', do: 'search', at: 'place:knee', hint: '把矛拔起來。', say: [{ who: 'me', text: ['矛拔出來了。下一刻，它又從你手裡飛出去五步遠。', '你現在比較懂柚安了。'] }], next: 'back' },
       { id: 'back', do: 'talk', at: 'person:n229', hint: '用衣角包著矛，帶回去給柚安。', say: [{ mood: 6, text: ['有人看到嗎？狼？狼不算人。', '五天一次？誰規定的？那我前面上的都算什麼？', '剩半罐你拿走，省得我手癢。'] }], next: null },
     ], after: [{ k: 'pay', n: 15 }, { k: 'give', item: 'thing:tool.blade-oil', n: 1 }, { k: 'bond', who: 'person:n229', n: 1 }] },
-  { id: 'gate.hat-knot', kind: 'quest', name: '帽帶的結', who: 'person:zhudan', from: '風把草帽吹進密林的林井，帽子順著底下的水走，有時候從高地那口井浮上來。高井旁的石匠撈到就換條帶子，託進城的人帶回。沒有一個經手的人知道帽子走的是哪一條路。', links: ['legend:b.well-hat', 'place:wellB', 'quest:gate.worn-rope'],
+  { id: 'gate.hat-knot', kind: 'quest', name: '帽帶的結', who: 'person:zhudan', from: '風把草帽吹進密林的林井，帽子順著底下的水走，有時候從高地那口井浮上來。高井旁的石匠撈到就換條帶子，託進城的人帶回。沒有一個經手的人知道帽子走的是哪一條路。', links: ['quest:plaza.egg-cart', 'quest:lamp.no-address', 'legend:b.well-hat', 'place:wellB', 'quest:gate.worn-rope'],
     ask: ['那頂草帽找到了！找到三次了！', '風收走，隔天又掛在我推車上。乾的，帽帶還打了別人的結。', '我一天六箱貨，沒空抓。你去看它到底飛去哪裡。'], why: '他怕還帽子的人哪天會來收錢，他一次都沒有道過謝。', turn: '帽子安穩地放在一口沒人用的井邊，他打的結被解開，疊得整整齊齊。', snag: 'distance', plight: 'curious', drop: '好吧，我再送出去一次，看它第四次認不認得路。',
     beats: [
       { id: 'tie', do: 'mend', at: 'person:zhudan', what: 'thing:ribbon', hint: '買一條青綠緞帶，綁在竹擔的帽子上，打一個你認得的結。', say: [{ mood: 2, text: ['這結好醜！醜才好，全城不會有第二個。', '來，掛車把上。下一陣風就歸它了。'] }], next: 'wind' },
@@ -126,7 +126,7 @@ export const quests: Quest[] = [
         { id: 'return', pick: '把帽子還他，在裡面塞一塊灰麥餅再飛', to: 'pack' }, { id: 'keep', pick: '帽子先留在你這裡，你想弄清楚', to: null, say: [{ mood: 1, text: ['拿去拿去！我少一頂帽子，多一箱空位。', '不過你晚上睡覺，它要是自己轉向西邊，你別叫。'] }], after: [{ k: 'bond', who: 'person:zhudan', n: 1 }] } ] },
       { id: 'pack', do: 'give', at: 'person:zhudan', what: 'thing:keep.wet-hat', hint: '把帽子交給竹擔，餅由他出。', say: [{ mood: 2, text: ['包餅給它帶，當它去上工喔！', '也對。人家替我綁了三次帶子，連個餅都沒吃到。'] }], after: [{ k: 'bond', who: 'person:zhudan', n: 3 }, { k: 'talk', rumor: 'rumor:city.hat-post' }], next: null },
     ], after: [{ k: 'pay', n: 16 }] },
-  { id: 'gate.stay-awake', kind: 'quest', name: '今晚別讓我睡著', who: 'person:muchuan', from: '三十六人出發那天，走在最後的人在根門外回頭看了一眼。大家說他捨不得城，木川知道他看的是自己手上那杯酒。木川答應替他留著。四十六紋來，那杯酒每晚都被木川喝掉，才不用看它一直滿著。', links: ['legend:a.last-slot', 'quest:gate.warm-seat', 'recipe:cook.bell-tea'],
+  { id: 'gate.stay-awake', kind: 'quest', name: '今晚別讓我睡著', who: 'person:muchuan', from: '三十六人出發那天，走在最後的人在根門外回頭看了一眼。大家說他捨不得城，木川知道他看的是自己手上那杯酒。木川答應替他留著。四十六紋來，那杯酒每晚都被木川喝掉，才不用看它一直滿著。', links: ['quest:plaza.quarter-late', 'legend:a.last-slot', 'quest:gate.warm-seat', 'recipe:cook.bell-tea'],
     ask: ['明天初流，我要去根門站一下。', '每一紋都說要去。每一紋都睡過頭。', '今晚你坐我旁邊。'], why: '那天是他們出發的日子。他怕自己到了那裡，會想起答應過什麼。', turn: '他從來沒有睡過頭。他趴在桌上，眼睛一整夜都是開的。', snag: 'lie', plight: 'guilty', drop: '嗯。那就下一紋。',
     beats: [
       { id: 'brew', do: 'make', what: 'thing:food.bell-tea', hint: '楓錘會泡一種喝了不會睡著的鈴穗茶。跟他學，泡一杯。', say: [{ who: 'person:n17', mood: 1, text: ['給木川的？那多放一撮，他喝什麼都像在喝水。'] }], next: 'cup' },
