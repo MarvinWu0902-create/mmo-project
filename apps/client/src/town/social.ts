@@ -29,7 +29,7 @@ export class Social {
   save(): void { try { localStorage.setItem(KEY, JSON.stringify(this.manners.save())); } catch { /* 無法儲存時只保留到離開 */ } }
 
   step(dt: number): void {
-    this.manners.step(dt); for (const w of this.manners.said.splice(0)) this.speak(w);
+    this.manners.step(dt); this.manners.said.splice(0).forEach((w, i) => { if (i && w.kind === 'ward') setTimeout(() => this.speak(w), 2200); else this.speak(w); }); // 守衛等當事人說完才開口
     const g = this.guest; if (!g) return; g.t += dt; const p = this.h.town.player.pos, busy = this.h.talking() === g.r.id;
     if (!busy && (g.t > 1.4 || Math.hypot(p[0] - g.r.pos[0], p[2] - g.r.pos[2]) > 3.6)) this.shut(); else if (busy) g.t = 0;
   }
