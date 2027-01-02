@@ -11,6 +11,8 @@ export interface Street extends World { /** 板子上今天貼著哪幾張。 */
 export class Counter extends Local {
   private cut: { from: daily.View; key: string; view: daily.View } | null = null;
   constructor(private readonly street: Street, book: daily.Book) { super(street, undefined, undefined, book); }
+  /** 這句話、這個選項現在成不成立。 */
+  meets(need: readonly daily.Need[] | undefined): boolean { return !need?.length || daily.meets(this['s'], 'me', need, this['c']); }
   override view(): daily.View {
     const v = super.view(), on = v.open.filter((q) => !q.board || this.street.posted(q.ref)), key = on.map((q) => q.ref).join(); if (this.cut?.from === v && this.cut.key === key) return this.cut.view;
     this.cut = { from: v, key, view: on.length === v.open.length ? v : { ...v, open: on } }; return this.cut.view;

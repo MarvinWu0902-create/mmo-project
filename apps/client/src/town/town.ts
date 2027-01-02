@@ -6,6 +6,7 @@ import type { Controls } from '../game/controls.ts';
 import type { Grasp, Hero } from '../game/hero.ts';
 import type { Knees } from '../game/knees.ts';
 import { fill, keyName, type Settings } from '../game/settings.ts';
+import { Nearby } from '../net/choose.ts';
 import { air, dress, setMood } from '../look.ts';
 import type { Sound } from '../sound.ts';
 import type { Stage } from '../stage.ts';
@@ -201,14 +202,26 @@ export class TownView {
     const offer = (id: string, label: string, go: () => void): void => { this.offer = { id, t: 9, label, go }; };
     this.doings = new Doings({ purse: this.purse, clock: () => ({ day: t.day, hour: t.hour, weather: t.weather }), at: () => t.player.pos, where: (k) => this.where(k), front: () => this.front(0, -0.25, 1.3), ground: (x, z) => t.ground.height(x, z, this.now.y + 1), note: (q) => this.ui.note(q), page: (a, b) => this.ui.page(a, b), sheet, open: (a, b) => this.ui.open?.(a, b) ?? false, speak, near, tap: hand, chime: () => this.chime('glass', 7, 0.8, this.eye), offer });
     this.nooks = new NookView(this.root, this.city, this.purse, { lines: (l) => l.forEach((q, i) => this.ui.note(q, i ? 1 : 0)), page: (a, b) => this.ui.page(a, b), tap: hand, no: (q) => this.ui.note(q, 0) }, this.low); this.nooks.hour = () => t.hour; this.nooks.sky = () => t.weather; this.nooks.things = () => Object.entries(this.props).flatMap(([k, o]) => (k.startsWith('held-') || k === 'log' || k === 'lid' ? [] : [o])); this.nooks.lay(this.port.book);
-    this.crew = new FellowView(t, { port: this.port, who: this.who, camera: this.stage.camera, quiet: () => this.root.visible && !this.prowl.armed && !this.down, bubble, voice: (r) => this.voice(r.id, r.pos, 0.9), note: (q) => this.ui.note(q), sheet, wave: (id) => this.crowd.wave(id), low: this.low, busy: () => this.chat?.id ?? null, saying: () => this.remark?.id ?? null });
-    this.rite = new Rite({ town: t, city: this.city, root: this.root, port: this.port, who: this.who, pinned: () => this.doings.pinned(), torn: () => this.doings.torn(), name: (id) => this.nameOf(id), note: (q, w) => this.ui.note(q, w), page: (a, b) => this.ui.page(a, b), bubble, voice: (q, g) => this.voice(q.id, q.pos, g ?? 0.8), wave: (id) => this.crowd.wave(id), hear: (n, g, p, k) => this.hear(n, g, p, k), once: (k) => this.outing.once(k), train: (n) => this.outing.train('sword', n), motion: (m) => this.start(m), front: (x, y, z) => this.front(x, y, z), aim: () => this.stage.camera.quaternion, tap: (at, run) => hand(at, false, run), speak, mates: () => this.crew.company.mates.map((m) => m.id), low: this.low });
+    this.crew = new FellowView(t, { port: this.port, who: this.who, camera: this.stage.camera, quiet: () => this.root.visible && !this.prowl.armed && !this.down, bubble, voice: (r) => this.voice(r.id, r.pos, 0.9), note: (q) => this.ui.note(q), sheet, wave: (id) => this.crowd.wave(id), low: this.low, busy: () => this.chat?.id ?? null, saying: () => this.remark?.id ?? null, prowl: this.prowl, scene: this.stage.scene, body: (id) => this.crowd.get(id)?.root ?? null });
+    this.rite = new Rite({ town: t, city: this.city, root: this.root, port: this.port, who: this.who, pinned: () => this.doings.pinned(), torn: () => this.doings.torn(), name: (id) => this.nameOf(id), note: (q, w) => this.ui.note(q, w), page: (a, b) => this.ui.page(a, b), bubble, voice: (q, g) => this.voice(q.id, q.pos, g ?? 0.8), wave: (id) => this.crowd.wave(id), hear: (n, g, p, k) => this.hear(n, g, p, k), once: (k) => this.outing.once(k), train: (n) => this.outing.train('sword', n), motion: (m) => this.start(m), front: (x, y, z) => this.front(x, y, z), aim: () => this.stage.camera.quaternion, tap: (at, run) => hand(at, false, run), speak, mates: () => this.crew.company.mates.map((m) => m.id), low: this.low, trying: () => this.prowl.trying, borrow: (g) => this.prowl.tryOut({ windup: 0, recover: 0, reach: 0, ruin: 1, ...g.feel }, g.quirk ? [g.quirk] : []) });
+    const dress9 = () => { const w = this.port.view(); this.prowl.wear(w.feel, w.quirks); }; dress9(); this.port.on((f) => { if (f.k === 'wear' || f.k === 'frayed') dress9(); if (f.k === 'ate') { const p = this.prowl.arena.player; p.hp = Math.min(100, p.hp + f.heal); } });
     this.pieces.push(this.nooks, this.crew, this.rite);
   }
   /** 帳房問「它在哪裡」：居民、登環者、小東西、可採的那一株。 */
   private where(k: string): V3 | null { if (k.startsWith('nook:') || k.startsWith('thing:')) return this.nooks?.where(k, this.town.player.pos) ?? null; const r = this.town.residents.find((q) => q.id === k); return r && !r.away ? r.pos : null; }
   /** 給介面：身邊的店、工作檯、布告欄，以及同行的人。 */
-  near9(): { shop?: daily.Ref; board?: daily.Ref } | null { const r = this.town.room; if (r?.keeper || r?.id === 'inn') return { shop: `place:${r.id}` }; if (Math.hypot(this.now.x + 8.2, this.now.z - 6.3) < 4.5) return { board: 'place:town.board' }; return Math.hypot(this.now.x - 75, this.now.z - 29) < 17 ? { shop: 'place:town.stalls' } : null; }
+  beside(): { shop?: daily.Ref; board?: daily.Ref } | null { const r = this.town.room; if (r?.keeper || r?.id === 'inn') return { shop: `place:${r.id}` }; if (Math.hypot(this.now.x + 8.2, this.now.z - 6.3) < 4.5) return { board: 'place:town.board' }; return Math.hypot(this.now.x - 75, this.now.z - 29) < 17 ? { shop: 'place:town.stalls' } : null; }
+
+  /** 坐下來歇一會兒：旁邊有空位才行。 */
+  rest(): boolean { const t = this.town; if (this.motion || this.chat || this.prowl.armed) return false; if (t.player.seat !== null) { t.sit(null); return true; } let best = 2.2, at = -1; t.seats.forEach((s, i) => { const d = Math.hypot(s.pos[0] - this.now.x, s.pos[2] - this.now.z); if (!s.by && d < best && Math.abs(s.pos[1] - s.h - this.now.y) < 1) { best = d; at = i; } }); if (at < 0) return false; t.sit(at); this.mark('sit'); this.input.yaw = (t.seats[at]!.yaw * Math.PI) / 180 + Math.PI; return true; }
+  /** 你說了一句話：附近的人可能會接話。回傳是誰、說什麼。 */
+  answer(said: string): { who: string; text: string } | null {
+    const r = this.town.residents.filter((q) => !q.away && q.act !== 'sleep' && !q.mate && Math.hypot(q.pos[0] - this.now.x, q.pos[2] - this.now.z) < 6 && !this.town.walled(q.pos, this.town.player.pos)).sort((a, b) => Math.hypot(a.pos[0] - this.now.x, a.pos[2] - this.now.z) - Math.hypot(b.pos[0] - this.now.x, b.pos[2] - this.now.z))[0]; if (!r || this.chat) return null;
+    const c = this.who.get(r.id), text = this.crew.ref(r.id) ? this.crew.chat(r.id) : c ? converse(c, { ...this.scene(c), act: r.act, today: null, memory: null }, said.length + Number(r.id.slice(1))).text[0]! : '……嗯？你跟我說話嗎？'; r.talking = 1.2; this.voice(r.id, r.pos); this.remark = { id: r.id, text, t: 2.6 + text.length * 0.09 }; return { who: this.nameOf(r.id), text };
+  }
+  /** 滾輪：眼前有好幾件事可以做時，換下一件。 */
+  cycle(dir: number): void { this.skip += dir > 0 ? 1 : -1; this.skipAt.copy(this.now); }
+  private skip = 0; private readonly skipAt = v();
 
   private plant(src: THREE.Object3D, low: boolean): void {
     const groups = new Map<string, TownMap['plants']>();
@@ -230,6 +243,9 @@ export class TownView {
     });
   }
 
+  /** 別的登環者；單機時什麼都不做。 */
+  readonly nearby = new Nearby();
+  private meet(): void { this.nearby.begin(() => ({ town: this.town, people: this.folk, camera: this.stage.camera, input: this.input, at: this.at, taken: () => Object.values(this.set.keys), emote: () => this.set.keys.emote, state: () => (this.down ? 'down' : this.prowl.armed ? 'sword' : null), guests: (q) => { this.crowd.guests = q; }, busy: () => this.busy, note: (q) => this.ui.note(q, 0), sheet: (a, b) => this.ui.sheet(a, b), hand: (time, move) => this.start({ time, free: true, move }) })); }
   /** 各自會動的部分；要加新的，放進這個清單就好。 */
   readonly pieces: Part[] = []; hollows!: HollowView;
   private part(dt: number): void { const s: Moment = { town: this.town, eye: this.eye, at: this.now, yaw: this.input.yaw, night: this.air.night, open: this.air.open, sound: this.sound, hear: (n, g, p, r) => this.hear(n, g, p, r), note: (q) => this.ui.note(q), once: (d) => this.outing.once(d), did: (d) => this.outing.deeds.has(d) }; for (const p of this.pieces) p.update(dt, s); }
@@ -239,7 +255,7 @@ export class TownView {
   private spot(id: string): Spot { return this.map.spots.find((s) => s.id === id)!; }
   /** 走進街角。第一次來的人站在看得到街道與遠方的地方；有存檔就從上次離開的樣子接下去。回傳要說的地名與話。 */
   begin(): { call: string; note: string } {
-    const p = this.town.player, from = this.from, back = this.visited; this.visited = true; this.from = null; void this.ambience();
+    const p = this.town.player, from = this.from, back = this.visited; this.visited = true; this.from = null; void this.ambience(); this.meet();
     if (!from && !back && !this.done.size) { const w = this.rite.wake(); this.place(w.pos, w.yaw, w.pitch); return { call: '根前城　餘燈樓上', note: this.input.touch ? '慢慢走就好。靠近東西，會出現可以做的事。' : '慢慢走就好。看著東西，會出現可以做的事。' }; }
     if (!from && !back) this.place([...FIRST.pos], FIRST.yaw, FIRST.pitch);
     this.now.set(...p.pos); this.prev.copy(this.now); this.eyeY = this.now.y + EYE; if (from) this.greet = '';
@@ -262,7 +278,7 @@ export class TownView {
     if (!this.down && !this.prowl.foes && steady(this.town)) this.haven = { pos: [...this.town.player.pos], yaw: this.input.yaw };
     this.store();
   }
-  show(on: boolean): void { this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { for (const b of this.bubbles) b.hidden = true; air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
+  show(on: boolean): void { this.nearby.show(on); this.root.visible = on; this.stage.renderer.shadowMap.autoUpdate = !on; if (!on) { for (const b of this.bubbles) b.hidden = true; air.wet.value = 0; air.roomA.value.set(1, 1, 1); air.roomB.value.set(-1, -1, -1); } }
 
   private async ambience(): Promise<void> {
     if (this.loops.wind) return;
@@ -310,7 +326,7 @@ export class TownView {
       if (!far) who.update(g, r, this.eye, w > 0 ? 1 : 0);
     }
     for (const q of this.torches) { if (!q.id) continue; const r = this.resident(q.id), on = r.act === 'lantern' || r.task?.act === 'lantern'; q.at.set(r.pos[0], on && !r.away ? r.pos[1] + 1.6 : -99, r.pos[2]); }
-    this.crowd.update(g, t, this.eye, this.input.yaw);
+    this.nearby.update(dt, live); this.crowd.update(g, t, this.eye, this.input.yaw);
     this.fauna.update(g, t, this.eye, (n, k, p, rate) => this.hear(n, k, p, rate));
     this.monuments.update(g, t, this.eye); this.festival.update(g, t, this.eye);
     this.bustle(g); this.mend(g); this.overhear(g); this.gazette(g); this.lawn.update(this.at, this.eye);
@@ -606,15 +622,16 @@ export class TownView {
     this.target = null;
     if (live && !this.motion && !this.chat) {
       const f = this.stage.camera.getWorldDirection(v()), d = v();
-      let best = 1;
+      const near: { q: Target; score: number }[] = []; if (this.skipAt.distanceTo(this.now) > 0.8) this.skip = 0;
       for (const q of this.targets()) {
         d.copy(q.pos).sub(this.eye);
         const len = d.length();
         if (len > q.range || this.town.walled([this.eye.x, this.now.y + 0.6, this.eye.z], [q.pos.x, Math.max(q.pos.y, this.now.y + 0.6), q.pos.z]) && q.use !== 'door' && q.use !== 'knock') continue;
         const off = Math.acos(THREE.MathUtils.clamp(d.dot(f) / len, -1, 1)), cone = (q.use === 'notice' ? 0.5 : 0.3) + 0.16 / Math.max(len, 0.5);
         const score = off / cone + len * 0.06 + (q.use === 'sit' ? 0.12 : q.use === 'shop' || q.use === 'notice' ? -0.1 : q.id.startsWith('beat:') || q.id.startsWith('letter:') ? 0.2 : 0);
-        if (off < cone && score < best) { best = score; this.target = q; }
+        if (off < cone && score < 1) near.push({ q, score });
       }
+      if (near.length) { near.sort((a, b) => a.score - b.score); this.target = near[((this.skip % near.length) + near.length) % near.length]!.q; }
     }
     this.ui.prompt(this.chat ? (this.chat.line < this.chat.talk.text.length - 1 ? '繼續' : '結束') : (this.offer && this.target?.id === this.offer.id ? null : this.target?.label) ?? (this.offer ? this.offer.label : this.town.player.seat !== null && !this.motion ? '站起來' : ''));
   }
@@ -690,7 +707,7 @@ export class TownView {
     for (const q of e) if (q.type === 'boss') this.giant(q.word!, v(...q.at!)); else if (q.id === w.warden.id) { if (q.type === 'hit') this.wardenview.flash = 1; else if (q.type === 'parry') setTimeout(() => this.ui.note(WARDEN_SAY.broken), 500); }
     for (const q of e) { const n = q.type === 'hit' ? 1 : q.type === 'parry' ? 3 : q.type === 'evade' ? 2 : q.type === 'kill' ? 3 : 0; if (n) this.outing.train('sword', n); }
     if (this.prowl.armed) this.duel.step(e); else if (e.length) this.duel.hear(e);
-    this.duel.sync(w.packs.flatMap((k) => (Math.hypot(k.x - this.now.x, k.z - this.now.z) < 150 ? k.wolves : [])));
+    this.crew.hear(e); this.duel.sync(w.packs.flatMap((k) => (Math.hypot(k.x - this.now.x, k.z - this.now.z) < 150 ? k.wolves : [])));
     if (this.drop && this.drop.o.position.distanceTo(this.now) < 1.6 && !this.down) { const back = this.port.view().held; this.port.tell({ id: this.purse.odd('back'), k: 'back', ref: 'place:town.corner' }); this.hear('coin', 1, this.eye); this.ui.note(back ? `撿回 ${back} 枚銅葉。` : '袋子是空的，底下破了一個洞。'); this.root.remove(this.drop.o); this.drop = null; this.store(); }
     const sore = !w.armed && t.outside && w.arena.player.hp < 99; if (sore !== this.sore) { this.sore = sore; document.body.classList.toggle('sore', sore); }
     this.now.set(...t.player.pos);

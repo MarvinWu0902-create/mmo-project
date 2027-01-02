@@ -697,6 +697,35 @@ def lands():
     save('shell', add(struck(.35, 1750, [1, 1.62, 2.44], .03), rustle(.25, 2600, 9000, 8), .02, .6), .42)
 
 
+def arts():
+    """四招新劍技與換手的聲音：閉著眼睛也分得出是哪一招。"""
+    buf = lambda d: np.zeros(int(d * SR))
+    boom = lambda f, d, k: np.sin(math.tau * np.cumsum(f * (1 + 1.2 * np.exp(-T(d) * 26))) / SR) * np.exp(-T(d) * k)
+    bell = lambda f, d, k: struck(d, f, [1, 2.01, 3.02, 4.2], k, .6)
+    # 逐風：腳一蹬、風聲一路往上衝，最後一聲清亮
+    x = add(add(buf(.95), boom(66, .2, 20), 0, .9), whoosh(.46, 240, 5200, .8, .75), .02, 1.3)
+    save('skill-3', add(add(x, whoosh(.24, 1800, 8200, .5), .36, .8), bell(1480, .5, .16), .4, .25))
+    # 三葉：乾而短的一劍，像撕開一片葉子；連出三次就是三拍
+    x = add(add(buf(.42), whoosh(.24, 1100, 5200, .5, .5), .04, 1.2), band(noise(.07), 2600, 9000) * env(.07, .002, .02), .1, .7)
+    save('skill-4', add(x, struck(.28, 1860, [1, 1.5, 2.6], .05, .6), .12, .22))
+    # 回枝：先是往回收的一口氣，靜一下，再一聲紮實的直刺
+    pull = whoosh(.3, 420, 2200, .8, .3)[::-1]
+    x = add(add(buf(1.), pull, 0, .7), whoosh(.16, 1500, 6800, .4), .4, 1.3)
+    save('skill-5', add(add(x, boom(92, .18, 22), .44, .9), struck(.3, 620, METAL, .06, .7), .45, .35))
+    # 伏草：低低貼著地的一大片草聲
+    t = T(.5)
+    x = add(buf(.85), band(noise(.5), 900, 6400) * np.sin(math.pi * t / .5) ** 1.5 * (.6 + .4 * np.sin(math.tau * 27 * t)), .1, .9)
+    save('skill-6', add(add(x, whoosh(.34, 150, 900, .9, .5), .1, 1.4), boom(58, .2, 16), .04, .7))
+    # 換手：同一組兩個音。窗口打開只有第一個音；喊你是兩個音往上；接到了是兩個音一起響
+    a, b = bell(784, .9, .22), bell(1175, 1.1, .28)
+    save('swap-open', add(buf(.6), bell(784, .5, .12), 0, 1.), .3)
+    save('swap-call', add(add(add(buf(1.5), a, 0, 1.), b, .17, 1.1), b, .5, .45), .5)
+    save('swap-take', add(add(add(buf(1.4), a, 0, .9), b, .01, 1.), boom(98, .24, 15), 0, .6), .5)
+    # 敲劍引狼：兩下金屬
+    hit = struck(.3, 540, METAL, .07, .75)
+    save('taunt', add(add(buf(.6), hit, 0, 1.), hit, .16, .9), .45)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     buf = lambda d: np.zeros(int(d * SR))
@@ -725,10 +754,11 @@ def main():
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     feel()
+    arts()
     for p in sorted(OUT.glob('*.mp3')):
         print(p.name, p.stat().st_size // 1024, 'KB')
 
 
 if __name__ == '__main__':
     import sys
-    {'town': town, 'wild': wild, 'score': score, 'feel': feel, 'lands': lands}.get(''.join(sys.argv[1:]), main)()
+    {'town': town, 'wild': wild, 'score': score, 'feel': feel, 'lands': lands, 'arts': arts}.get(''.join(sys.argv[1:]), main)()

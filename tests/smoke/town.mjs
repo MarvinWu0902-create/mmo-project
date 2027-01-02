@@ -164,7 +164,7 @@ try {
   assert.ok(info.triangles < 2000000 && info.calls < 650, `負擔過重：${JSON.stringify(info)}`);
   await pc.evaluate("document.getElementById('stop').click()");
   await pc.getByRole('button', { name: '回主選單' }).dispatchEvent('click');
-  await pc.getByRole('button', { name: '先去練習場' }).dispatchEvent('click');
+  await pc.getByRole('button', { name: '練習', exact: true }).dispatchEvent('click'); await pc.getByRole('button', { name: '先去練習場' }).dispatchEvent('click');
   await pc.waitForFunction("game.phase === 'play' && document.body.classList.contains('town') === false");
   await pc.close();
 

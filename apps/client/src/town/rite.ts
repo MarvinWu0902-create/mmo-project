@@ -12,7 +12,7 @@ export interface Move { r?: THREE.Vector3; l?: THREE.Vector3; curl?: number; lcu
 export interface Usher {
   town: Town; city: City; root: THREE.Object3D; port: Counter; who: ReadonlyMap<string, Citizen>; /** 板子上現在貼著的。 */ pinned(): daily.Ref[]; torn(): { id: string; at: number }[]; name(id: string): string;
   note(t: string, weight?: 0 | 1 | 2 | 3): void; page(title: string, text: string[]): void; bubble(id: string, text: string): void; voice(r: Resident, g?: number): void; wave(id: string): void; hear(n: string, g: number, p: THREE.Vector3, rate?: number): void; once(k: string): boolean; train(n: number): void;
-  /** 動手：time 秒內雙手照 move 走；item 跟著手。 */ motion(m: { time: number; item?: THREE.Object3D; move(t: number): Move; cues: { at: number; run(): void }[]; done?: () => void }): void; front(x: number, y: number, z: number): THREE.Vector3; aim(): THREE.Quaternion; tap(at: THREE.Vector3, run: () => void): void; speak(id: string, mood: number, text: string[], done?: () => void): boolean; mates(): string[]; low: boolean;
+  /** 動手：time 秒內雙手照 move 走；item 跟著手。 */ motion(m: { time: number; item?: THREE.Object3D; move(t: number): Move; cues: { at: number; run(): void }[]; done?: () => void }): void; front(x: number, y: number, z: number): THREE.Vector3; aim(): THREE.Quaternion; tap(at: THREE.Vector3, run: () => void): void; speak(id: string, mood: number, text: string[], done?: () => void): boolean; mates(): string[]; low: boolean; /** 借一把劍在店裡揮。 */ borrow(g: daily.Gear): boolean; trying(): boolean;
 }
 const COLS = [-0.52, -0.18, 0.16, 0.5], ROWS = [1.64, 1.37, 1.1], PAPER = ['#f4ead0', '#eadab0', '#f8f0de', '#e6cfa2', '#efe2cc'];
 const sky = (o: number): string => (o < 5 ? '凝' : o < 9.5 ? '初流' : o < 16 ? '滿流' : o < 19.8 ? '緩流' : '凝');
@@ -59,13 +59,12 @@ export class Rite implements Part {
     const own = book.all('gear').filter((g) => g.slot === 'blade' && (g.sold ?? []).some((s) => s === 'smithy' || s === room.id)).sort((x, y) => x.price - y.price), all = [...own, ...book.all('gear').filter((g) => g.slot === 'blade' && g.sold?.length && !own.includes(g)).sort((x, y) => x.price - y.price)].slice(0, 9).sort((x, y) => x.price - y.price);
     all.forEach((g, i) => { const top = i === all.length - 1 && i > 3, col = (i % 4) - 1.5, home = v(top ? 0 : col * 0.36, top ? 2.14 : 1.66 - Math.floor(i / 4) * 0.62, 0.24).applyQuaternion(q).add(v(w.x, w.y, w.z)), o = forged(g.look); o.position.copy(home); const lie = q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, top ? Math.PI / 2 : Math.PI))); o.quaternion.copy(lie); this.h.root.add(o); this.rack.push({ o, ref: `gear:${g.id}`, home, q: lie }); });
   }
-  /** 拿下來揮三下：重的慢、長的掃得寬、輕的收得快。 */
+  /** 拿下來，真的揮得動：手感由戰鬥規則照這一把算。收劍就掛回去。 */
   private trySwing(k: (typeof this.rack)[number]): void {
-    const g = this.h.port.book.get(k.ref as `gear:${string}`)!, f = g.feel, slow = 1 + f.weight * 0.16 + (f.windup ?? 0) * 3, rest = 0.42 + (f.recover ?? 0) * 1.6 + f.weight * 0.05, beat = 0.5 * slow + rest, time = 0.7 + beat * 3, wide = 0.34 + (f.reach ?? 0) * 0.25;
-    const pose = (t: number): { p: THREE.Vector3; roll: number; pitch: number } => { const n = Math.min(2, Math.floor((t - 0.6) / beat)), q = t < 0.6 || t > 0.6 + beat * 3 ? -1 : (t - 0.6) - n * beat, s = n % 2 ? -1 : 1, k9 = q < 0 ? 0 : q < 0.3 * slow ? -THREE.MathUtils.smoothstep(q, 0, 0.3 * slow) : q < 0.5 * slow ? -1 + 2 * THREE.MathUtils.smoothstep(q, 0.3 * slow, 0.5 * slow) : 1 - THREE.MathUtils.smoothstep(q, 0.5 * slow, beat); return { p: this.h.front(0.2 - k9 * wide * s * 0.75, -0.24 + Math.abs(k9) * 0.06 - (k9 > 0 ? 0.08 : 0), 0.5), roll: k9 * 1.15 * s, pitch: 0.45 + k9 * 0.5 }; };
-    this.h.motion({ time, item: k.o, move: (t) => { const a = pose(t), e = THREE.MathUtils.smoothstep(t, 0.15, 0.55) * (1 - THREE.MathUtils.smoothstep(t, time - 0.35, time - 0.05)); k.o.position.lerpVectors(k.home, a.p.clone().add(v(0, 0.24, 0)), e); k.o.quaternion.slerpQuaternions(k.q, this.h.aim().clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-a.pitch, 0, a.roll))), e); return { r: k.home.clone().lerp(a.p, e), curl: 1 }; },
-      cues: [{ at: 0.2, run: () => this.h.hear('hit-metal', 0.5, k.home, 1.7 - f.weight * 0.16) }, ...[0, 1, 2].map((n) => ({ at: 0.6 + beat * n + 0.36 * slow, run: () => this.h.hear('swoop', 0.9, this.h.front(0, 0, 0.6), 1.25 - f.weight * 0.15 - (f.reach ?? 0) * 0.3) })), { at: time - 0.4, run: () => { const has = this.h.port.view().leaf, feel = [f.weight > 1 ? '沉，肩膀先動手才跟得上' : f.weight < 0 ? '輕，還沒想好就揮完了' : '', (f.windup ?? 0) > 0.05 ? '起手要等一下' : (f.windup ?? 0) < -0.01 ? '起手很快' : '', (f.recover ?? 0) < -0.03 ? '收得乾淨' : (f.recover ?? 0) > 0.05 ? '收回來會拖一下' : '', (f.reach ?? 0) > 0.12 ? '搆得到門邊' : (f.reach ?? 0) < -0.12 ? '要貼得很近' : ''].filter(Boolean).join('，') || '跟你慣用的差不多，穩穩的'; this.h.note(`「${g.name}」：${feel}。`); this.h.note(`${g.say}　${g.price} 枚${has < g.price ? `，還差 ${g.price - has}` : ''}。`); } }], done: () => { k.o.position.copy(k.home); k.o.quaternion.copy(k.q); k.o.visible = true; } });
+    const g = this.h.port.book.get(k.ref as `gear:${string}`)!, f = g.feel; if (!this.h.borrow(g)) return; this.h.hear('hit-metal', 0.5, k.home, 1.7 - f.weight * 0.16); k.o.visible = false; this.trying = k;
+    const feel = [f.weight > 1 ? '沉，肩膀先動手才跟得上' : f.weight < 0 ? '輕，還沒想好就揮完了' : '', (f.windup ?? 0) > 0.05 ? '起手要等一下' : (f.windup ?? 0) < -0.01 ? '起手很快' : '', (f.recover ?? 0) < -0.03 ? '收得乾淨' : (f.recover ?? 0) > 0.05 ? '收回來會拖一下' : '', (f.reach ?? 0) > 0.12 ? '搆得到門邊' : (f.reach ?? 0) < -0.12 ? '要貼得很近' : ''].filter(Boolean).join('，') || '跟你慣用的差不多，穩穩的', gap = g.price - this.h.port.view().leaf; this.h.note(`「${g.name}」：${feel}。`, 2); this.h.note(`${g.say}　${g.price} 枚${gap > 0 ? `，還差 ${gap}` : ''}。`);
   }
+  private trying: (typeof this.rack)[number] | null = null;
   // ---- 操練場 ----
   private field(): void {
     const y = this.yard, g = shape((m) => {
@@ -124,7 +123,7 @@ export class Rite implements Part {
     const t = s.town, d = Math.hypot(s.at.x - this.board.x, s.at.z - this.board.z); this.cross(s); this.since += dt; this.morning(dt, s);
     this.check -= dt; if (this.check < 0) { this.check = 0.8; const was = this.key ? this.key.split(',') : []; const now: string[] = this.h.pinned(), took = this.h.torn().filter((q) => was.includes(q.id) && !now.includes(q.id)).map((q) => q.id); if (took.length) this.snatch(took, t, d < 15 && !t.outside); this.paste(); }
     if (this.papers) this.papers.visible = d < 46; if (this.falling) { const f = this.falling; f.t += dt; f.o.position.y -= dt * 0.35; f.o.position.z += dt * 0.5; f.o.rotation.z += dt * 1.4; if (f.t > 1.1) { this.h.root.remove(f.o); this.falling = null; } }
-    for (const o of this.rack) o.o.visible = Math.hypot(o.home.x - s.eye.x, o.home.z - s.eye.z) < 16; for (const q of this.posts) { q.k *= Math.exp(-3 * dt); q.o.rotation.z = Math.sin(t.time * 34) * q.k * 0.05; q.o.visible = Math.hypot(q.o.position.x - s.eye.x, q.o.position.z - s.eye.z) < 60; }
+    if (this.trying && !this.h.trying()) this.trying = null; for (const o of this.rack) o.o.visible = o !== this.trying && Math.hypot(o.home.x - s.eye.x, o.home.z - s.eye.z) < 16; for (const q of this.posts) { q.k *= Math.exp(-3 * dt); q.o.rotation.z = Math.sin(t.time * 34) * q.k * 0.05; q.o.visible = Math.hypot(q.o.position.x - s.eye.x, q.o.position.z - s.eye.z) < 60; }
     for (const q of this.posts.length ? t.residents : []) if (q.act === 'drill' && ROSTER.some((r) => r.body === q.id)) { const k = ((t.time * 0.9 * 0.62) % 1), was = (((t.time - dt) * 0.9 * 0.62) % 1); if (was < 0.7 && k >= 0.7) { const i = this.yard.stands.findIndex((p) => Math.hypot(p[0] - q.pos[0], p[1] - q.pos[2]) < 0.5), post = this.posts[i]; if (post && post.o.visible) { post.k = 0.7; this.h.hear('hit-wood', 0.42, v(q.pos[0], q.pos[1] + 1, q.pos[2]), 0.82 + i * 0.09); } } }
     const late = Math.max(0.16, s.night); for (const l of this.lamps) { const k = l.kind === 'crown' ? this.flash(t.time) * (0.4 + 0.6 * s.night) * s.open : l.kind === 'inn' ? late * (0.92 + 0.08 * Math.sin(t.time * 5.1)) * (t.outside ? 1 : 0.45) : late; l.m.uniforms.uK!.value = k; l.o.visible = k > 0.01 && Math.abs(s.at.x) < 1200; }
     const into = Math.min(1, this.since / 2.2), fade = this.since > 30 ? 1 : this.since > 18 ? (this.since - 18) / 12 : 0; this.music = this.out ? 1 - into * (1 - fade) : 1; this.swell = this.out ? 1 : 1 + 1.5 * Math.max(0, 1 - this.since / 11) * Math.min(1, this.since / 0.8 + 0.2);
@@ -138,12 +137,12 @@ export class Rite implements Part {
     return out;
   }
   // ---- 第一天早上 ----
-  private dawn = false; private clock = 0; private readonly told = new Set<string>(); private readonly bowl = v(-2.95, 1.12, 2.2); private guide: Resident | null = null;
+  private dawn = false; private clock = 0; private readonly told = new Set<string>(); private readonly bowl = v(-2.5, 1.112, 2.24); private kid: Resident | null = null;
   /** 從餘燈樓上的床醒來。回傳站的地方與看的方向。 */
   wake(): { pos: V3; yaw: number; pitch: number } {
     this.dawn = true; this.clock = 0; const o = shape((m) => { m.lathe([[0.03, 0], [0.036, 0.012], [0.07, 0.05], [0.064, 0.052], [0.03, 0.018], [0.001, 0.016]], '#c9d4cc', 12); for (const x of [0.1, 0.115]) m.box(x, 0.006, 0, 0.006, 0.006, 0.2, '#8a5a3c', 0, 'flrtb'); }, 5, true); o.position.copy(this.bowl).add(v(0, -0.006, 0)); this.h.root.add(o);
-    // 石碑邊有人在拓字：不必有箭頭，走出門就看得到他蹲在那裡
-    const r = this.h.town.residents.find((q) => q.id === 'n55'); if (r) { const y = this.h.town.ground.height(4.1, 10.5, 0.5); r.path = []; r.borrow([4.15, 10.75], 'paint', [5, 11.9]); r.pos[1] = y; this.guide = r; } return { pos: [-2.55, 3.54, -1.75], yaw: -0.36, pitch: 0.2 };
+    // 芽豆守在石碑旁邊，等一個會認字的人：走出門就看得到她
+    const r = this.h.town.residents.find((q) => q.id === 'yadou'); if (r) { r.path = []; r.borrow([4.35, 10.95], 'look', [5, 11.9]); r.pos[1] = this.h.town.ground.height(4.35, 10.95, 0.5); this.kid = r; } return { pos: [-2.55, 3.54, -1.75], yaw: -0.36, pitch: 0.2 };
   }
   /** 剛醒來還坐在床沿：眼睛離地多低。 */
   get sink(): number { return this.dawn ? 0.62 * (1 - THREE.MathUtils.smoothstep(this.clock, 1.6, 3.4)) : 0; }
@@ -155,17 +154,18 @@ export class Rite implements Part {
     if (up && c > 24) this.tell('book', () => this.h.note('床頭那本舊日誌攤開著，停在某一頁。'));
     if (!up && inn) { this.tell('down', () => { this.clock = 100; }); if (c > 101.2 && sit[0]) this.tell('n1', () => talk(sit[0]!.id, '我昨天數，是十三根。')); if (c > 104.6 && sit[1]) this.tell('n2', () => talk(sit[1]!.id, '你喝多了。一直都是十二。')); if (c > 108 && sit[2]) this.tell('n3', () => talk(sit[2]!.id, '你們數的時候，是面對著它，還是背對著？'));
       const h = by('heling'); if (h && Math.hypot(h.pos[0] - s.at.x, h.pos[2] - s.at.z) < 4.6) this.tell('soup', () => { talk('heling', '醒啦？過來，湯還熱著。', 1); h.hail = 200; }); }
-    if (!up && !t.indoors && !t.outside) { this.tell('call', () => { const r = t.residents.filter((q) => ROSTER.some((o) => o.body === q.id) && q !== this.guide && !q.away && !t.roomAt(q.pos[0], q.pos[2], q.pos[1]) && Math.hypot(q.pos[0] - s.at.x, q.pos[2] - s.at.z) < 16).sort((a, b) => Math.hypot(a.pos[0] - s.at.x, a.pos[2] - s.at.z) - Math.hypot(b.pos[0] - s.at.x, b.pos[2] - s.at.z))[0]; if (r) { this.h.wave(r.id); talk(r.id, '欸，新來的！板子今天換過了。', 1.2); } });
-      const g = this.guide; if (g && Math.hypot(g.pos[0] - s.at.x, g.pos[2] - s.at.z) < 8) this.tell('rub', () => talk(g.id, '別踩到那些花。我在拓最後一格。', 1)); }
-    if (this.guide && (c > 560 || t.hour > 11 || t.hour < 6 || this.done9)) { if (Math.hypot(this.guide.pos[0] - s.at.x, this.guide.pos[2] - s.at.z) > 9 || this.done9) { this.guide.release(t.nearNode); this.guide = null; } }
-    if (c > 900 && !this.guide) this.dawn = false;
+    if (this.told.has('fed') && inn && c > this.fedAt + 7) this.tell('seat', () => talk('heling', '欸，你先別走。窗邊那個位子，有人坐了。', 1));
+    if (!up && !t.indoors && !t.outside) { this.tell('call', () => { const r = t.residents.filter((q) => ROSTER.some((o) => o.body === q.id) && !q.away && !t.roomAt(q.pos[0], q.pos[2], q.pos[1]) && Math.hypot(q.pos[0] - s.at.x, q.pos[2] - s.at.z) < 16).sort((a, b) => Math.hypot(a.pos[0] - s.at.x, a.pos[2] - s.at.z) - Math.hypot(b.pos[0] - s.at.x, b.pos[2] - s.at.z))[0]; if (r) { this.h.wave(r.id); talk(r.id, '欸，新來的！板子上有一張是寫給你的。', 1.2); } });
+      const g = this.kid; if (g && c > 110 && Math.hypot(g.pos[0] - s.at.x, g.pos[2] - s.at.z) < 9) this.tell('read', () => { this.h.wave('yadou'); talk('yadou', '喂！你會認字對不對！', 1.3); }); }
+    // 接下了、時候過了、或你走遠了，她就去玩了
+    if (this.kid && Math.hypot(this.kid.pos[0] - s.at.x, this.kid.pos[2] - s.at.z) > 7 && (t.hour > 11 || t.hour < 6 || t.outside)) { this.kid.release(t.nearNode); this.kid = null; }
+    if (c > 1400 && !this.kid) this.dawn = false;
   }
-  private done9 = false;
+  private fedAt = 0;
   /** 第一天早上跟誰說話會有不一樣的話。 */
   says(id: string): { mood: number; text: string[]; done?: () => void } | null {
     if (!this.dawn) return null;
-    if (id === 'heling' && !this.told.has('fed')) { this.told.add('fed'); return { mood: 1, text: ['你睡了整整一天一夜。', '抬你進來的人沒留名字，只說你手裡一直抓著一截繩子。', '先喝。問題等胃暖了再問。'], done: () => { this.h.port.tell({ id: 'ever:first-soup', k: 'gain', ref: 'person:heling', item: 'thing:rootyam', n: 1 }); this.h.hear('sip', 1, this.h.front(0, -0.1, 0.3)); this.h.port.now({ k: 'use', ref: 'thing:rootyam' }); this.h.note('湯裡有半顆烤根薯。熱氣從喉嚨一路走到腳底。'); } }; }
-    if (this.guide?.id === id) { this.told.add('rub'); return { mood: 0, text: ['三十六個人出發，碑上刻了三十六格。', '你看這裡。最後一格不是空的，是有人夜裡拿刀慢慢刮掉的。', '餘燈裡三個人有三種說法。你去聽聽，再決定要信誰。'], done: () => { this.done9 = true; const l = this.h.port.book.all('legend').find((q) => q.id === 'a.last-slot'); if (l) this.h.port.tell({ id: 'ever:heard-slot', k: 'heard', ref: `legend:${l.id}` }); } }; }
+    if (id === 'heling' && !this.told.has('fed')) { this.told.add('fed'); this.fedAt = 1e9; const book = this.h.port.book, soup: daily.Item = book.has('thing:food.heling-soup') ? 'thing:food.heling-soup' : 'thing:rootyam'; return { mood: 1, text: ['你在廣場的石板上醒過一次，又睡過去了。', '抬你進來的人沒留名字，只把你的劍靠在床邊。', '先喝。胃暖了再問。'], done: () => { this.fedAt = this.clock; this.h.port.tell({ id: 'ever:first-soup', k: 'gain', ref: 'person:heling', item: soup, n: 1 }); this.h.hear('sip', 1, this.h.front(0, -0.1, 0.3)); this.h.port.now({ k: 'use', ref: soup }); this.h.note('碗很燙。熱氣從喉嚨一路走到腳底。'); } }; }
     return null;
   }
 }

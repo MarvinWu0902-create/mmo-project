@@ -103,6 +103,10 @@ export function coachDay(city: City, c: Citizen): { plans: Plan[]; work: string;
   return { plans: [{ from: 0, tasks: [home] }, { from: 6.3, tasks: [{ at: y.node, act: 'guard', time: 20, span: 0.7, stand, face }, { at: y.node, act: 'tell', time: 20, span: 0.4, stand, face }, { at: y.node, act: 'drill', time: 20, span: 0.3, stand, face }], sure: true }, { from: 18.6, tasks: [home], sure: true }], work: '操練場', bed: 22 };
 }
 
+/** 每天都坐同一個位子的人：木枝跟你同一天醒來，只有餘燈窗邊那張椅子像是在等他。 */
+export const REGULAR = { body: 'n401', seat: [-2.5, 2.61] as [number, number] };
+export function regularDay(d: { plans: Plan[]; work: string; bed: number }): { plans: Plan[]; work: string; bed: number } { const sit: Task = { at: 't1', act: 'sit', time: 60, span: 2, seat: REGULAR.seat }; return { ...d, work: '餘燈', plans: [...d.plans.filter((p) => p.from < 5.8), { from: 6.6, tasks: [sit, { ...sit, act: 'feast' }], sure: true }, ...d.plans.filter((p) => p.from > 18.4)] }; }
+
 // ---------------------------------------------------------------- 同行
 /** 跟你一起走的人。fight 之後由戰鬥接手，這裡只管走路、等待與閒話。 */
 export interface Mate { id: string; r: Resident; mode: 'follow' | 'wait'; /** 離你多遠、偏哪一邊、走多快：每個人不同。 */ gap: number; side: number; pace: number; /** 走到你的第幾個腳印。 */ at: number; /** 多久後想說話。 */ hush: number; lost: number; /** 0–100，戰鬥用。 */ hp: number }

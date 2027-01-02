@@ -6,6 +6,7 @@ import { many } from '../look.ts';
 import { hat, shape } from './gear.ts';
 import { FAR, markOf, SWORD } from './crew.ts';
 import { wear } from './wear.ts';
+import type { Guest } from '../net/choose.ts';
 import { beat, Person, type Props } from './person.ts';
 
 /** 躺平。 */
@@ -38,6 +39,8 @@ export class Crowd {
     if (!low) { const m = this.shade = new THREE.InstancedMesh(shapes[0]![4]!, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 90); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); }
   }
   detail = 1;
+  /** 連線時附近的登環者；單機時永遠是空的。 */
+  guests: readonly Guest[] = [];
   private shade: THREE.InstancedMesh | null = null;
   /** 遠處的傘。 */
   private brollies: THREE.InstancedMesh[] = []; private packs: THREE.InstancedMesh | null = null;
@@ -93,7 +96,8 @@ export class Crowd {
   update(dt: number, town: Town, eye: THREE.Vector3, yaw: number): void {
     this.t += dt; this.frame++; beat.t = town.time; beat.rain = town.rain;
     const near = this.low ? 13 : 20, cap = Math.round((this.low ? 5 : 11) * (0.3 + 0.7 * this.detail)), far = this.low ? 70 : 120, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const list: { r: Resident; c: Citizen; d: number }[] = [];
+    const list: { r: Resident; c: Citizen; d: number; g?: Guest }[] = [];
+    for (const g of this.guests) { const d = Math.hypot(g.r.pos[0] - eye.x, g.r.pos[2] - eye.z); if (d < far) list.push({ r: g.r, c: g.c, d: d < 3 ? d : Math.max(3, d * 0.7), g }); }
     const distant: { r: Resident; c: Citizen; d: number }[] = [];
     for (const r of town.residents) {
       if (r.away) continue;
@@ -106,7 +110,7 @@ export class Crowd {
     for (let i = 0; i < Math.min(cap, list.length) && list[i]!.d < near; i++) want.add(list[i]!.r.id);
     for (const [id, p] of this.live) if (!want.has(id)) { p.root.visible = false; this.idle.set(id, p); this.live.delete(id); }
     let made = 0;
-    for (const { r, c } of list) {
+    for (const { r, c, g } of list) {
       if (!want.has(r.id)) break;
       let p = this.live.get(r.id);
       if (!p) { if (made >= 2) continue; made++; p = this.take(c); this.live.set(r.id, p); }
@@ -116,7 +120,7 @@ export class Crowd {
       this.waves.set(r.id, w);
       const ahead = (r.pos[0] - eye.x) * fx + (r.pos[2] - eye.z) * fz;
       p.root.visible = ahead > -2.5;
-      if (p.root.visible) p.update(dt, r, eye, w > 0 ? 1 : 0);
+      if (p.root.visible) { p.update(g ? g.dt : dt, r, eye, w > 0 ? 1 : 0); g?.after(p, g.dt); }
     }
     // 遠處的人影
     if (!this.brollies.length) for (let i = 0; i < 3; i++) { const g = (shape((q) => { const c = ['#b9482f', '#2f7f7a', '#d8a03a'][i]!; q.tube([[0, 1.1, 0], [0, 2.1, 0]], 0.014, '#8a6142', 4); q.lathe([[0.62, 1.84], [0.36, 2.02], [0.001, 2.11]], (_, j) => (j % 2 ? c : '#f0e0c0'), 10); q.lathe([[0.001, 2.05], [0.62, 1.83]], '#4a3a3a', 10); }, 1, false).children[0] as THREE.Mesh).geometry, m = new THREE.InstancedMesh(g, many.toon, 70); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.brollies.push(m); }

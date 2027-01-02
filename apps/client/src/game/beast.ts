@@ -1,8 +1,10 @@
-import { SCALE, type Wolf, type WolfState } from '@hengmu/core';
+import { SCALE, unit, view, type Ally, type V3, type Wolf, type WolfState } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { dress } from '../look.ts';
+import { RELAY_LIGHT, Trail } from './fx.ts';
+import { reach } from './hero.ts';
 
 const CLIP: Record<WolfState, string> = { idle: '待機', walk: '行走', trot: '奔跑', alert: '警戒', howl: '長嗥', lie: '伏臥', enter: '奔跑', circle: '橫移', feint: '奔跑', crouch: '撲擊預備', leap: '騰空', land: '落地', close: '奔跑', bite: '咬擊', hurt: '受擊', broken: '破綻', retreat: '橫移', dead: '倒下' };
 const LOOPS = new Set(['奔跑', '橫移', '破綻', '待機', '行走', '警戒', '伏臥']);
@@ -126,4 +128,42 @@ export class Beast {
 
   hide(): void { this.root.visible = false; }
   dispose(): void { this.scene.remove(this.root, this.mark); this.skin.dispose(); this.mark.geometry.dispose(); this.mark.material.dispose(); this.mixer.stopAllAction(); }
+}
+
+/**
+ * 同伴打鬥時的雙手、劍與換手的光。身體、臉、走路由外面負責（城裡的 Person 就可以）：
+ * 先照 ally 的 pos、yaw、speed 更新身體，再呼叫 update，這裡只蓋掉上半身。
+ */
+export class Mate {
+  readonly sword = new THREE.Group();
+  readonly from = new THREE.Vector3(); readonly to = new THREE.Vector3();
+  private readonly bone: Record<string, THREE.Object3D> = {};
+  private readonly trail: Trail;
+  private readonly beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
+  private t = 0; private lean = 0;
+  /** tall 是身高（公尺）。 */
+  constructor(private readonly scene: THREE.Scene, root: THREE.Object3D, sword: GLTF, readonly ally: Ally, private readonly tall = 1.7) {
+    root.traverse((o) => { this.bone[o.name] = o; }); const s = clone(sword.scene); dress(s); this.sword.add(s); this.sword.traverse((o) => { o.frustumCulled = false; });
+    this.trail = new Trail(scene); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.07, 3.2, 8, 1, true).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: RELAY_LIGHT, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.beam.visible = false;
+    scene.add(this.sword, this.beam); this.to.set(...ally.pos); this.from.copy(this.to);
+  }
+  /** 每個規則步驟後記錄位置。 */
+  snap(): void { this.from.copy(this.to); this.to.set(...this.ally.pos); }
+  at(alpha: number): THREE.Vector3 { return new THREE.Vector3().lerpVectors(this.from, this.to, alpha); }
+  show(on: boolean): void { this.sword.visible = on; if (!on) this.beam.visible = false; }
+  /** pos 是這一格身體所在的位置，要跟外面放身體的位置一樣。 */
+  update(dt: number, pos: THREE.Vector3, yaw: number): void {
+    const a = this.ally, b = this.bone, look = yaw + Math.PI, hit = a.stance; this.t += dt;
+    // 出手時上身跟著前傾轉腰，架住時往後坐
+    const want = a.act === 'down' ? 0.6 : a.act === 'block' ? -0.16 : hit === 'active' ? 0.3 : hit === 'windup' ? -0.1 : a.act === 'slip' ? 0.35 : a.act === 'reel' ? -0.28 : 0.08; this.lean += (want - this.lean) * (1 - Math.exp(-14 * dt)); b.spine!.rotateX(this.lean * 0.6); b.chest!.rotateX(this.lean * 0.4); if (a.move) b.chest!.rotateY((a.dir === 'left' ? 1 : a.dir === 'right' ? -1 : 0) * (hit === 'windup' ? 0.35 : hit === 'active' ? -0.25 : 0)); b.hips!.updateWorldMatrix(true, true);
+    const body = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), chest = b.arm1_r!.getWorldPosition(new THREE.Vector3()), eye: V3 = [pos.x, chest.y + this.tall * 0.1, pos.z], world = (q: V3): THREE.Vector3 => new THREE.Vector3(...view(q, look, 0));
+    const hold = world([a.pose.grip[0], a.pose.grip[1], a.pose.grip[2]]).add(new THREE.Vector3(...eye)), dir = world(unit(a.pose.dir)), edge = world(a.pose.edge);
+    const arm = (s: 'l' | 'r', to: THREE.Vector3): void => { reach(b[`arm1_${s}`]!, b[`arm2_${s}`]!, b[`hand_${s}`]!, to, new THREE.Vector3(s === 'l' ? 0.7 : -0.7, -1, -0.35).applyQuaternion(body), body); b[`hand_${s}`]!.quaternion.identity(); b[`grip_${s}`]!.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), s === 'l' ? -1.5 : 1.5); };
+    arm('r', hold); arm('l', a.act === 'block' ? hold.clone().addScaledVector(dir, 0.42) : a.act === 'call' ? world([-0.5, -0.05, -0.35]).add(new THREE.Vector3(...eye)) : world([-0.28, -0.42, -0.34]).add(new THREE.Vector3(...eye)));
+    b.hand_r!.updateWorldMatrix(true, true); const palm = b.grip_r!.getWorldPosition(new THREE.Vector3()); edge.addScaledVector(dir, -edge.dot(dir)).normalize(); this.sword.position.copy(palm); this.sword.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(edge, dir, new THREE.Vector3().crossVectors(edge, dir))); this.sword.updateMatrixWorld(true);
+    const tip = (y: number): THREE.Vector3 => new THREE.Vector3(0, y, 0).applyMatrix4(this.sword.matrixWorld), relay = a.act === 'call' || a.act === 'cover'; this.trail.sweep(this.t, hit === 'active' ? [tip(0.16), tip(0.83)] : null, relay ? RELAY_LIGHT : '#fff0d0', relay ? 1.4 : 0.6);
+    // 喊換手：劍舉高，一道光直上，隔著草與狼也看得到
+    const m = this.beam.material; m.opacity += ((a.act === 'call' ? 0.75 : 0) - m.opacity) * (1 - Math.exp(-12 * dt)); this.beam.visible = m.opacity > 0.02; this.beam.position.copy(tip(0.3));
+  }
+  dispose(): void { this.scene.remove(this.sword, this.beam); this.trail.dispose(); this.beam.geometry.dispose(); this.beam.material.dispose(); }
 }

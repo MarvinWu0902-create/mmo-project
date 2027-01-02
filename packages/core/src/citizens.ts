@@ -1,7 +1,7 @@
 import type { City, Home } from './city.ts';
 import { Rng } from './rng.ts';
 import { feastOf } from './day.ts';
-import { coachDay, COACH, enlist, fellowDay, type FellowKit, yardOf } from './fellows.ts';
+import { coachDay, COACH, enlist, fellowDay, type FellowKit, REGULAR, regularDay, yardOf } from './fellows.ts';
 import { settleIn } from './household.ts';
 import { LISTED, listed } from './roster.ts';
 import { nooks, routine } from './routine.ts';
@@ -38,7 +38,7 @@ export function populate(city: City, count: number, seed = 17, asks?: (body: str
   settleIn(city, out, new Rng(seed * 31 + 7));
   enlist(out); yardOf(city);
   const nook = nooks(city);
-  for (const c of out) { const d: ReturnType<typeof routine> = c.fellow ? fellowDay(city, nook, c, asks?.(c.id)) : c.id === COACH && c.calling ? coachDay(city, c) : routine(city, nook, c, out); if (c.fellow) c.life.speed = 1.3 + (c.fellow.team ?? 1) * 0.03; c.work = d.work; c.bed = d.bed; c.life.home = d.home ?? c.home.node; c.life.plans = d.plans; c.usual = { plans: d.plans, work: d.work, speed: c.life.speed }; }
+  for (const c of out) { const d: ReturnType<typeof routine> = c.fellow ? fellowDay(city, nook, c, asks?.(c.id)) : c.id === COACH && c.calling ? coachDay(city, c) : c.id === REGULAR.body && c.job === 'climber' ? regularDay(routine(city, nook, c, out)) : routine(city, nook, c, out); if (c.fellow) c.life.speed = 1.3 + (c.fellow.team ?? 1) * 0.03; c.work = d.work; c.bed = d.bed; c.life.home = d.home ?? c.home.node; c.life.plans = d.plans; c.usual = { plans: d.plans, work: d.work, speed: c.life.speed }; }
   return out;
 }
 

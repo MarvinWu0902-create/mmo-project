@@ -11,10 +11,10 @@ function wish(r: Rng, b: Bot, who = 'me'): daily.Wish {
   const ref: Ref = { accept: r.pick([t[0], 'recipe:cook.ember-soup' as Ref]), drop: t[0], beat: t[0], buy: item, sell: item, make: r.pick(book.all('recipe').map((q): Ref => `recipe:${q.id}`)), equip: gears.length && r.next() < 0.8 ? r.pick(gears) : item, use: item, pick: r.pick([...book.all('nook').map((q): Ref => `nook:${q.id}`), ...book.all('letter').map((q): Ref => `letter:${q.id}`), 'thing:raw.resin-tear' as Ref]), give: item, party: r.pick(book.all('fellow').map((f): Ref => `fellow:${f.id}`)), emote: t[0], trust: r.pick(book.all('legend').map((q): Ref => `legend:${q.id}`)) }[k];
   return { k, ref: r.next() < 0.02 ? 'thing:nowhere' : ref, ...(n === undefined ? {} : { n }), ...(pick ? { pick } : {}), ...(k === 'buy' || k === 'sell' ? { to: r.next() < 0.8 ? r.pick(takers(item, k === 'sell')) : r.pick(SHOPS) } : k === 'give' || (k === 'use' && r.next() < 0.3) ? { to: r.pick(FOLK) } : k === 'pick' ? { to: `${ref}@${r.int(0, 9)}` } : {}) };
 }
-test('一萬次亂送的意圖，兩成重送、順序打亂：借貸差額 0、重複生效 0', () => {
+test('一萬四千次亂送的意圖，兩成重送、順序打亂：借貸差額 0、重複生效 0', () => {
   const b = new Bot(5), r = new Rng(2027), line: daily.Intent[] = [], ran = new Map<string, number>(); const why = new Map<string, number>(); let sent = 0, again = 0, good = 0, no = 0; daily.opening(b.s, 'me', b.c, 400, { ration: 3, mane: 6, fang: 1 }); daily.opening(b.s, 'you', b.c, 400, {});
   const at: Record<string, number> = { me: 0, you: 0 };
-  while (sent < 10000) {
+  while (sent < 14000) {
     if (line.length < 24) { for (let k = 0; k < 24; k++) { const who = r.pick(['me', 'you']); line.push({ ...wish(r, b, who), who, id: `${who}#${++at[who]!}` }); } }
     const i = line.splice(r.int(0, line.length - 1), 1)[0]!, twice = r.next() < 0.25; if (twice) line.push(i);
     // 八成把人放到對的地方，不然幾乎每次都只是「太遠」

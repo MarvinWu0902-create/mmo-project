@@ -1,4 +1,4 @@
-import { IDLE, type Dir, type Input } from '@hengmu/core';
+import { IDLE, SKILLS, type Dir, type Input, type SkillId } from '@hengmu/core';
 import type { Action, Settings } from './settings.ts';
 
 /** 鍵鼠與觸控共用同一份輸入。 */
@@ -14,12 +14,19 @@ export class Controls {
   private last: Dir | null = null;
   private swipe = 0;
   private readonly stick = { x: 0, z: 0 };
-  private readonly held = new Set<Action>();
+  private readonly held = new Set<string>();
+  /** 有視窗開著：滑鼠放開了，只剩走動的鍵有用，左鍵不揮劍。 */
+  paper = false;
+  /** 按住表情鍵時，滑鼠的移動拿去選方向，不轉頭。 */
+  steer: ((x: number, y: number) => void) | null = null;
+  /** 視窗開著時點了世界；轉動滾輪。 */
+  onWorld: () => void = () => {}; onWheel: (dir: number) => void = () => {};
   private dragging = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly set: Settings) {
     addEventListener('keydown', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled || typing(e.target)) return;
+      if (this.paper) { if (!e.repeat && WALK.some((a) => this.set.keys[a] === e.code)) this.down.add(e.code); return; }
       if (Object.values(this.set.keys).includes(e.code) || e.code in ARROWS) e.preventDefault();
       if (!e.repeat) this.press(e.code);
     });
@@ -28,18 +35,20 @@ export class Controls {
     document.addEventListener('pointerlockerror', () => { this.asking = false; });
     addEventListener('blur', () => this.clear());
     addEventListener('mousedown', (e) => {
-      if (!this.enabled || this.touch || (e.target as HTMLElement).closest('button, dialog')) return;
+      if (!this.enabled || this.touch || (e.target as HTMLElement).closest('button, dialog, .paper, #ribbons')) return;
+      if (this.paper) { if (e.button === 2) this.dragging = true; else this.onWorld(); return; }
       if (e.button === 0) this.hit(this.recent());
       this.press(`Mouse${e.button}`);
       if (!this.locked) { this.dragging = true; this.lock(); }
     });
     addEventListener('mouseup', (e) => { this.down.delete(`Mouse${e.button}`); this.dragging = false; });
     addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
+    addEventListener('wheel', (e) => { if (this.enabled && !this.paper && !this.touch && e.deltaY) this.onWheel(Math.sign(e.deltaY)); }, { passive: true });
     addEventListener('mousemove', (e) => {
       if (!this.enabled || this.touch || !(this.locked || this.dragging)) return;
       // 少數瀏覽器在鎖定瞬間會回報極大的位移
       if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-      this.turn(e.movementX, e.movementY, 0.0021);
+      if (this.steer) this.steer(e.movementX, e.movementY); else this.turn(e.movementX, e.movementY, 0.0021);
     });
   }
 
@@ -121,7 +130,7 @@ export class Controls {
     for (const b of document.querySelectorAll<HTMLElement>('[data-toggle]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const a = b.dataset.toggle as Action, on = !this.held.has(a); if (on) this.held.add(a); else this.held.delete(a); for (const q of document.querySelectorAll(`[data-toggle="${a}"]`)) { q.classList.toggle('on', on); q.setAttribute('aria-pressed', String(on)); } });
     for (const b of document.querySelectorAll<HTMLElement>('[data-hold]')) {
       const a = b.dataset.hold as Action;
-      drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a]); });
+      drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a] ?? a); });
     }
   }
 
@@ -140,17 +149,24 @@ export class Controls {
       sprint: on('sprint') || strong, crouch: on('crouch'), block: on('block'),
       jump: tap('jump'), dodge: tap('dodge'),
       attack: this.attack,
-      charge: on('dawn') ? 'dawn' : on('gale') ? 'gale' : null,
+      charge: this.art(on),
       follow: Math.max(this.swipe, Math.min(1, way / 60)),
     };
+  }
+  /** 按住的是哪一招：手機是按鈕，電腦是 1 到 4 那一格放的招。 */
+  private art(on: (a: Action) => boolean): SkillId | null {
+    for (const id of Object.keys(SKILLS) as SkillId[]) if (this.held.has(id) || ART.some((a, i) => this.set.arts[i] === id && on(a))) return id;
+    return null;
   }
   /** 街角用的輸入：走動，以及是否按了互動。滑鼠左鍵也算。 */
   stroll(): { x: number; z: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; jump: boolean; use: boolean; /** 只算互動鍵，不算左鍵。 */ key: boolean; draw: boolean } {
     const r = this.read();
-    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || r.dodge, use: this.attack !== null || this.pulse.has(this.set.keys.use), key: this.pulse.has(this.set.keys.use), draw: this.pulse.has(this.set.keys.draw) };
+    return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || (r.dodge && this.set.keys.dodge === 'Space'), use: this.attack !== null || this.pulse.has(this.set.keys.use), key: this.pulse.has(this.set.keys.use), draw: this.pulse.has(this.set.keys.draw) };
   }
   /** 放開切換鍵：被撲上來時會自動站起來。 */
   release(a: Action): void { this.held.delete(a); for (const b of document.querySelectorAll(`[data-toggle="${a}"]`)) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }
+  /** 這個動作的鍵現在按著嗎。 */
+  holds(a: Action): boolean { return this.down.has(this.set.keys[a]); }
   /** 一個規則步驟用掉後，清除單次按鍵。 */
   used(): void { this.attack = null; this.pulse.clear(); }
 }
@@ -162,6 +178,10 @@ function direction(x: number, y: number, min: number): Dir | null {
 
 /** 方向鍵也能走路，除非玩家把它改成別的用途。 */
 const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
+
+const WALK: Action[] = ['forward', 'back', 'left', 'right', 'sprint'], ART = ['art1', 'art2', 'art3', 'art4'] as const;
+/** 正在打字的時候，鍵盤是拿來寫字的。 */
+export const typing = (t: EventTarget | null): boolean => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type === 'text');
 
 /** 手指一碰就有反應的按鈕。用 click 的話，另一隻手按著搖桿時瀏覽器不會送出；滑鼠、鍵盤與輔助工具仍然走 click。 */
 export function press(el: HTMLElement, go: () => void): void {
