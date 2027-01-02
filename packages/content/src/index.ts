@@ -17,3 +17,4 @@ export { GIFT_LINES, gratitude, sortOf, thanks, type Gift } from './folk/gifts.t
 export { CALLING_TALK, JOB_TALK } from './folk/jobs.ts';
 export * as FOLK from './folk/common.ts';
 export * as CHATTER from './folk/chatter.ts';
+export { BASE, PACKS } from './packs/index.ts';

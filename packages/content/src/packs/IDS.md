@@ -1,0 +1,700 @@
+# 可以引用的編號（自動產生，不要手改）
+
+更新：`npx vitest run tests/daily-ids.test.ts -u`。座標 -z 為北。
+
+## 區名與地的代號（小角落的 zone 用）
+- 城裡：舊根里、鐵砧區、城門區、餘燈街角、麥香區、根心廣場、河岸區、燈堂坡、東牆邊、染坊里、根鬚園
+- 城外：`meadow`琥珀草原、`forest`千葉密林、`marsh`鏡水沼澤、`high`風蝕高地、`ruin`舊環遺跡、`pith`髓道山、`curl`捲皮谷、`honey`蜜階、`deep`根底
+
+## 地方：街道、廣場、地標
+- `place:town.board` 餘燈街角的布告欄　-8, 6.5
+- `place:town.well` 街角的水井　-5, 9
+- `place:town.tablet` 遠征隊石碑　4, 10.6
+- `place:town.bell` 街角的鐘　3, 9.6
+- `place:town.corner` 餘燈街角　3, 9
+- `place:town.square` 根心廣場　78, 33
+- `place:town.stalls` 廣場的攤子（stall）　71, 27
+- `place:town.chapel` 燈堂　165, -31
+- `place:town.park` 根鬚園　165, 72
+- `place:town.clock` 慢一刻鐘樓　43, 3
+- `place:town.furnace` 老紅爐　62, -29
+- `place:town.crooked` 歪樓　198, 4
+- `place:town.giant` 麥先生　30, 62
+- `place:town.dye` 晾布場　140, 109
+- `place:town.arch` 彎腰的根　64, -95
+- `place:town.wheel` 汲水輪　108, 49
+- `place:town.bridge1` 最北邊的橋　117, -78
+- `place:town.bridge2` 鐵砧街的橋　110, -30
+- `place:town.bridge3` 橋頭街的橋　104, 22
+- `place:town.bridge4` 穀倉路的橋　110, 74
+- `place:lane.long` 長街　39, 9
+- `place:lane.bridgehead` 橋頭街　96, 22
+- `place:lane.east-market` 東市街　132, 15
+- `place:lane.lamp-rise` 燈堂坡道　159, -58
+- `place:lane.hundred-steps` 百階　156, 5
+- `place:lane.stone-steps` 石階巷　163, -66
+- `place:lane.anvil` 鐵砧街　55, -33
+- `place:lane.charcoal` 炭火路　210, -36
+- `place:lane.washline` 晾衣巷　25, -13
+- `place:lane.west-wall` 西牆巷　11, -62
+- `place:lane.leaf-fall` 落葉巷　63, -95
+- `place:lane.burl` 樹瘤巷　70, -68
+- `place:lane.old-root` 舊根路　171, -96
+- `place:lane.narrow` 窄巷　131, -70
+- `place:lane.wheat` 麥香街　25, 46
+- `place:lane.barn` 穀倉路　36, 81
+- `place:lane.cat-tail` 貓尾巷　36, 69
+- `place:lane.ash` 爐灰巷　84, 64
+- `place:lane.north-rise` 北坡路　53, 111
+- `place:lane.windmill` 風車路　194, 103
+- `place:lane.cloth` 布市街　125, 52
+- `place:lane.garden-side` 園邊路　137, 73
+- `place:lane.garden-east` 園東路　197, 66
+- `place:lane.clockmaker` 鐘匠巷　163, 42
+- `place:lane.cobbler` 補鞋巷　189, 44
+- `place:lane.west-bank` 西河岸　97, 6
+- `place:lane.east-bank` 東河岸　112, 6
+
+## 地方：走得進去的家
+- `place:b139` 空屋　162, -82
+- `place:b279` 編織者的家　210, 51
+- `place:b411` 鐘匠的家　-2, 54
+- `place:b522` 老水手的家　94, -16
+- `place:b545` 教書人的家　119, -4
+- `place:b566` 養鳥人的家　51, -58
+
+## 地方：店
+- `place:inn` 餘燈（inn）　0, 0
+- `place:b2` 灰麥坊（bakery）　58, 9
+- `place:b29` 三聲鐵砧（smithy）　36, -24
+- `place:b51` 苔與根（herbs）　44, -11
+- `place:b73` 細線（tailor）　19, 51
+- `place:b95` 缺頁書屋（books）　1, 31
+- `place:b153` 第二爐（bakery）　177, 37
+- `place:b189` 冷鋼鋪（smithy）　172, 25
+- `place:b209` 乾葉鋪（herbs）　151, 100
+- `place:b235` 兩尺半（tailor）　198, 58
+- `place:b257` 舊紙（books）　192, 112
+- `place:b299` 麥穗與蜜（bakery）　180, -101
+- `place:b321` 慢火打鐵（smithy）　149, -89
+- `place:b344` 七種苦味（herbs）　119, 37
+- `place:b365` 補丁鋪（tailor）　32, -92
+- `place:b389` 年輪書鋪（books）　45, -86
+- `place:b431` 早起的爐子（bakery）　-7, 69
+- `place:b452` 鐵屑巷鋪（smithy）　80, 77
+- `place:b472` 綠瓶子（herbs）　53, 104
+- `place:b494` 風衣屋（tailor）　30, 113
+
+## 地方：城門
+- `place:town.meadowgate` 草原門　217, -3
+- `place:town.rootgate` 根門　72, -108
+- `place:town.watergate` 水門　62, 122
+- `place:town.forestgate` 林門　-13, -33
+
+## 地方：營地
+- `place:camp0` 望風營地　281, 101
+- `place:camp1` 岩下營地　338, -48
+- `place:camp2` 舊環營地　-28, -224
+- `place:camp3` 髓道營地　158, -400
+- `place:camp4` 水邊營地　82, 272
+- `place:camp5` 林中營地　-208, 58
+- `place:camp6` 北坡營地　150, -226
+
+## 地方：野外
+- `place:crown` 斷冠　130, -462
+- `place:wind` 望風丘　300, 150
+- `place:fingers` 三指岩　361, -83
+- `place:cross` 橫渡根　366, -18
+- `place:knee` 膝蓋拱　258, -46
+- `place:fang` 獨牙　252, 262
+- `place:circle` 舊環　-70, -290
+- `place:climb` 攀天根的盡頭　-52, -270
+- `place:pith` 髓門　130, -420
+- `place:watch` 望城台　322, -246
+- `place:caps` 巨蕈林　-258, 62
+- `place:mother` 母根之巔　-182, 62
+- `place:table` 林中石台　-190, 20
+- `place:deep` 深林孤石　-205, -205
+- `place:mirror` 鏡水心　105, 365
+- `place:span` 水上根　88, 340
+- `place:south` 南台　-40, 300
+- `place:top` 高地之頂　508, 10
+- `place:broken` 斷柱　171, -247
+- `place:snap` 斷根口　251, 218
+- `place:wellA` 林井　-140, -160
+- `place:wellB` 高井　470, 40
+- `place:wellC` 草井　-130, 280
+- `place:den.fern` 狼窩（fern）　-226, -34
+- `place:den.moss` 狼窩（moss）　-176, 132
+- `place:den.dusk` 狼窩（dusk）　-250, 130
+- `place:den.ring` 狼窩（ring）　-92, -236
+- `place:den.north` 狼窩（north）　228, -250
+- `place:den.ledge` 狼窩（ledge）　392, -168
+- `place:den.reed` 狼窩（reed）　190, 250
+- `place:den.pith` 狼窩（pith）　66, -366
+- `place:den.far` 狼窩（far）　372, 168
+
+## 地方：地穴與獨立區
+- `place:hollow` 含聲洞　-205, -204
+- `place:throat` 風喉　408, 100
+- `place:tooth` 空牙　253, 262
+- `place:spire` 塔腹　2300, 0
+- `place:old` 昨日街　3200, 24
+- `place:lookout` 觀天樓　3250, -76
+- `place:under` 根底　1500, 0
+- `place:bones` 巨獸之骨　1440, 4
+- `place:lake` 底湖　1552, 48
+- `place:gate` 髓門　1500, -138
+
+## 舊物品
+- `thing:mane` 狼鬃毛　3　收：tailor
+- `thing:fang` 老狼牙　14　收：smithy
+- `thing:dew` 凝露　4　收：herbs
+- `thing:ration` 灰麥餅　2　賣：bakery
+- `thing:honeybun` 蜜心麵包　4　賣：bakery
+- `thing:rootpie` 根薯派　5　賣：bakery
+- `thing:burnt` 烤焦的邊邊　1　賣：bakery
+- `thing:melon` 糖心瓜　3　賣：stall
+- `thing:rootyam` 烤根薯　2　賣：stall
+- `thing:onion` 野蔥　1　賣：stall
+- `thing:berry` 一籃紅莓　3　賣：stall
+- `thing:pickle` 醃菜罐　4　賣：stall
+- `thing:eggs` 三顆雞蛋　2　賣：stall
+- `thing:nuts` 炒栗子　2　賣：stall
+- `thing:driedfish` 小魚乾　2　賣：stall
+- `thing:honeyjar` 小罐樹脂蜜　6　賣：stall
+- `thing:broomlet` 小掃帚　3　賣：stall
+- `thing:woolsock` 羊毛襪　4　賣：stall
+- `thing:flowers` 一把野花　2　賣：stall
+- `thing:whistle` 木哨子　2　賣：stall
+- `thing:candle` 蜜蠟燭　3　賣：stall
+- `thing:whetstone` 磨刀石　6　賣：smithy
+- `thing:buckle` 銅扣環　4　賣：smithy
+- `thing:nails` 一把鐵釘　2　賣：smithy
+- `thing:bellpin` 小鈴別針　7　賣：smithy
+- `thing:mosstea` 苔茶　3　賣：herbs
+- `thing:salve` 松脂膏　5　賣：herbs
+- `thing:driedbell` 乾燥鐘花　4　賣：herbs
+- `thing:bitter` 七苦糖　2　賣：herbs
+- `thing:ribbon` 青綠緞帶　3　賣：tailor
+- `thing:gloves` 羊毛手套　8　賣：tailor
+- `thing:patch` 補丁布　1　賣：tailor
+- `thing:kerchief` 橘紅領巾　5　賣：tailor
+- `thing:map` 手抄地圖　6　賣：books
+- `thing:songs` 舊歌本　5　賣：books
+- `thing:pressed` 押花書籤　2　賣：books
+- `thing:riddle` 謎語集　4　賣：books
+
+## 敵人與劍技
+- `foe:wolf` 鬃尾狼
+- `foe:warden` 數輪者
+- `foe:old.pith` 灰鬃
+- `foe:old.far` 斷耳
+- `art:dawn` 曦斬
+- `art:gale` 橫嵐
+
+## 街角的五位
+- `person:heling` 禾鈴
+- `person:muchuan` 木川
+- `person:zhudan` 竹擔
+- `person:yadou` 芽豆
+- `person:azhen` 阿榛
+
+## 全城居民（編號、名字、工作、個性、住哪一區、在哪工作；有稱呼或看店的寫在後面）
+`person:n37` 就指得到，不必先寫成有名有姓的人。
+
+- `n0` 木針 麵包師 warm 城門區 灰麥坊 〔看店 b2〕
+- `n1` 棉歌 鐵匠 shy 鐵砧區 三聲鐵砧 〔看店 b29〕
+- `n2` 竹籃 草藥師 shy 鐵砧區 苔與根 〔看店 b51〕
+- `n3` 杉籃 裁縫 grumpy 麥香區 細線 〔看店 b73〕
+- `n4` 霧尾 書商 dreamy 城門區 缺頁書屋 〔看店 b95〕
+- `n5` 木鹽 麵包師 grumpy 東牆邊 第二爐 〔看店 b153〕
+- `n6` 竹蜜 鐵匠 shy 東牆邊 冷鋼鋪 〔看店 b189〕
+- `n7` 櫟籃 草藥師 dreamy 染坊里 乾葉鋪 〔看店 b209〕
+- `n8` 陶窗 裁縫 chatty 東牆邊 兩尺半 〔看店 b235〕
+- `n9` 木灰 書商 shy 東牆邊 舊紙 〔看店 b257〕
+- `n10` 藍鹽 麵包師 chatty 舊根里 麥穗與蜜 〔看店 b299〕
+- `n11` 柚橋 鐵匠 chatty 舊根里 慢火打鐵 〔看店 b321〕
+- `n12` 椿芽 草藥師 dreamy 河岸區 七種苦味 〔看店 b344〕
+- `n13` 栗根 裁縫 warm 舊根里 補丁鋪 〔看店 b365〕
+- `n14` 苔根 書商 dreamy 舊根里 年輪書鋪 〔看店 b389〕
+- `n15` 櫟火 麵包師 warm 麥香區 早起的爐子 〔看店 b431〕
+- `n16` 棉根 鐵匠 warm 麥香區 鐵屑巷鋪 〔看店 b452〕
+- `n17` 楓錘 草藥師 warm 麥香區 綠瓶子 〔看店 b472〕
+- `n18` 燈火 裁縫 grumpy 麥香區 風衣屋 〔看店 b494〕
+- `n19` 杉遠 攤販 warm 舊根里 根心廣場
+- `n20` 杉圓 攤販 grumpy 麥香區 根心廣場
+- `n21` 霧安 攤販 warm 城門區 根心廣場
+- `n22` 蕨橋 攤販 shy 麥香區 根心廣場
+- `n23` 栗安 攤販 dreamy 麥香區 根心廣場
+- `n24` 菱歌 攤販 chatty 鐵砧區 根心廣場
+- `n25` 蕨鐘 攤販 dreamy 東牆邊 根心廣場
+- `n26` 木鐘 守衛 shy 鐵砧區 巡邏路線
+- `n27` 葉圓 送貨員 warm 東牆邊 全城的店
+- `n28` 燈尾 孩子 dreamy 河岸區 城門外
+- `n29` 松雨 漁夫 dreamy 舊根里 運河邊
+- `n30` 柚川 石匠 shy 麥香區 城外的小路
+- `n31` 蘆圓 園丁 warm 東牆邊 根鬚園
+- `n32` 苔歌 孩子 dreamy 城門區 城門外
+- `n33` 麥灰 登環者 dreamy 東牆邊 北坡營地
+- `n34` 櫟燈 老人家 chatty 燈堂坡 燈堂坡
+- `n35` 棉窗 燈堂的人 shy 燈堂坡 燈堂
+- `n36` 蕨尾 送貨員 chatty 舊根里 全城的店
+- `n37` 榛窗 守衛 warm 染坊里 巡邏路線
+- `n38` 茶歌 老人家 chatty 鐵砧區 鐵砧區
+- `n39` 石蜜 石匠 warm 舊根里 城裡的石牆
+- `n40` 椿橋 漁夫 warm 舊根里 運河邊
+- `n41` 松火 孩子 chatty 舊根里 舊根里
+- `n42` 杉澤 守衛 dreamy 河岸區 巡邏路線
+- `n43` 栗錘 送貨員 chatty 舊根里 全城的店
+- `n44` 燈影 孩子 chatty 鐵砧區 鐵砧區
+- `n45` 茶蜜 漁夫 dreamy 河岸區 運河邊
+- `n46` 木安 石匠 grumpy 城門區 城裡的石牆
+- `n47` 石根 園丁 chatty 東牆邊 根鬚園
+- `n48` 露安 孩子 grumpy 麥香區 麥香區
+- `n49` 露丘 登環者 grumpy 燈堂坡 燈堂坡
+- `n50` 岩蜜 老人家 chatty 城門區 城門區
+- `n51` 櫟枝 燈堂的人 warm 燈堂坡 燈堂
+- `n52` 露舟 送貨員 dreamy 東牆邊 全城的店
+- `n53` 露影 守衛 chatty 城門區 巡邏路線
+- `n54` 茶暖 老人家 warm 燈堂坡 燈堂坡
+- `n55` 櫟川 石匠 warm 麥香區 城裡的石牆
+- `n56` 燈朮 漁夫 warm 麥香區 運河邊
+- `n57` 燈澤 孩子 grumpy 舊根里 舊根里
+- `n58` 棉籃 守衛 grumpy 河岸區 巡邏路線
+- `n59` 槐圓 送貨員 dreamy 舊根里 北坡營地
+- `n60` 木線 孩子 dreamy 河岸區 城門外
+- `n61` 霧鈴 漁夫 warm 河岸區 運河邊
+- `n62` 岩雨 石匠 chatty 舊根里 城外的小路
+- `n63` 岩灰 園丁 dreamy 東牆邊 根鬚園
+- `n64` 柚歌 孩子 grumpy 鐵砧區 鐵砧區
+- `n65` 松錘 登環者 dreamy 東牆邊 東牆邊
+- `n66` 榛川 老人家 warm 東牆邊 東牆邊
+- `n67` 苔窗 燈堂的人 warm 河岸區 燈堂
+- `n68` 陶穗 送貨員 dreamy 染坊里 全城的店
+- `n69` 禾灰 守衛 grumpy 麥香區 水門
+- `n70` 霧圓 老人家 dreamy 舊根里 舊根里
+- `n71` 禾根 石匠 grumpy 舊根里 城裡的石牆
+- `n72` 石鈴 漁夫 chatty 麥香區 運河邊
+- `n73` 露灰 孩子 shy 鐵砧區 城門外
+- `n74` 椿蜜 守衛 shy 舊根里 根門
+- `n75` 蕨澤 送貨員 shy 舊根里 全城的店
+- `n76` 藍尾 孩子 shy 染坊里 染坊里
+- `n77` 榛影 漁夫 chatty 河岸區 運河邊
+- `n78` 石橋 石匠 chatty 城門區 城裡的石牆
+- `n79` 燈安 園丁 shy 東牆邊 城外的小路
+- `n80` 麥遠 孩子 dreamy 東牆邊 東牆邊
+- `n81` 苔影 登環者 chatty 麥香區 麥香區
+- `n82` 楓舟 老人家 grumpy 麥香區 麥香區
+- `n83` 銅枝 燈堂的人 shy 河岸區 燈堂
+- `n84` 楓歌 送貨員 grumpy 舊根里 全城的店
+- `n85` 槐鹽 守衛 shy 鐵砧區 夜裡的街道
+- `n86` 棉灰 老人家 shy 燈堂坡 燈堂坡
+- `n87` 棉朮 石匠 shy 城門區 城裡的石牆
+- `n88` 陶舟 漁夫 dreamy 河岸區 運河邊
+- `n89` 麥鐘 孩子 chatty 燈堂坡 城門外
+- `n90` 露鐘 守衛 grumpy 舊根里 夜裡的街道
+- `n91` 藍穗 送貨員 shy 河岸區 全城的店
+- `n92` 陶線 孩子 warm 東牆邊 城門外
+- `n93` 苔朮 漁夫 dreamy 河岸區 運河邊
+- `n94` 木歌 石匠 grumpy 鐵砧區 城裡的石牆
+- `n95` 藍鐘 園丁 warm 染坊里 城外的小路
+- `n96` 葉枝 孩子 warm 鐵砧區 鐵砧區
+- `n97` 椿雨 登環者 shy 河岸區 河岸區
+- `n98` 葉川 老人家 grumpy 鐵砧區 鐵砧區
+- `n99` 霧燈 燈堂的人 grumpy 麥香區 燈堂
+- `n100` 槐籃 送貨員 dreamy 東牆邊 全城的店
+- `n101` 禾針 守衛 shy 舊根里 根門
+- `n102` 藍歌 老人家 shy 東牆邊 東牆邊
+- `n103` 苔錘 石匠 chatty 舊根里 城裡的石牆
+- `n104` 霧針 漁夫 dreamy 河岸區 運河邊
+- `n105` 柚舟 孩子 dreamy 舊根里 舊根里
+- `n106` 松丘 守衛 grumpy 麥香區 巡邏路線
+- `n107` 楓遠 送貨員 dreamy 河岸區 全城的店
+- `n108` 石朮 孩子 shy 東牆邊 城門外
+- `n109` 苔鹽 漁夫 chatty 城門區 運河邊
+- `n110` 栗雨 石匠 warm 東牆邊 城外的小路
+- `n111` 岩尾 園丁 shy 舊根里 根鬚園 〔養鳥人〕
+- `n112` 櫟安 孩子 shy 城門區 城門區
+- `n113` 禾蜜 登環者 chatty 東牆邊 林中營地
+- `n114` 槐根 老人家 shy 燈堂坡 燈堂坡
+- `n115` 麥根 燈堂的人 warm 河岸區 燈堂
+- `n116` 栗燈 送貨員 shy 河岸區 全城的店
+- `n117` 杉丘 守衛 chatty 麥香區 巡邏路線
+- `n118` 茶線 老人家 shy 鐵砧區 鐵砧區
+- `n119` 陶朮 石匠 shy 東牆邊 城外的小路
+- `n120` 栗朮 漁夫 dreamy 麥香區 運河邊
+- `n121` 豆穗 孩子 chatty 染坊里 染坊里
+- `n122` 栗鐘 守衛 shy 染坊里 草原門
+- `n123` 露籃 送貨員 warm 東牆邊 望風營地
+- `n124` 霧川 孩子 chatty 河岸區 河岸區
+- `n125` 棉穗 漁夫 dreamy 東牆邊 運河邊
+- `n126` 茶澤 石匠 grumpy 燈堂坡 城裡的石牆
+- `n127` 椿鹽 園丁 dreamy 東牆邊 根鬚園
+- `n128` 椿灰 孩子 chatty 河岸區 河岸區
+- `n129` 茶朮 登環者 grumpy 東牆邊 髓道營地
+- `n130` 梧線 老人家 chatty 河岸區 河岸區
+- `n131` 陶圓 燈堂的人 grumpy 舊根里 燈堂
+- `n132` 槐錘 送貨員 warm 河岸區 全城的店
+- `n133` 榛丘 守衛 shy 鐵砧區 夜裡的街道
+- `n134` 茶鈴 老人家 chatty 麥香區 麥香區
+- `n135` 杉枝 石匠 warm 河岸區 城裡的石牆
+- `n136` 棉鐘 漁夫 grumpy 鐵砧區 運河邊
+- `n137` 禾枝 孩子 chatty 鐵砧區 鐵砧區
+- `n138` 葉橋 守衛 warm 東牆邊 巡邏路線
+- `n139` 梧蜜 送貨員 grumpy 舊根里 全城的店
+- `n140` 松窗 孩子 shy 麥香區 城門外
+- `n141` 楓火 漁夫 dreamy 河岸區 運河邊
+- `n142` 燈圓 石匠 warm 鐵砧區 城外的小路
+- `n143` 茶尾 園丁 grumpy 河岸區 根鬚園
+- `n144` 燈灰 孩子 shy 燈堂坡 燈堂坡
+- `n145` 竹雨 登環者 grumpy 河岸區 髓道營地
+- `n146` 栗丘 老人家 grumpy 燈堂坡 燈堂坡
+- `n147` 木根 燈堂的人 shy 燈堂坡 燈堂
+- `n148` 蘆橋 送貨員 grumpy 東牆邊 望風營地
+- `n149` 燈穗 守衛 dreamy 麥香區 水門
+- `n150` 岩川 老人家 chatty 東牆邊 東牆邊
+- `n151` 禾尾 石匠 grumpy 燈堂坡 城裡的石牆
+- `n152` 葉暖 漁夫 chatty 東牆邊 運河邊
+- `n153` 露鹽 孩子 grumpy 麥香區 麥香區
+- `n154` 陶蜜 守衛 dreamy 東牆邊 巡邏路線
+- `n155` 霧鹽 送貨員 grumpy 河岸區 全城的店
+- `n156` 杉川 孩子 grumpy 鐵砧區 鐵砧區
+- `n157` 苔澤 漁夫 dreamy 舊根里 運河邊
+- `n158` 柚鐘 石匠 grumpy 鐵砧區 城裡的石牆
+- `n159` 葉灰 園丁 dreamy 麥香區 根鬚園
+- `n160` 槐枝 孩子 dreamy 東牆邊 東牆邊
+- `n161` 柚遠 登環者 dreamy 舊根里 舊根里
+- `n162` 銅線 老人家 warm 東牆邊 東牆邊
+- `n163` 茶影 燈堂的人 chatty 河岸區 燈堂
+- `n164` 燈針 送貨員 chatty 燈堂坡 全城的店
+- `n165` 藍朮 守衛 shy 河岸區 夜裡的街道
+- `n166` 葉錘 老人家 grumpy 舊根里 舊根里
+- `n167` 竹川 石匠 shy 麥香區 城裡的石牆
+- `n168` 榛錘 漁夫 grumpy 河岸區 運河邊
+- `n169` 杉安 孩子 dreamy 城門區 城門外
+- `n170` 梧錘 守衛 chatty 東牆邊 巡邏路線
+- `n171` 豆橋 送貨員 chatty 燈堂坡 全城的店
+- `n172` 陶灰 孩子 grumpy 東牆邊 東牆邊
+- `n173` 麥針 漁夫 shy 河岸區 運河邊
+- `n174` 霧丘 石匠 warm 城門區 城裡的石牆
+- `n175` 豆蜜 園丁 warm 東牆邊 城外的小路
+- `n176` 菱澤 孩子 shy 城門區 城門外
+- `n177` 棉橋 登環者 grumpy 麥香區 麥香區
+- `n178` 麥丘 老人家 warm 城門區 城門區
+- `n179` 栗澤 燈堂的人 grumpy 舊根里 燈堂
+- `n180` 露澤 送貨員 dreamy 燈堂坡 岩下營地
+- `n181` 菱火 守衛 shy 東牆邊 夜裡的街道
+- `n182` 岩火 老人家 grumpy 麥香區 麥香區
+- `n183` 竹澤 石匠 warm 鐵砧區 城裡的石牆
+- `n184` 霧澤 漁夫 dreamy 河岸區 運河邊
+- `n185` 松影 孩子 shy 東牆邊 東牆邊
+- `n186` 松蜜 守衛 chatty 舊根里 根門
+- `n187` 石丘 送貨員 chatty 河岸區 岩下營地
+- `n188` 葉鈴 孩子 dreamy 河岸區 城門外
+- `n189` 豆鈴 漁夫 grumpy 麥香區 運河邊
+- `n190` 木燈 石匠 grumpy 東牆邊 城裡的石牆
+- `n191` 柚鈴 園丁 shy 東牆邊 根鬚園
+- `n192` 石歌 孩子 shy 燈堂坡 燈堂坡
+- `n193` 葉線 登環者 warm 城門區 城門區
+- `n194` 麥燈 老人家 chatty 鐵砧區 鐵砧區
+- `n195` 栗枝 燈堂的人 shy 麥香區 燈堂
+- `n196` 椿圓 送貨員 warm 麥香區 全城的店
+- `n197` 棉針 守衛 grumpy 舊根里 根門
+- `n198` 菱灰 老人家 warm 麥香區 麥香區
+- `n199` 松針 石匠 grumpy 麥香區 城裡的石牆
+- `n200` 櫟線 漁夫 dreamy 河岸區 運河邊
+- `n201` 椿針 孩子 shy 麥香區 麥香區
+- `n202` 銅針 守衛 grumpy 舊根里 夜裡的街道
+- `n203` 栗圓 送貨員 dreamy 東牆邊 望風營地
+- `n204` 楓橋 孩子 dreamy 舊根里 舊根里
+- `n205` 豆安 漁夫 chatty 河岸區 運河邊
+- `n206` 石火 石匠 shy 城門區 城裡的石牆
+- `n207` 棉安 園丁 chatty 染坊里 城外的小路
+- `n208` 銅鈴 孩子 dreamy 城門區 城門區
+- `n209` 栗穗 登環者 dreamy 麥香區 麥香區
+- `n210` 榛蜜 老人家 shy 舊根里 舊根里
+- `n211` 苔穗 燈堂的人 grumpy 燈堂坡 燈堂
+- `n212` 茶根 送貨員 warm 染坊里 全城的店
+- `n213` 葉鐘 守衛 dreamy 舊根里 巡邏路線
+- `n214` 苔枝 老人家 warm 河岸區 河岸區
+- `n215` 蘆籃 石匠 chatty 麥香區 城外的小路
+- `n216` 榛灰 漁夫 dreamy 染坊里 運河邊
+- `n217` 椿根 孩子 warm 鐵砧區 鐵砧區
+- `n218` 霧火 守衛 chatty 麥香區 巡邏路線
+- `n219` 菱蜜 送貨員 grumpy 東牆邊 全城的店
+- `n220` 木蜜 孩子 shy 舊根里 城門外
+- `n221` 陶鹽 漁夫 shy 東牆邊 運河邊
+- `n222` 禾影 石匠 grumpy 舊根里 城裡的石牆
+- `n223` 禾鐘 園丁 shy 燈堂坡 根鬚園
+- `n224` 銅尾 孩子 warm 東牆邊 城門外
+- `n225` 豆根 登環者 warm 東牆邊 北坡營地
+- `n226` 麥橋 老人家 shy 河岸區 河岸區
+- `n227` 椿穗 燈堂的人 shy 舊根里 燈堂
+- `n228` 麥影 送貨員 warm 舊根里 全城的店
+- `n229` 柚安 守衛 grumpy 東牆邊 草原門
+- `n230` 槐穗 老人家 grumpy 東牆邊 東牆邊
+- `n231` 陶枝 石匠 chatty 鐵砧區 城裡的石牆
+- `n232` 松暖 漁夫 shy 河岸區 運河邊
+- `n233` 露芽 孩子 shy 城門區 城門區
+- `n234` 椿朮 守衛 chatty 麥香區 水門
+- `n235` 葉影 送貨員 grumpy 麥香區 全城的店
+- `n236` 菱鹽 孩子 grumpy 東牆邊 東牆邊
+- `n237` 竹火 漁夫 warm 河岸區 運河邊
+- `n238` 銅圓 石匠 chatty 鐵砧區 城裡的石牆
+- `n239` 槐朮 園丁 shy 東牆邊 根鬚園
+- `n240` 蘆安 孩子 grumpy 鐵砧區 鐵砧區
+- `n241` 霧影 登環者 shy 城門區 水邊營地
+- `n242` 露錘 老人家 grumpy 舊根里 舊根里
+- `n243` 陶根 燈堂的人 dreamy 燈堂坡 燈堂
+- `n244` 銅川 送貨員 warm 舊根里 全城的店
+- `n245` 榛朮 守衛 warm 河岸區 根門
+- `n246` 茶圓 老人家 shy 鐵砧區 鐵砧區
+- `n247` 蕨歌 石匠 dreamy 城門區 城裡的石牆
+- `n248` 竹針 漁夫 chatty 麥香區 運河邊
+- `n249` 銅灰 孩子 shy 麥香區 麥香區
+- `n250` 麥尾 守衛 shy 舊根里 夜裡的街道
+- `n251` 霧枝 送貨員 grumpy 河岸區 全城的店
+- `n252` 櫟灰 孩子 warm 東牆邊 東牆邊
+- `n253` 榛鹽 漁夫 grumpy 河岸區 運河邊
+- `n254` 菱窗 石匠 chatty 鐵砧區 城外的小路
+- `n255` 榛澤 園丁 grumpy 麥香區 根鬚園
+- `n256` 木舟 孩子 chatty 東牆邊 東牆邊
+- `n257` 竹鈴 登環者 warm 河岸區 水邊營地
+- `n258` 石暖 老人家 shy 染坊里 染坊里
+- `n259` 茶火 燈堂的人 chatty 燈堂坡 燈堂
+- `n260` 豆雨 送貨員 grumpy 河岸區 北坡營地
+- `n261` 蕨針 守衛 warm 鐵砧區 巡邏路線
+- `n262` 藍蜜 老人家 dreamy 麥香區 麥香區
+- `n263` 石枝 石匠 chatty 麥香區 城裡的石牆
+- `n264` 禾丘 漁夫 shy 燈堂坡 運河邊
+- `n265` 石雨 孩子 chatty 燈堂坡 燈堂坡
+- `n266` 楓鐘 守衛 chatty 麥香區 夜裡的街道
+- `n267` 苔舟 送貨員 warm 東牆邊 全城的店
+- `n268` 禾窗 孩子 grumpy 麥香區 城門外
+- `n269` 蘆枝 漁夫 warm 東牆邊 運河邊
+- `n270` 竹根 石匠 chatty 燈堂坡 城裡的石牆
+- `n271` 柚雨 園丁 warm 舊根里 根鬚園
+- `n272` 麥籃 孩子 dreamy 東牆邊 東牆邊
+- `n273` 麥窗 登環者 grumpy 舊根里 北坡營地
+- `n274` 椿枝 老人家 dreamy 舊根里 舊根里
+- `n275` 露根 燈堂的人 shy 燈堂坡 燈堂
+- `n276` 露蜜 送貨員 chatty 舊根里 北坡營地
+- `n277` 栗針 守衛 chatty 舊根里 巡邏路線
+- `n278` 岩丘 老人家 chatty 麥香區 麥香區
+- `n279` 櫟針 石匠 shy 舊根里 城裡的石牆
+- `n280` 蘆丘 漁夫 shy 河岸區 運河邊 〔老水手〕
+- `n281` 石錘 孩子 chatty 鐵砧區 鐵砧區
+- `n282` 梧籃 守衛 shy 舊根里 根門
+- `n283` 椿鐘 送貨員 grumpy 燈堂坡 全城的店
+- `n284` 藍根 孩子 shy 東牆邊 城門外
+- `n285` 椿窗 漁夫 warm 河岸區 運河邊
+- `n286` 栗火 石匠 dreamy 麥香區 城裡的石牆
+- `n287` 榛安 園丁 dreamy 舊根里 根鬚園
+- `n288` 蕨籃 孩子 dreamy 河岸區 河岸區
+- `n289` 櫟鈴 登環者 warm 河岸區 舊環營地
+- `n290` 苔丘 老人家 chatty 燈堂坡 燈堂坡
+- `n291` 銅影 燈堂的人 grumpy 燈堂坡 燈堂
+- `n292` 梧灰 送貨員 chatty 麥香區 岩下營地
+- `n293` 苔線 守衛 shy 鐵砧區 巡邏路線
+- `n294` 松遠 老人家 shy 東牆邊 東牆邊
+- `n295` 櫟芽 石匠 warm 鐵砧區 城裡的石牆
+- `n296` 椿遠 漁夫 dreamy 河岸區 運河邊
+- `n297` 豆丘 孩子 grumpy 染坊里 城門外
+- `n298` 杉錘 守衛 shy 麥香區 巡邏路線
+- `n299` 槐火 送貨員 chatty 鐵砧區 林中營地
+- `n300` 杉窗 孩子 warm 河岸區 河岸區
+- `n301` 木圓 漁夫 warm 河岸區 運河邊
+- `n302` 柚錘 石匠 warm 麥香區 城外的小路
+- `n303` 松鈴 園丁 chatty 染坊里 根鬚園
+- `n304` 岩穗 孩子 warm 染坊里 染坊里
+- `n305` 茶雨 登環者 chatty 麥香區 舊環營地
+- `n306` 豆芽 老人家 dreamy 鐵砧區 鐵砧區
+- `n307` 木雨 燈堂的人 grumpy 燈堂坡 燈堂
+- `n308` 櫟蜜 送貨員 warm 東牆邊 望風營地
+- `n309` 蕨窗 守衛 chatty 燈堂坡 夜裡的街道
+- `n310` 藍雨 老人家 chatty 東牆邊 東牆邊
+- `n311` 梧舟 石匠 dreamy 舊根里 城裡的石牆
+- `n312` 竹線 漁夫 grumpy 河岸區 運河邊
+- `n313` 楓影 孩子 shy 燈堂坡 燈堂坡
+- `n314` 禾暖 守衛 warm 東牆邊 巡邏路線
+- `n315` 菱針 送貨員 shy 東牆邊 全城的店
+- `n316` 櫟尾 孩子 warm 舊根里 舊根里
+- `n317` 藍火 漁夫 shy 河岸區 運河邊
+- `n318` 岩燈 石匠 chatty 鐵砧區 城裡的石牆
+- `n319` 豆川 園丁 dreamy 東牆邊 根鬚園
+- `n320` 露窗 孩子 grumpy 舊根里 舊根里
+- `n321` 麥雨 登環者 warm 麥香區 髓道營地
+- `n322` 陶鈴 老人家 dreamy 鐵砧區 鐵砧區
+- `n323` 蘆雨 燈堂的人 dreamy 麥香區 燈堂
+- `n324` 槐針 送貨員 dreamy 舊根里 舊環營地
+- `n325` 葉窗 守衛 chatty 麥香區 夜裡的街道
+- `n326` 杉影 老人家 chatty 舊根里 舊根里
+- `n327` 茶鹽 石匠 dreamy 城門區 城裡的石牆
+- `n328` 銅澤 漁夫 chatty 河岸區 運河邊
+- `n329` 蘆針 孩子 shy 東牆邊 東牆邊
+- `n330` 槐鐘 守衛 shy 城門區 巡邏路線
+- `n331` 槐影 送貨員 dreamy 舊根里 全城的店
+- `n332` 槐鈴 孩子 grumpy 東牆邊 東牆邊
+- `n333` 石窗 漁夫 dreamy 河岸區 運河邊
+- `n334` 茶鐘 石匠 warm 城門區 城裡的石牆
+- `n335` 藍錘 園丁 shy 東牆邊 根鬚園
+- `n336` 石芽 孩子 chatty 鐵砧區 鐵砧區
+- `n337` 霧錘 登環者 shy 燈堂坡 岩下營地
+- `n338` 柚根 老人家 grumpy 河岸區 河岸區 〔教書人〕
+- `n339` 柚澤 燈堂的人 dreamy 舊根里 燈堂
+- `n340` 楓灰 送貨員 warm 麥香區 全城的店
+- `n341` 菱線 守衛 warm 東牆邊 巡邏路線
+- `n342` 蘆澤 老人家 chatty 舊根里 舊根里
+- `n343` 葉舟 石匠 grumpy 鐵砧區 城裡的石牆
+- `n344` 茶枝 漁夫 grumpy 河岸區 運河邊
+- `n345` 霧穗 孩子 shy 染坊里 染坊里
+- `n346` 陶尾 守衛 dreamy 麥香區 夜裡的街道
+- `n347` 茶窗 送貨員 shy 舊根里 全城的店
+- `n348` 葉蜜 孩子 warm 城門區 城門外
+- `n349` 竹鹽 漁夫 grumpy 河岸區 運河邊
+- `n350` 竹安 石匠 grumpy 東牆邊 城外的小路
+- `n351` 蕨錘 園丁 shy 鐵砧區 根鬚園
+- `n352` 石尾 孩子 chatty 東牆邊 東牆邊
+- `n353` 蘆舟 登環者 shy 麥香區 岩下營地
+- `n354` 椿安 老人家 chatty 麥香區 麥香區
+- `n355` 椿歌 燈堂的人 warm 燈堂坡 燈堂
+- `n356` 楓鈴 送貨員 warm 燈堂坡 望風營地
+- `n357` 榛芽 守衛 shy 鐵砧區 巡邏路線
+- `n358` 竹圓 老人家 grumpy 舊根里 舊根里
+- `n359` 栗灰 石匠 warm 燈堂坡 城外的小路
+- `n360` 松歌 漁夫 grumpy 東牆邊 運河邊
+- `n361` 苔籃 孩子 dreamy 東牆邊 東牆邊
+- `n362` 苔安 守衛 shy 東牆邊 草原門
+- `n363` 霧暖 送貨員 warm 河岸區 全城的店
+- `n364` 銅蜜 孩子 grumpy 東牆邊 東牆邊
+- `n365` 菱圓 漁夫 dreamy 河岸區 運河邊
+- `n366` 銅火 石匠 warm 麥香區 城裡的石牆 〔鐘匠〕
+- `n367` 燈丘 園丁 shy 染坊里 根鬚園
+- `n368` 陶火 孩子 shy 染坊里 城門外
+- `n369` 藍燈 登環者 warm 麥香區 麥香區
+- `n370` 松朮 老人家 grumpy 燈堂坡 燈堂坡
+- `n371` 豆朮 燈堂的人 shy 燈堂坡 燈堂
+- `n372` 梧歌 送貨員 chatty 燈堂坡 望風營地
+- `n373` 燈歌 守衛 warm 舊根里 巡邏路線
+- `n374` 松橋 老人家 shy 麥香區 麥香區
+- `n375` 杉根 石匠 shy 鐵砧區 城裡的石牆
+- `n376` 榛穗 漁夫 warm 河岸區 運河邊
+- `n377` 陶芽 孩子 shy 舊根里 舊根里
+- `n378` 棉鹽 守衛 shy 東牆邊 巡邏路線
+- `n379` 槐澤 送貨員 dreamy 東牆邊 全城的店
+- `n380` 櫟雨 孩子 dreamy 鐵砧區 城門外
+- `n381` 楓澤 漁夫 warm 河岸區 運河邊
+- `n382` 石川 石匠 chatty 舊根里 城裡的石牆
+- `n383` 霧橋 園丁 shy 東牆邊 城外的小路
+- `n384` 菱枝 孩子 warm 鐵砧區 鐵砧區
+- `n385` 藍芽 登環者 shy 舊根里 岩下營地
+- `n386` 苔芽 老人家 dreamy 東牆邊 東牆邊 〔編織者〕
+- `n387` 松鐘 燈堂的人 warm 燈堂坡 燈堂
+- `n388` 松安 送貨員 dreamy 麥香區 全城的店
+- `n389` 杉橋 守衛 warm 麥香區 水門
+- `n390` 栗歌 老人家 warm 舊根里 舊根里
+- `n391` 竹丘 石匠 warm 鐵砧區 城裡的石牆
+- `n392` 露雨 漁夫 shy 河岸區 運河邊
+- `n393` 栗影 孩子 dreamy 舊根里 舊根里
+- `n394` 杉鐘 守衛 warm 東牆邊 巡邏路線
+- `n395` 蘆鈴 送貨員 dreamy 東牆邊 全城的店
+- `n396` 梧穗 孩子 chatty 城門區 城門外
+- `n397` 竹芽 漁夫 shy 燈堂坡 運河邊
+- `n398` 竹歌 石匠 dreamy 河岸區 城裡的石牆
+- `n399` 松鹽 園丁 dreamy 河岸區 城外的小路
+- `n400` 岩針 孩子 grumpy 東牆邊 東牆邊
+- `n401` 木枝 登環者 dreamy 城門區 城門區
+- `n402` 榛舟 老人家 shy 燈堂坡 燈堂坡
+- `n403` 燈窗 燈堂的人 shy 燈堂坡 燈堂
+- `n404` 陶影 送貨員 dreamy 舊根里 全城的店
+- `n405` 木丘 守衛 grumpy 鐵砧區 根門
+- `n406` 燈暖 老人家 chatty 東牆邊 東牆邊
+- `n407` 梧燈 石匠 dreamy 鐵砧區 城外的小路
+- `n408` 榛雨 漁夫 dreamy 河岸區 運河邊
+- `n409` 梧窗 孩子 shy 河岸區 河岸區
+- `n410` 蕨圓 守衛 dreamy 東牆邊 巡邏路線
+- `n411` 豆灰 送貨員 shy 河岸區 全城的店
+- `n412` 梧芽 孩子 shy 舊根里 舊根里
+- `n413` 禾雨 漁夫 warm 東牆邊 運河邊
+- `n414` 石線 石匠 warm 城門區 城裡的石牆
+- `n415` 蘆蜜 園丁 warm 東牆邊 根鬚園
+- `n416` 櫟歌 孩子 grumpy 麥香區 城門外
+- `n417` 榛尾 登環者 grumpy 麥香區 麥香區
+- `n418` 麥穗 老人家 grumpy 河岸區 河岸區
+- `n419` 蘆芽 燈堂的人 warm 河岸區 燈堂
+- `n420` 木火 送貨員 shy 城門區 全城的店
+- `n421` 石圓 守衛 chatty 麥香區 水門
+- `n422` 麥鹽 老人家 warm 鐵砧區 鐵砧區
+- `n423` 禾橋 石匠 dreamy 燈堂坡 城裡的石牆
+- `n424` 霧籃 漁夫 dreamy 河岸區 運河邊
+- `n425` 銅舟 孩子 grumpy 麥香區 麥香區
+- `n426` 露歌 守衛 warm 河岸區 草原門
+- `n427` 茶安 送貨員 shy 舊根里 全城的店
+- `n428` 蕨芽 孩子 shy 東牆邊 東牆邊
+- `n429` 藍鈴 漁夫 chatty 城門區 運河邊
+- `n430` 松圓 石匠 dreamy 鐵砧區 城裡的石牆
+- `n431` 菱鈴 園丁 shy 染坊里 根鬚園
+- `n432` 櫟影 孩子 grumpy 河岸區 城門外
+- `n433` 木遠 登環者 dreamy 麥香區 林中營地
+- `n434` 藍圓 老人家 chatty 舊根里 舊根里
+- `n435` 蘆鐘 燈堂的人 dreamy 燈堂坡 燈堂
+- `n436` 豆燈 送貨員 dreamy 燈堂坡 岩下營地
+- `n437` 茶遠 守衛 chatty 河岸區 巡邏路線
+- `n438` 槐線 老人家 grumpy 舊根里 舊根里
+- `n439` 櫟遠 石匠 chatty 東牆邊 城裡的石牆
+- `n440` 栗川 漁夫 dreamy 河岸區 運河邊
+- `n441` 麥舟 孩子 grumpy 舊根里 舊根里
+- `n442` 楓燈 守衛 grumpy 麥香區 巡邏路線
+- `n443` 苔火 送貨員 chatty 東牆邊 全城的店
+- `n444` 石影 孩子 warm 舊根里 舊根里
+- `n445` 葉澤 漁夫 warm 東牆邊 運河邊
+- `n446` 葉鹽 石匠 chatty 麥香區 城裡的石牆
+- `n447` 椿燈 園丁 chatty 燈堂坡 根鬚園
+- `n448` 杉芽 孩子 shy 東牆邊 東牆邊
+- `n449` 葉尾 登環者 grumpy 舊根里 岩下營地
+- `n450` 楓枝 老人家 shy 東牆邊 東牆邊
+- `n451` 梧火 燈堂的人 grumpy 東牆邊 燈堂
+- `n452` 梧丘 送貨員 shy 河岸區 全城的店
+- `n453` 麥安 守衛 chatty 舊根里 巡邏路線
+- `n454` 豆鹽 老人家 chatty 燈堂坡 燈堂坡
+- `n455` 蕨安 石匠 grumpy 河岸區 城裡的石牆
+- `n456` 銅窗 漁夫 grumpy 舊根里 運河邊
+- `n457` 槐尾 孩子 dreamy 河岸區 河岸區
+- `n458` 葉芽 守衛 warm 東牆邊 巡邏路線
+- `n459` 櫟鹽 送貨員 dreamy 東牆邊 全城的店
+- `n460` 菱舟 孩子 grumpy 東牆邊 城門外
+- `n461` 燈橋 漁夫 warm 東牆邊 運河邊
+- `n462` 銅雨 石匠 grumpy 鐵砧區 城裡的石牆
+- `n463` 木澤 園丁 warm 東牆邊 城外的小路
+- `n464` 棉暖 孩子 shy 東牆邊 城門外
+- `n465` 苔燈 登環者 shy 燈堂坡 燈堂坡
+- `n466` 槐丘 老人家 grumpy 鐵砧區 鐵砧區
+- `n467` 柚燈 燈堂的人 warm 燈堂坡 燈堂
+- `n468` 蕨雨 送貨員 chatty 東牆邊 岩下營地
+- `n469` 蘆燈 守衛 chatty 舊根里 巡邏路線
+- `n470` 棉丘 老人家 warm 麥香區 麥香區
+- `n471` 銅根 石匠 dreamy 舊根里 城外的小路
+- `n472` 露暖 漁夫 warm 河岸區 運河邊
+- `n473` 露朮 孩子 chatty 燈堂坡 燈堂坡
+- `n474` 棉川 守衛 warm 燈堂坡 草原門
+- `n475` 霧鐘 送貨員 warm 河岸區 北坡營地
+- `n476` 豆澤 孩子 warm 鐵砧區 鐵砧區
+- `n477` 槐雨 漁夫 dreamy 河岸區 運河邊
+- `n478` 蕨朮 石匠 grumpy 鐵砧區 城外的小路
+- `n479` 露川 園丁 shy 染坊里 城外的小路
+- `n480` 梧遠 孩子 shy 東牆邊 東牆邊
+- `n481` 露火 登環者 shy 東牆邊 望風營地
+- `n482` 豆火 老人家 grumpy 東牆邊 東牆邊
+- `n483` 椿籃 燈堂的人 dreamy 城門區 燈堂
+- `n484` 栗暖 送貨員 dreamy 東牆邊 全城的店
+- `n485` 竹尾 守衛 shy 舊根里 根門
+- `n486` 椿暖 老人家 warm 燈堂坡 燈堂坡
+- `n487` 梧針 石匠 shy 舊根里 城裡的石牆
+- `n488` 蘆火 漁夫 chatty 河岸區 運河邊
+- `n489` 石安 孩子 grumpy 鐵砧區 鐵砧區
+- `n490` 露橋 守衛 warm 舊根里 巡邏路線
+- `n491` 燈蜜 送貨員 warm 東牆邊 望風營地
+- `n492` 燈錘 孩子 shy 鐵砧區 鐵砧區
+- `n493` 岩枝 漁夫 shy 燈堂坡 運河邊
+- `n494` 楓尾 石匠 dreamy 鐵砧區 城外的小路
