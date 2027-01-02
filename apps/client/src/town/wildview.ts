@@ -36,7 +36,8 @@ export function tint(x: number, z: number, h: number, slope: number, out: THREE.
   if (s > 0) { const ring = 0.5 + 0.5 * Math.sin(h * 1.7 + 2.2 * noise(x / 18, z / 18)); for (const [c, w] of cliff) { U.copy(c[0]!).lerp(ring > 0.5 ? c[2]! : c[1]!, Math.abs(ring - 0.5) * 1.5); if (w === 1 && c === HUE.meadow.steep) T.copy(U); else T.lerp(U, w); } out.lerp(T, s); }
   // 年輪壁越高越淡，看起來才遠；四面的底色不同
   const dx = x - RING.x, dz = z - RING.z, rim = Math.hypot(dx, dz); if (rim > RING.r - 30) { const e = dx / rim, d = dz / rim; T.setRGB(0, 0, 0); const side = [Math.max(0, -d) ** 2, Math.max(0, e) ** 2, Math.max(0, d) ** 2, Math.max(0, -e) ** 2]; side.forEach((w, i) => T.add(U.copy(SIDE[i]!).multiplyScalar(w))); out.lerp(T, THREE.MathUtils.smoothstep(rim, RING.r - 30, RING.r + 10) * (0.4 + 0.4 * THREE.MathUtils.smoothstep(h, 10, 130))); }
-  if (how) { how.b = b; how.path = path; } return out;
+  // 花樣到壁腳為止，不爬上年輪壁
+  if (how) { how.b = b; how.path = Math.max(path, 1.25 * THREE.MathUtils.smoothstep(rim, RING.r - 34, RING.r - 12)); } return out;
 }
 
 /** 最粗的那一級也要看得出輪廓：平地每邊 6 格，丘與崖 12 格，又細又陡的石柱 24 格。 */
@@ -165,7 +166,7 @@ export class WildView {
       for (const s of SHAPES) if (s.kind === 'pillar') this.pillar(m, s);
     }, 71, true);
     for (const o of g.children) o.castShadow = o.name !== 'ink' && !this.low; this.stuff.add(g);
-    // 石頭的長相跟著地走：草原與密林是圓的、高地是一層一層的、遺跡是切過的、蜜階是滴成的
+    // 石頭的長相跟著地走：草原與密林是圓的、高地是一層一層的、遺跡是切過的、蜜階是滴成的、捲皮谷是樹瘤
     const rocks = SHAPES.filter((s) => s.kind === 'rock').map((s) => { const l = landAt(s.a[0], s.a[2]); return { s, land: (l === 'deep' ? 'meadow' : l) as Wilds }; }), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), A = new THREE.Vector3(0, 1, 0), hue = new THREE.Color();
     for (const form of Object.keys(ROCKS) as RockForm[]) {
       const list = rocks.filter((r) => CARDS[r.land].rock.form === form); if (!list.length) continue;

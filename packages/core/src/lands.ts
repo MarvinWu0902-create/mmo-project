@@ -29,7 +29,7 @@ export interface LandCard {
   lawn: [string, string, number];
   /** 樹種比例，以及每一格長出樹的機會。 */
   trees: readonly [TreeKind, number][]; wood: number;
-  rock: { form: 'round' | 'slate' | 'block' | 'drop'; hue: [string, string] };
+  rock: { form: 'round' | 'slate' | 'block' | 'drop' | 'knot'; hue: [string, string] };
   flora: readonly FloraKind[];
   /** 底聲、近聲、下雨時的近聲，還有踩在上面多出來的那一層。 */
   sound: { bed: string; level: number; near: readonly Call[]; rain: readonly Call[]; step: { name: string; gain: number; rate: number } | null; /** 兩聲之間隔幾秒。 */ rest: [number, number] };
@@ -81,7 +81,7 @@ export const CARDS: Record<Wilds, LandCard> = {
     id: 'curl', name: LANDS.curl, promise: '樹也會蛻皮。',
     ground: { flat: [['#dcc8b4', '#c8b09c'], ['#c4a088', '#b08c78'], ['#e6d8c8', '#d0bcaa']], steep: ['#b89884', '#98786a', '#d8c0ac'], wet: '#9a8474' },
     lawn: ['#c8b89a', '#a89c80', 0.05], trees: [['scroll', 0.72], ['birch', 0.28]], wood: 0.2,
-    rock: { form: 'round', hue: ['#c8b4a4', '#a89484'] }, flora: ['chips', 'curlcap', 'barklamp', 'ribbon'],
+    rock: { form: 'knot', hue: ['#e0cbb8', '#c0a590'] }, flora: ['chips', 'curlcap', 'barklamp', 'ribbon'],
     sound: { bed: 'bed-curl', level: 0.55, rest: [3, 9], step: { name: 'crackle', gain: 0.5, rate: 1.1 }, near: [{ name: 'crackle', gain: 1.5, rate: [0.7, 1.1], y: 0.5, n: [1, 3], gap: 300 }, { name: 'tube', gain: 1.5, rate: [0.8, 1.2], y: 1.5 }], rain: [{ name: 'drum', gain: 1.4, rate: [0.8, 1.35], y: 1, n: [4, 9], gap: 170 }, { name: 'tube', gain: 1, rate: [0.55, 0.7], y: 1.5 }] },
   },
   honey: {
