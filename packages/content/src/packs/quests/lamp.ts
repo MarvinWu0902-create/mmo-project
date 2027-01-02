@@ -33,7 +33,7 @@ export const quests: Quest[] = [
         { id: 'door', pick: '向松朮要來那張紙，塞進栗丘的門縫', to: null, say: [{ who: 'person:n146', mood: 6, text: ['誰塞的？這麼醜的字，全坡只有一個人寫得出來！', '把我寫成「果丘」。九紋了，還是多一撇少一點。', '叫他自己來改。門我先不閂。'] }], after: [{ k: 'bond', who: 'person:n146', n: 3 }] } ] },
     ], after: [{ k: 'pay', n: 7 }] },
   { id: 'lamp.silent-round', kind: 'quest', name: '九盞不說話', who: 'person:n211', from: '走燈不准說話這條規矩，是很久以前一個走燈的人自己加的。那晚他一路跟朋友聊天，走過一個在哭的孩子旁邊，沒有聽見。規矩傳下來，只剩「不准說話」，沒有人記得是為了聽。', links: ['quest:lamp.three-fake-secrets', 'gear:wear.chapel-white', 'place:lane.stone-steps', 'quest:lamp.rule-forty-two'],
-    ask: ['今晚少一個走燈的。你，手穩不穩？', '九盞，照順序。路上不准說話，一個字都不行。', '說了，從第一盞重來。我重來過四次。'], why: '他年年守這條規矩，從來沒有人告訴過他是為了什麼。', turn: '不准說話的規矩，是為了讓走燈的人聽見路上的哭聲。', snag: 'rule', plight: 'stubborn', drop: '那我一個人走。九盞而已。腳又不是紙做的。',
+    ask: ['今晚少一個走燈的。你，手穩不穩？', '九盞，照順序。路上不准說話，一個字都不行。', '說了，從第一盞重來。我重來過四次。'], why: '他每一紋都守這條規矩，從來沒有人告訴過他是為了什麼。', turn: '不准說話的規矩，是為了讓走燈的人聽見路上的哭聲。', snag: 'rule', plight: 'stubborn', drop: '那我一個人走。九盞而已。腳又不是紙做的。',
     beats: [
       { id: 'start', do: 'try', how: 'hush', at: 'place:town.chapel', when: { hour: [19, 24] }, hint: '入夜後到燈堂，接過火種，把嘴閉上。', say: [{ who: 'me', text: ['苔穗點點頭，把火種交給你。從這裡開始，一個字都不行。'] }], next: 'fourth' },
       { id: 'fourth', do: 'go', at: 'place:lane.stone-steps', when: { hour: [19, 3] }, hint: '沿石階巷往下，點到第四盞。', say: [{ who: 'me', text: ['第四盞亮了。轉角有人在吸鼻子，很小聲。', '平常你一定走過去了。'] }, { who: 'person:n192', mood: 5, text: ['你是燈堂的人嗎？我鞋子掉了一隻。', '我家，是哪一邊？'] }], next: 'say' },

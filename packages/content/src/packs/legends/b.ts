@@ -84,12 +84,12 @@ export const legends: Legend[] = [
       ] },
     ], after: [{ k: 'talk', rumor: 'rumor:wild.throat-breath' }] },
 
-  { id: 'b.drag-marks', kind: 'legend', name: '往城裡拖的痕跡', who: 'person:n37', from: '深林孤石沒有誰在拖。是地底的根一紋一紋把它往廣場底下收，跟歸根是同一件事，只是這塊石頭太大，收得很慢。三個守衛的圖都沒畫錯：榛窗畫的是三紋前，杉澤是去年，露影是塔門打開以後，每張都比上一張近。隊長罵他們偷懶，是因為他自己年輕時畫的那張更遠，他以為記錯的是自己。線一直拉下去，會停在廣場的鐘底下。', links: ['place:deep', 'quest:anvil.short-road', 'quest:meadow.nothing-post', 'quest:wheat.bowing-wheat', 'rumor:wild.short-road'], why: '榛窗被罰重畫過四次。他想知道自己的眼睛有沒有問題，有的話他就不能再守夜了。',
+  { id: 'b.drag-marks', kind: 'legend', name: '往城裡拖的痕跡', who: 'person:n37', from: '深林孤石沒有誰在拖。是地底的根一紋一紋把它往廣場底下收，跟歸根是同一件事，只是這塊石頭太大，收得很慢。三個守衛的圖都沒畫錯：榛窗畫的是三紋前，杉澤是上一紋，露影是塔門打開以後，每張都比上一張近。隊長罵他們偷懶，是因為他自己年輕時畫的那張更遠，他以為記錯的是自己。線一直拉下去，會停在廣場的鐘底下。', links: ['place:deep', 'quest:anvil.short-road', 'quest:meadow.nothing-post', 'quest:wheat.bowing-wheat', 'rumor:wild.short-road'], why: '榛窗被罰重畫過四次。他想知道自己的眼睛有沒有問題，有的話他就不能再守夜了。',
     says: [
       { by: 'person:n37', text: ['我蹲在旁邊畫的，離它不到三步。', '它就在溪邊。我可以把鞋脫給你看，鞋濕過。'], truth: 'half', clash: 'where' },
       { by: 'person:n42', text: ['溪邊沒有石頭。它在一塊沒有樹的地方。', '石頭站著沒動，是樹走開了。'], truth: 'half', clash: 'where' },
       { by: 'person:n53', text: ['寬過三輛車！一定是有東西在拖！', '馱山獸啦，不然是誰，拿石頭回去蓋房子嘛！'], truth: 'no' },
-      { by: 'person:n106', text: ['三個都沒去。坐在林門外面亂畫的。', '我當年也是這樣。'], truth: 'no' },
+      { by: 'person:n106', text: ['三個都沒去。坐在林門外面亂畫的。', '我以前也是這樣。'], truth: 'no' },
     ], proof: 'thing:keep.patrol-hazel', turns: [1, 2, 3], opens: { ask: '那條線穿過林門，穿過三條街，停在廣場那口鐘底下。是石頭要去找鐘，還是鐘在叫它？', ref: 'legend:b.tall-bell' },
     beats: [
       { id: 'hazel', do: 'take', what: 'thing:keep.patrol-hazel', at: 'person:n37', hint: '巡邏守衛榛窗被罰重畫了好幾次地圖。問他肯不肯借一張。', say: [{ mood: 5, text: ['拿去吧，這張是隊長揉過的，我又攤平了。', '杉澤有一張，露影也有一張。三張都是同一塊石頭。', '你告訴我，誰的眼睛壞了。我的話，也要說喔。'] }], next: 'dream' },

@@ -119,7 +119,7 @@ export const quests: Quest[] = [
       { id: 'more', do: 'wait', at: { near: 'place:town.forestgate', r: 60 }, n: 6, hint: '跟木線再找一會兒。別抬頭。', say: [{ who: 'me', text: ['你們翻了三叢草，從那棵樹底下經過四次。', '鞋子越晃越高興。點燈的時候，他自己跳下來了。'] }], after: [{ k: 'bond', who: 'person:n108', n: 4 }, { k: 'give', item: 'thing:eggs', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 3 }] },
   { id: 'forest.gathered-down', kind: 'quest', name: '撿來的絨', who: 'person:n13', from: '苔窩的母狼把換下來的底絨留給還沒睜眼的小狼當被子。栗根以為那是沒人要的。', links: ['quest:meadow.seven-snares', 'recipe:smith.wolf-lining', 'gear:charms.husk-pouch'],
-    ask: ['落葉巷下個月要多一個孩子，我想縫件小襖。', '狼窩口有換下來的底絨，等牠們出門再去撿，別動劍喔。'], why: '她自己的孩子小時候沒有穿暖，她一直記著。', turn: '那堆絨底下睡著一隻小狼。', snag: 'foe', plight: 'hopeful', board: 'place:b365', drop: '不勉強。我拿舊棉襖拆一拆也行。',
+    ask: ['落葉巷下個輪月要多一個孩子，我想縫件小襖。', '狼窩口有換下來的底絨，等牠們出門再去撿，別動劍喔。'], why: '她自己的孩子小時候沒有穿暖，她一直記著。', turn: '那堆絨底下睡著一隻小狼。', snag: 'foe', plight: 'hopeful', board: 'place:b365', drop: '不勉強。我拿舊棉襖拆一拆也行。',
     beats: [
       { id: 'hide', do: 'wait', at: { near: 'place:den.moss', r: 45 }, n: 6, when: { hour: [19, 24] }, hint: '林中營地南邊的狼窩。入夜後趴低，等牠們出門。', say: [{ who: 'me', text: ['三隻狼從你旁邊過去，最後一隻停下來聞了聞。', '牠也走了。窩口的石頭上有一大團絨。'] }], next: 'down' },
       { id: 'down', do: 'take', at: 'place:den.moss', what: 'thing:raw.wolf-down', n: 4, hint: '手腳輕一點，把絨抱起來。', say: [{ who: 'me', text: ['又厚又暖，抱了滿懷。', '底下有個東西打了個噴嚏。'] }], next: 'pup' },

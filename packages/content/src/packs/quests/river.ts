@@ -75,13 +75,13 @@ export const quests: Quest[] = [
       { id: 'hand', do: 'give', at: 'person:n280', what: 'thing:tool.double-rope', hint: '一條雙回頭繩，在井口掛過，沾了一層白。', say: [{ text: ['這個結是我教的。這個鹽不是我的。', '你先別說是哪裡。讓我猜一晚上。好久沒有東西可以猜了。'] }], after: [{ k: 'bond', who: 'person:n280', n: 2 }, { k: 'give', item: 'thing:food.salt-fish', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'river.under-address', kind: 'quest', name: '水底第三戶', who: 'person:n155', from: '苔枝的祖母說過「等水退了就搬回去」，苔枝每紋寄一包家用到那條淹在鏡水底下的街。有誰把包裹整齊疊好，也把路掃乾淨，沒有人看過。', links: ['quest:river.salt-hull', 'quest:river.eight-leaves', 'place:old'],
-    ask: ['地址：水底那條路，第三戶。', '我送九紋了，沒有一次有人簽收。今年換你去被笑。'], why: '他嘴上抱怨，其實九次都親自走到水上根。', turn: '第三戶門口的包裹，疊得比他丟的整齊。', snag: 'water', plight: 'hopeful', board: 'place:town.watergate', drop: '給我。我自己跑。反正鞋本來就是濕的。',
+    ask: ['地址：水底那條路，第三戶。', '我送九紋了，沒有一次有人簽收。這一紋換你去被笑。'], why: '他嘴上抱怨，其實九次都親自走到水上根。', turn: '第三戶門口的包裹，疊得比他丟的整齊。', snag: 'water', plight: 'hopeful', board: 'place:town.watergate', drop: '給我。我自己跑。反正鞋本來就是濕的。',
     beats: [
-      { id: 'span', do: 'go', at: 'place:span', when: { hour: [5, 10] }, hint: '初流的水最清。走到水上根最高的地方往下看。', say: [{ who: 'me', text: ['石板路乾乾淨淨，連水草都沒有。', '第三戶的門口，方方正正疊著八包。'] }], next: 'label' },
-      { id: 'label', do: 'look', at: 'place:span', hint: '今年這一包，寄件人是誰？', say: [{ who: 'me', text: ['寄件人：河岸區，苔枝。', '備註：「水退了請直接搬進去。門軸要上油。」'] }], next: 'send' },
+      { id: 'span', do: 'go', at: 'place:span', when: { hour: [5, 10] }, hint: '初流的水最清。走到水上根最高的地方往下看。', say: [{ who: 'me', text: ['石板路乾乾淨淨，連水草都沒有。', '第三戶的門口，方方正正疊著九包。'] }], next: 'label' },
+      { id: 'label', do: 'look', at: 'place:span', hint: '這一紋這一包，寄件人是誰？', say: [{ who: 'me', text: ['寄件人：河岸區，苔枝。', '備註：「水退了請直接搬進去。門軸要上油。」'] }], next: 'send' },
       { id: 'send', do: 'choose', at: 'place:span', hint: '包裹在手上。底下那扇門關著。', next: [
         { id: 'drop', pick: '照地址，放手讓它沉下去', to: 'sink' }, { id: 'back', pick: '不投了，帶回去還給苔枝', to: 'ask' } ] },
-      { id: 'sink', do: 'wait', at: 'place:span', n: 5, hint: '看著它到底。', say: [{ who: 'me', text: ['它斜斜地沉，落在路中間。', '你眨了一下眼。它端端正正疊在第八包上面。'] }], after: [{ k: 'talk', rumor: 'rumor:wild.under-sweeper' }, { k: 'bond', who: 'person:n155', n: 2 }], next: null },
+      { id: 'sink', do: 'wait', at: 'place:span', n: 5, hint: '看著它到底。', say: [{ who: 'me', text: ['它斜斜地沉，落在路中間。', '你眨了一下眼。它端端正正疊在第九包上面。'] }], after: [{ k: 'talk', rumor: 'rumor:wild.under-sweeper' }, { k: 'bond', who: 'person:n155', n: 2 }], next: null },
       { id: 'ask', do: 'talk', at: 'person:n214', hint: '苔枝住河岸區。問問這包裡是什麼。', say: [{ text: ['哎呀，害你白跑。是門簾，照那扇門的尺寸做的。', '祖母說我們家在那裡，總要搬回去的。東西先到，人再到。'] }], after: [{ k: 'bond', who: 'person:n214', n: 3 }, { k: 'give', item: 'thing:raw.wheat-cloth', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 16 }] },
   { id: 'river.two-claims', kind: 'quest', name: '兩個人都說是他的', who: 'person:n72', from: '麥橋的孩子小時候掉進運河，被水推回岸邊。麥橋答應過河，等孩子長大就還它，存了半輩子，昨晚才丟下去，今早就被石鈴釣到。', links: ['quest:river.short-stool', 'quest:river.wheel-plank', 'place:town.wheel'],
@@ -95,7 +95,7 @@ export const quests: Quest[] = [
       { id: 'toss', do: 'try', how: 'raise', at: 'place:town.bridge3', hint: '到橋頭街的橋上，把錢袋舉高，放手。', say: [{ who: 'me', text: ['撲通。橋那一頭，麥橋朝水面點了一下頭。', '石鈴捂著眼睛，從指縫裡看。'] }], after: [{ k: 'bond', who: 'person:n226', n: 3 }], next: null },
     ], after: [{ k: 'pay', n: 4 }] },
   { id: 'river.fourth-bitter', kind: 'quest', name: '第四味', who: 'person:n12', from: '椿芽的第四味能讓苦留久一點，是為了記住一個搬走的人。她每次都故意白天去蜜階，鞋子被黏住就有理由回頭，這樣就不必決定要不要繼續記著。', links: ['quest:meadow.yellow-shoe', 'thing:bitter'],
-    ask: ['第四味用完了。要蜜階邊上的痂菇。', '晚一點再去，等它硬了。……早去的話，鞋子要算你的。'], why: '她怕採到了就得繼續記得，採不到就要開始忘記。', turn: '樹脂裡黏著三雙她的鞋，鞋尖都朝著回家的方向。', snag: 'shame', plight: 'grieving', board: 'place:b344', drop: '好。那這個月的苦，就短一點。',
+    ask: ['第四味用完了。要蜜階邊上的痂菇。', '晚一點再去，等它硬了。……早去的話，鞋子要算你的。'], why: '她怕採到了就得繼續記得，採不到就要開始忘記。', turn: '樹脂裡黏著三雙她的鞋，鞋尖都朝著回家的方向。', snag: 'shame', plight: 'grieving', board: 'place:b344', drop: '好。那這個輪月的苦，就短一點。',
     beats: [
       { id: 'crust', do: 'go', at: 'place:meadow.honey-crust', when: { hour: [20, 5] }, hint: '水門往西南，小路走到底就是蜜階。等它凝住再上去。', say: [{ who: 'me', text: ['腳下的殼裂了幾道細紋，沒有黏住你。', '整片階梯透著光，像裡面還留著一點白天。'] }], next: 'shoes' },
       { id: 'shoes', do: 'look', at: 'place:meadow.honey-crust', hint: '樹脂裡有東西。湊近看。', say: [{ who: 'me', text: ['三雙鞋，鞋底都沾著七種苦味門口的白粉。', '每一雙的鞋尖，都朝著回城的路。'] }], next: 'pick' },

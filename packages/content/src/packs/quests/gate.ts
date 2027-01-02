@@ -130,7 +130,7 @@ export const quests: Quest[] = [
   { id: 'gate.stay-awake', kind: 'quest', name: '今晚別讓我睡著', who: 'person:muchuan', from: '三十六人出發那天，走在最後的人在根門外回頭看了一眼。大家說他捨不得城，木川知道他看的是自己手上那杯酒。木川答應替他留著。四十六紋來，那杯酒每晚都被木川喝掉，才不用看它一直滿著。', links: ['quest:plaza.quarter-late', 'legend:a.last-slot', 'quest:gate.warm-seat', 'recipe:cook.bell-tea'],
     ask: ['明天初流，我要去根門站一下。', '每一紋都說要去。每一紋都睡過頭。', '今晚你坐我旁邊。'], why: '那天是他們出發的日子。他怕自己到了那裡，會想起答應過什麼。', turn: '他從來沒有睡過頭。他趴在桌上，眼睛一整夜都是開的。', snag: 'lie', plight: 'guilty', drop: '嗯。那就下一紋。',
     beats: [
-      { id: 'brew', do: 'make', what: 'thing:food.bell-tea', hint: '楓錘會泡一種喝了不會睡著的鈴穗茶。跟他學，泡一杯。', say: [{ who: 'person:n17', mood: 1, text: ['給木川的？那多放一撮，他喝什麼都像在喝水。'] }], next: 'cup' },
+      { id: 'brew', do: 'make', what: 'thing:food.bell-tea', hint: '楓錘會泡一種喝了不會睡著的鈴穗茶。跟她學，泡一杯。', say: [{ who: 'person:n17', mood: 1, text: ['給木川的？那多放一撮，他喝什麼都像在喝水。'] }], next: 'cup' },
       { id: 'cup', do: 'give', at: 'person:muchuan', what: 'thing:food.bell-tea', hint: '傍晚以後去餘燈，拿茶換掉木川手上的酒。', when: { hour: [17, 23] }, say: [{ mood: 6, text: ['茶。', '會響。嗯。跟魚漂一樣。'] }], next: 'watch' },
       { id: 'watch', do: 'guard', at: 'place:inn', n: 20, when: { hour: [20, 4] }, hint: '坐在他旁邊，陪到凝時。', say: [{ who: 'me', text: ['他趴下去，肩膀一起一伏，很勻。', '你彎腰撿杯墊，看見他的眼睛。是開著的，一直看著門。'] }], next: 'gate' },
       { id: 'gate', do: 'go', at: 'place:town.rootgate', when: { hour: [4, 8] }, hint: '初流了。陪他走到根門。', say: [{ mood: 5, text: ['他走最後。到那塊石頭，回頭。', '大家說他捨不得。他看的是我手上的酒。', '我說，好，給你留著。'] }], next: 'glass' },

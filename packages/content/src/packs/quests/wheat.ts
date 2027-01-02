@@ -15,14 +15,14 @@ export const quests: Quest[] = [
       { id: 'hide', do: 'wait', at: 'place:lane.cat-tail', n: 8, hint: '躲到轉角去，等一下。', say: [{ who: 'me', text: ['兩扇門同時開了一條縫。', '先伸出來的是兩支叉子。'] }], after: [{ k: 'place', nook: 'nook:wheat.low-wall', state: 'plates' }, { k: 'bond', who: 'person:n15', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 5 }] },
   { id: 'wheat.outgrown-coat', kind: 'quest', name: '等你長大', who: 'person:n18', from: '燈火十紋前收留過一個孩子一個冬天，孩子被家人接走時，燈火只說「長大再來」。孩子就是藍燈，後來成了登環者。燈火最討厭人飛，所以藍燈不敢進門，只敢每紋回來在門框上劃自己的身高。', links: ['quest:wheat.stool-at-dusk', 'place:lane.north-rise'],
-    ask: ['徵：肩膀跟你差不多寬的人。', '站著讓我量一下。站著不算工錢。'], why: '他要替一個十紋沒出現的孩子裁衣服，可是不知道今年該放多少。', turn: '門框上的身高線，每紋都有人自己來添一道。', snag: 'memory', plight: 'proud', board: 'place:town.board', drop: '走吧。衣服我照猜的裁。猜了十紋了。',
+    ask: ['徵：肩膀跟你差不多寬的人。', '站著讓我量一下。站著不算工錢。'], why: '他要替一個十紋沒出現的孩子裁衣服，可是不知道這一紋該放多少。', turn: '門框上的身高線，每紋都有人自己來添一道。', snag: 'memory', plight: 'proud', board: 'place:town.board', drop: '走吧。衣服我照猜的裁。猜了十紋了。',
     beats: [
-      { id: 'measure', do: 'talk', at: 'person:n18', hint: '到風衣屋，讓燈火量肩膀。', say: [{ text: ['站直。氣也別喘。', '今年放兩指。那孩子長得快，門框上看得出來。'] }], next: 'frame' },
+      { id: 'measure', do: 'talk', at: 'person:n18', hint: '到風衣屋，讓燈火量肩膀。', say: [{ text: ['站直。氣也別喘。', '這一紋放兩指。那孩子長得快，門框上看得出來。'] }], next: 'frame' },
       { id: 'frame', do: 'look', at: 'place:b494', hint: '看看風衣屋的門框。', say: [{ who: 'me', text: ['一排身高線，最上面那道還掛著木屑。', '燈火剛才說，那孩子十紋沒有來過。'] }], next: 'night' },
       { id: 'night', do: 'wait', at: 'place:b494', n: 10, when: { hour: [22, 4] }, hint: '劃線的人總要來。凝的時候站在對面屋簷下等。', say: [{ who: 'me', text: ['一個揹葉翼的人貼著門框站好，用指甲劃了一道。', '是藍燈。他看著櫥窗裡的風衣，看到手都放上玻璃了，又拿下來。'] }], next: 'say' },
       { id: 'say', do: 'choose', at: 'person:n18', hint: '天亮以後回風衣屋。要跟燈火怎麼說？', next: [
         { id: 'name', pick: '「他長大了。他會飛。」', to: null, say: [{ mood: 6, text: ['會飛。誰准他飛的。', '翼是誰補的？叫他拿來，我拉三下。'] }], after: [{ k: 'bond', who: 'person:n369', n: 3 }, { k: 'stock', item: 'thing:tool.wing-paste', n: 4 }] },
-        { id: 'hook', pick: '請燈火今年把新衣服掛在門外', to: null, say: [{ text: ['掛外面會被偷。', '偷就偷。領子那行字，今年先不繡。', '去年這件你穿走，省得占架子。'] }], after: [{ k: 'place', nook: 'nook:wheat.coat-hook', state: 'taken' }, { k: 'give', item: 'gear:wear.outgrown-coat', n: 1 }] } ] },
+        { id: 'hook', pick: '請燈火這一紋把新衣服掛在門外', to: null, say: [{ text: ['掛外面會被偷。', '偷就偷。領子那行字，這一紋先不繡。', '上一紋這件你穿走，省得占架子。'] }], after: [{ k: 'place', nook: 'nook:wheat.coat-hook', state: 'taken' }, { k: 'give', item: 'gear:wear.outgrown-coat', n: 1 }] } ] },
     ], after: [{ k: 'bond', who: 'person:n18', n: 1 }] },
   { id: 'wheat.under-the-red', kind: 'quest', name: '紅線底下', who: 'person:n5', from: '木鹽的太太歸根前託每天來喝湯的榛川：線舊了就替他換一條，別讓他知道。榛川換了很多紋，木鹽其實第一次就看出結不一樣。', links: ['place:b153', 'place:town.dye'],
     ask: ['求：紅線一截。要跟湯匙上的一樣紅。', '差一點我看得出來。別拿橘的來騙我。'], why: '線一斷，他就沒有理由不准別人碰那支湯匙了。', turn: '紅線早就被換過很多次，換的人每天坐在他對面喝湯。', snag: 'weather', plight: 'grieving', board: 'place:town.board', drop: '算了。斷了再說。斷了我用手端。',
@@ -30,7 +30,7 @@ export const quests: Quest[] = [
       { id: 'spoon', do: 'look', at: 'place:b153', hint: '到第二爐，看清楚湯匙上那條線。', say: [{ who: 'me', text: ['紅線底下還壓著一圈舊的，再底下又一圈。', '結有兩種打法。只有最裡面那圈不一樣。'] }], next: 'dye' },
       { id: 'dye', do: 'give', at: 'person:n7', what: 'thing:raw.red-cling', hint: '雨剛停時，高地的崖上刮得到紅苔。拿一片給櫟籃染線。', say: [{ text: ['這個紅啊，我染過。每一紋都有人來要一小截。', '木鹽沒來過。來的是那個，喝湯很慢的。'] }], next: 'ask' },
       { id: 'ask', do: 'talk', at: 'person:n66', hint: '榛川每天去第二爐喝湯，喝得很慢。去問問他。', say: [{ text: ['小聲點。他太太走之前託我的。', '他罵客人的時候兩手都在動，我就趁那時候換。'] }], next: 'pick' },
-      { id: 'pick', do: 'choose', at: 'person:n66', hint: '新線在你手上。今年要怎麼換？', next: [
+      { id: 'pick', do: 'choose', at: 'person:n66', hint: '新線在你手上。這一紋要怎麼換？', next: [
         { id: 'noise', pick: '「我去惹他罵人。你動手。」', to: 'scold' },
         { id: 'give', pick: '把線直接拿給木鹽，說出是誰綁的', to: null, say: [{ who: 'person:n5', text: ['我知道。她打結從來不繞兩圈。', '他手會抖，綁一次要喝三碗。讓他慢慢綁。'] }], after: [{ k: 'bond', who: 'person:n5', n: 3 }, { k: 'stock', item: 'thing:food.red-string-stew', n: 3 }] } ] },
       { id: 'scold', do: 'talk', at: 'person:n5', hint: '跟木鹽說：「今天的湯有點鹹。」', say: [{ mood: 6, text: ['鹹？你再說一次？我這鍋煮得比你還久！', '……今天的線特別紅。別以為我沒看到。'] }], after: [{ k: 'bond', who: 'person:n66', n: 3 }, { k: 'give', item: 'thing:food.red-string-stew', n: 2 }], next: null },
@@ -46,18 +46,18 @@ export const quests: Quest[] = [
         { id: 'step', pick: '「別補了。今晚直接踩下去。」', to: null, say: [{ who: 'person:n340', text: ['踩下去？', '……他是故意的啊。好。今晚我穿鞋踩。'] }], after: [{ k: 'bond', who: 'person:n48', n: 3 }, { k: 'give', item: 'thing:nails', n: 2 }] } ] },
       { id: 'mend', do: 'mend', at: 'place:lane.barn', what: 'thing:nails', hint: '拿一把鐵釘，把那塊地板釘回去。', say: [{ text: ['他昨天敲了。我假裝在睡。', '他看得出來我假裝。我們都沒講。'] }], after: [{ k: 'bond', who: 'person:n340', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 5 }] },
-  { id: 'wheat.palm-nest', kind: 'quest', name: '麥先生的右手', who: 'person:n198', from: '麥先生每次收成後要拆掉重紮。今年手心的鳥窩是岩火趁夜搭的，他逢人就罵鳥吵。', links: ['quest:wheat.two-pies', 'thing:food.giant-ball'],
+  { id: 'wheat.palm-nest', kind: 'quest', name: '麥先生的右手', who: 'person:n198', from: '麥先生每次收成後要拆掉重紮。這一紋手心的鳥窩是岩火趁夜搭的，他逢人就罵鳥吵。', links: ['quest:wheat.two-pies', 'thing:food.giant-ball'],
     ask: ['麥先生該重紮了，可是右手有一窩鳥。', '我延了三天了。誰來幫我想個辦法，我眼睛看不清。'], why: '再不紮，下一場雨麥先生就會倒；她又不忍心自己開口趕鳥。', turn: '鳥窩是全街最嫌鳥吵的人編的。', snag: 'broken', plight: 'busy', board: 'place:town.giant', drop: '那再延一天。天看起來還撐得住。',
     beats: [
       { id: 'nest', do: 'look', at: 'place:town.giant', hint: '爬到麥先生手邊，看看那窩鳥。', say: [{ who: 'me', text: ['三張嘴，都開著。', '窩收邊收得很整齊，是編麥稈帽的那種編法。'] }], next: 'who' },
       { id: 'who', do: 'talk', at: 'person:n182', hint: '麥香區最會編帽子的是岩火。他正在罵鳥。', say: [{ mood: 6, text: ['吵！天沒亮就吵！', '我編的又怎樣。掉下來不是更吵？'] }], next: 'hand' },
       { id: 'hand', do: 'choose', at: 'place:town.giant', hint: '右手要拆，鳥還沒長毛。', next: [
         { id: 'prop', pick: '先紮左邊，用車楔把右手撐住', to: 'wedge' }, { id: 'move', pick: '連窩一起搬去養鳥人家', to: 'carry' } ] },
-      { id: 'wedge', do: 'mend', at: 'place:town.giant', what: 'thing:tool.cart-wedge', hint: '拿一塊車楔，把麥先生的右手撐起來。', say: [{ text: ['今年他一隻手高一隻手低，像在跟誰打招呼。', '飯糰拿著。岩火說他沒空來看，他在對面窗口站很久了。'] }], after: [{ k: 'bond', who: 'person:n182', n: 2 }, { k: 'give', item: 'thing:food.giant-ball', n: 2 }], next: null },
+      { id: 'wedge', do: 'mend', at: 'place:town.giant', what: 'thing:tool.cart-wedge', hint: '拿一塊車楔，把麥先生的右手撐起來。', say: [{ text: ['這一紋他一隻手高一隻手低，像在跟誰打招呼。', '飯糰拿著。岩火說他沒空來看，他在對面窗口站很久了。'] }], after: [{ k: 'bond', who: 'person:n182', n: 2 }, { k: 'give', item: 'thing:food.giant-ball', n: 2 }], next: null },
       { id: 'carry', do: 'talk', at: 'person:n111', hint: '捧著窩，慢慢走到養鳥人家，交給岩尾。', say: [{ text: ['放這。小聲。', '會咳嗽的那隻過來了。……牠說牠顧。'] }], after: [{ k: 'bond', who: 'person:n111', n: 2 }, { k: 'give', item: 'thing:raw.bird-down', n: 2 }], next: null },
     ], after: [{ k: 'pay', n: 6 }] },
   { id: 'wheat.dont-touch', kind: 'quest', name: '別碰要出門', who: 'person:n17', from: '「別碰」是楓錘的奶奶從林中石台挖回來的。石台上那些是同一條根長出來的，少了一株，其他的就一直朝城的方向長。', links: ['quest:wheat.palm-nest', 'place:b472'],
-    ask: ['別碰想出門。這陣子葉子一直朝西。', '林中石台中午有一道光，帶它去照一照。提著盆子，別碰它。'], why: '他怕它是病了，又覺得它像在想家。', turn: '石台上有一個跟花盆一樣大的洞，四周的草都朝著洞長。', snag: 'distance', plight: 'hopeful', drop: '也好。它今天說不想走了。我猜的。',
+    ask: ['別碰想出門。這陣子葉子一直朝西。', '林中石台中午有一道光，帶它去照一照。提著盆子，別碰它。'], why: '她怕它是病了，又覺得它像在想家。', turn: '石台上有一個跟花盆一樣大的洞，四周的草都朝著洞長。', snag: 'distance', plight: 'hopeful', drop: '也好。它今天說不想走了。我猜的。',
     beats: [
       { id: 'walk', do: 'go', at: 'place:table', hint: '出林門往西，母根底下那塊石台。得找路上去。', say: [{ who: 'me', text: ['還沒到，盆子裡的葉子就一片一片抬起來了。'] }], next: 'light' },
       { id: 'light', do: 'wait', at: 'place:table', n: 8, when: { hour: [10, 15] }, hint: '等那道光慢慢走到石台中間。', say: [{ who: 'me', text: ['光照到一個圓圓的洞，跟花盆一樣大。', '從這裡往北看，有一塊大石頭孤伶伶地站著。你記得有人說它會動。'] }], next: 'kin' },
@@ -88,7 +88,7 @@ export const quests: Quest[] = [
         { id: 'craft', pick: '「很舊的爐子。手藝大概傳得很遠。」', to: null, say: [{ text: ['手也會傳的。你看，我孫女的也一樣大。', '麵包我們一人一半。底下有印子的那半給你。'] }], after: [{ k: 'bond', who: 'person:n0', n: 2 }, { k: 'give', item: 'thing:food.every-one-loaf', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 20 }] },
   { id: 'wheat.two-dumplings', kind: 'quest', name: '兩份霧餃', who: 'person:n23', from: '棉籃的搭檔某個霧雨天在橋頭街的橋上跟他換班，說去買兩份霧餃就回來，沒有再出現過。栗安只在雨天和霧天出攤，就是為了棉籃。', links: ['quest:wheat.loud-board', 'thing:raw.fog-moss'],
-    ask: ['缺一個撐棚子的。下雨或起霧才要來。', '工錢是一顆霧餃。我看它，它也在看我。'], why: '他想讓棉籃吃到熱的，可是當年先看到那個搭檔走掉的人是他，他不敢講。', turn: '棉籃買的第二份，每次都擺在橋欄上，擺到涼。', snag: 'weather', plight: 'lonely', board: 'place:lane.bridgehead', drop: '好。棚子歪一點也能撐。',
+    ask: ['缺一個撐棚子的。下雨或起霧才要來。', '工錢是一顆霧餃。我看它，它也在看我。'], why: '他想讓棉籃吃到熱的，可是當時先看到那個搭檔走掉的人是他，他不敢講。', turn: '棉籃買的第二份，每次都擺在橋欄上，擺到涼。', snag: 'weather', plight: 'lonely', board: 'place:lane.bridgehead', drop: '好。棚子歪一點也能撐。',
     beats: [
       { id: 'stall', do: 'guard', at: 'place:lane.bridgehead', n: 8, when: { weather: ['rain', 'fog'] }, hint: '下雨或起霧的時候，去橋頭街替栗安撐棚子。', say: [{ text: ['第一個來的一定是棉籃。買兩份，罵我一句。', '……你看，往橋那邊走了。'] }], next: 'rail' },
       { id: 'rail', do: 'look', at: 'place:town.bridge3', hint: '跟到橋頭街的橋上看看。', say: [{ who: 'me', text: ['橋欄上擺著一份霧餃，還在冒煙。', '底下的木頭有一圈一圈的油印，全在同一個位置。'] }], next: 'bridge' },
@@ -120,7 +120,7 @@ export const quests: Quest[] = [
       { id: 'end', do: 'listen', at: 'place:lane.ash', when: { hour: [17, 22] }, hint: '跟在後面，別出聲。', say: [{ who: 'me', text: ['聲音停在巷底那面牆前面。牆邊擺著一雙靴子，還是暖的。', '牆後面，有人把油壺放到地上。'] }], after: [{ k: 'bond', who: 'person:n374', n: 3 }, { k: 'talk', rumor: 'rumor:city.white-boots' }], next: null },
     ], after: [{ k: 'pay', n: 4 }] },
   { id: 'wheat.bowing-wheat', kind: 'quest', name: '低頭的麥子', who: 'person:n16', from: '馱山獸每晚從水門外慢慢走過時，地底的細根會跟著牠的腳步動。麥子倒向牠走的那一邊。種田的棉丘以為田被什麼東西看上了。', links: ['quest:meadow.nothing-post', 'gear:blades.wheat-hook', 'legend:b.drag-marks'],
-    ask: ['有人把鐮刀拿來，說明年不種了。我把它打成劍。', '打完我睡不著。你去問問棉丘，那塊田怎麼了。'], why: '他覺得自己幫忙毀掉了一件不該毀的東西。', turn: '麥子每晚自己低頭，全朝同一邊，過一會兒又站起來。', snag: 'dark', plight: 'afraid', board: 'place:b452', drop: '沒事，我去掃鐵屑。掃一掃就會想睡。',
+    ask: ['有人把鐮刀拿來，說下一紋不種了。我把它打成劍。', '打完我睡不著。你去問問棉丘，那塊田怎麼了。'], why: '他覺得自己幫忙毀掉了一件不該毀的東西。', turn: '麥子每晚自己低頭，全朝同一邊，過一會兒又站起來。', snag: 'dark', plight: 'afraid', board: 'place:b452', drop: '沒事，我去掃鐵屑。掃一掃就會想睡。',
     beats: [
       { id: 'why', do: 'talk', at: 'person:n470', hint: '棉丘住在麥香區。問他為什麼不種了。', say: [{ text: ['麥子好得很。你捏捏看，飽的。', '你凝的時候去站一次，就知道我為什麼不敢下刀。'] }], next: 'field' },
       { id: 'field', do: 'wait', at: { near: 'place:town.watergate', r: 45 }, n: 8, when: { hour: [22, 4] }, hint: '水門外的麥田。夜深了去，站在田埂上別動。', say: [{ who: 'me', text: ['沒有風。麥子一株一株低下頭，全朝北。', '腳底震了一下。很久，又一下。'] }], next: 'under' },

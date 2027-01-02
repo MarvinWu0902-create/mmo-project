@@ -33,7 +33,7 @@ export const quests: Quest[] = [
         { id: 'leave', pick: '布沒帶回來，把記號一個一個講給她聽', to: null, say: [{ mood: 5, text: ['還有人在蓋啊。到現在還有人睡在那裡啊。', '針線拿去，叫他們縫牢一點。蔥也拿兩根！', '你有沒有縫？沒有？那你還等什麼？'] }], after: [{ k: 'give', item: 'thing:tool.sewing-kit', n: 1 }, { k: 'talk', rumor: 'rumor:city.blue-cloth' }] } ] },
     ], after: [{ k: 'pay', n: 6 }] },
   { id: 'plaza.nails-for-candy', kind: 'quest', name: '拿鐵釘換糖', who: 'person:n19', from: '露安最好的朋友陶芽搬走了，空屋的門被封起來。陶芽走前說「門會開著等你」，露安就每天去拔一根釘，拔痛了手，拿釘子去換糖。其實陶芽沒有搬遠，只是搬到另一條巷子，路他自己不會走。', links: ['place:b139', 'thing:food.rind-candy', 'nook:city.nailed-door'],
-    ask: ['有個孩子拿鐵釘跟我換瓜皮糖，換第三次了。', '釘子是用過的。我怕他從哪面牆上拔的，牆會倒。', '糖我照給。你幫我看看釘子從哪裡來，好嗎？'], why: '他自己小時候也偷過東西換糖，當年的攤主也沒有拆穿他。', turn: '孩子一天只拔得動一根。他想把搬走的朋友家的門打開。', snag: 'missing', plight: 'curious', drop: '也好。那我糖切小塊一點，讓他多來幾次，我慢慢問。',
+    ask: ['有個孩子拿鐵釘跟我換瓜皮糖，換第三次了。', '釘子是用過的。我怕他從哪面牆上拔的，牆會倒。', '糖我照給。你幫我看看釘子從哪裡來，好嗎？'], why: '他自己小時候也偷過東西換糖，當時的攤主也沒有拆穿他。', turn: '孩子一天只拔得動一根。他想把搬走的朋友家的門打開。', snag: 'missing', plight: 'curious', drop: '也好。那我糖切小塊一點，讓他多來幾次，我慢慢問。',
     beats: [
       { id: 'nail', do: 'take', at: 'person:n19', what: 'thing:nails', hint: '跟杉遠拿孩子換來的釘子。', say: [{ text: ['你看，頭是方的，彎過又敲直。', '他敲得很仔細，怕我不收。'] }], next: 'smith' },
       { id: 'smith', do: 'talk', at: 'person:n1', hint: '三聲鐵砧的棉歌認得自己打的釘子。拿給他看。', say: [{ who: 'person:n1', text: ['封門用的。我打的。', '舊根里那間空屋。二十四根。', '嗯。我希望不用再打第二批。'] }], next: 'door' },
@@ -64,11 +64,11 @@ export const quests: Quest[] = [
         { id: 'loop', pick: '請他把刮痕磨掉，讓它繼續繞', to: null, say: [{ mood: 1, text: ['磨掉？那我會認不得它。', '留著好了。誰說是要給爸爸的，我就拿這罐，少收一枚。'] }], after: [{ k: 'bond', who: 'person:n358', n: 2 }, { k: 'bond', who: 'person:n21', n: 1 }] },
         { id: 'note', pick: '在蓋子裡貼一張紙：「空手來也可以」', to: null, say: [{ mood: 5, text: ['你寫，我貼。字大一點，他兒子眼力不好。', '那我以後就少一罐會回來的蜜了。', '嗯。少得好。'] }], after: [{ k: 'bond', who: 'person:n135', n: 2 }, { k: 'give', item: 'thing:nuts', n: 2 }] } ] },
     ], after: [{ k: 'pay', n: 9 }] },
-  { id: 'plaza.blank-slips', kind: 'quest', name: '多出來的空白', who: 'person:n20', from: '椿雨每次出城前都去抽一張木片。她抽過「橋」，那天橋斷了；抽過「鹽」，那天隊友哭了一路。她不敢不抽，就自己削了空白的木片，洗乾淨手，趁收攤放進去，好多幾次機會抽到「什麼都不會發生」。', links: ['thing:keep.blank-slip', 'quest:plaza.same-jar', 'person:n97'],
+  { id: 'plaza.blank-slips', kind: 'quest', name: '多出來的空白', who: 'person:n20', from: '椿雨每次出城前都去抽一張木片。他抽過「橋」，那天橋斷了；抽過「鹽」，那天隊友哭了一路。從鏡水回來以後他更不敢不抽，就自己削了空白的木片，洗乾淨手，趁收攤放進去，好多幾次機會抽到「什麼都不會發生」。', links: ['thing:keep.blank-slip', 'quest:river.eight-leaves', 'quest:plaza.same-jar', 'person:n97'],
     ask: ['隔壁抽木片那攤，每晚收攤都多一張空白的。', '她嚇得手抖，找錢找錯，害我要幫她收攤。煩！', '你去抓。抓到了，我那籃蛋算你便宜。不是免費。'], why: '他嘴上嫌煩，已經連著五天幫隔壁收攤，自己的帳都沒算。', turn: '放空白木片的人，是想抽到一張「什麼都不會發生」。', snag: 'doubt', plight: 'cheated', drop: '不抓拉倒。那你手空著，過來搬這籃。',
     beats: [
-      { id: 'hide', do: 'guard', at: 'place:town.stalls', n: 15, when: { hour: [19, 24] }, hint: '收攤以後，躲在攤子旁邊等。', say: [{ who: 'me', text: ['攤子都蓋上布了。有人蹲到籤筒旁邊，甩乾手上的水。', '她放進一張木片，搖一搖。搖得很勻，像在拜託誰。'] }], next: 'who' },
-      { id: 'who', do: 'talk', at: 'person:n97', hint: '跟那位登環者說話。她叫椿雨，嚇了一大跳。', say: [{ who: 'person:n97', mood: 4, text: ['我沒有偷，我是，我是放進去的。', '出城前我都抽一張。抽到「橋」，我就整天怕橋。', '多幾張空的，就比較有機會，什麼都不會發生。'] }], next: 'tell' },
+      { id: 'hide', do: 'guard', at: 'place:town.stalls', n: 15, when: { hour: [19, 24] }, hint: '收攤以後，躲在攤子旁邊等。', say: [{ who: 'me', text: ['攤子都蓋上布了。有人蹲到籤筒旁邊，甩乾手上的水。', '他放進一張木片，搖一搖。搖得很勻，像在拜託誰。'] }], next: 'who' },
+      { id: 'who', do: 'talk', at: 'person:n97', hint: '跟那位登環者說話。他叫椿雨，嚇了一大跳。', say: [{ who: 'person:n97', mood: 4, text: ['我沒有偷，我是，我是放進去的。', '出城前我都抽一張。抽到「橋」，我就整天怕橋。', '上次抽到「水」，我的臉就不見了。多幾張空的，也許什麼都不會發生。'] }], next: 'tell' },
       { id: 'tell', do: 'choose', at: 'person:n20', hint: '杉圓抱著手臂聽你講完，沒有說要罰誰。', next: [
         { id: 'keep', pick: '勸他跟隔壁說，空白的就叫「今天沒事」', to: null, say: [{ mood: 6, text: ['「今天沒事」。沒事也能賣一枚，生意比我好。', '行，我去講。她手要是還抖，我再替她收兩天攤。', '不是幫忙。是她找錯錢，吵到我。'] }], after: [{ k: 'bond', who: 'person:n97', n: 2 }, { k: 'give', item: 'thing:keep.blank-slip', n: 1 }] },
         { id: 'carve', pick: '請他刻一張「會回來」放進去', to: null, say: [{ mood: 6, text: ['好話我不刻。好話都是騙錢的。', '「會回來，鞋子會濕。」', '這樣行了吧？去去去，木屑噴到你我不管。'] }], after: [{ k: 'bond', who: 'person:n97', n: 1 }, { k: 'bond', who: 'person:n20', n: 2 }] } ] },
@@ -83,7 +83,7 @@ export const quests: Quest[] = [
         { id: 'write', pick: '拿筆把那句寫進明天的稿子', to: null, say: [{ who: 'person:n20', mood: 6, text: ['寫進去？好。', '「你去啊！看誰幫你罵客人！」這句我的。', '後面那句你寫。寫好一點，我不想演太久。'] }], after: [{ k: 'bond', who: 'person:n20', n: 2 }, { k: 'talk', rumor: 'rumor:city.true-quarrel' }] },
         { id: 'pack', pick: '請棉籃來趕人，讓他們早點收攤回家講', to: null, say: [{ who: 'person:n58', mood: 6, text: ['收攤收攤，堵路！', '罰？罰他們回家吃飯。', '……那句「比根薯還硬」，明天還有吧？'] }], after: [{ k: 'bond', who: 'person:n58', n: 2 }, { k: 'bond', who: 'person:n19', n: 1 }] } ] },
     ], after: [{ k: 'pay', n: 8 }, { k: 'give', item: 'thing:rootyam', n: 2 }] },
-  { id: 'plaza.waiting-for-mother', kind: 'quest', name: '等媽媽的人', who: 'person:n208', from: '霧圓有時候會回到六歲。六歲那年他在廣場跟媽媽走散，媽媽教過他：走散了，就到會響的東西旁邊坐好，不要亂跑。他一直記得這一句，記得比孫子的名字還牢。', links: ['quest:plaza.tilting-table', 'place:town.clock', 'person:n70', 'quest:gate.walk-beside'],
+  { id: 'plaza.waiting-for-mother', kind: 'quest', name: '等媽媽的人', who: 'person:n208', from: '霧圓有時候會回到六歲。六歲那時候他在廣場跟媽媽走散，媽媽教過他：走散了，就到會響的東西旁邊坐好，不要亂跑。他一直記得這一句，記得比孫子的名字還牢。', links: ['quest:plaza.tilting-table', 'place:town.clock', 'person:n70', 'quest:gate.walk-beside'],
     ask: ['我把爺爺弄丟了。', '我只放手一下下，去看一條會發光的縫。', '他很大一個，戴灰帽子。你有看到嗎？'], why: '他不敢回家說，因為這已經是第三次，家裡的人說好再一次就不讓爺爺出門。', turn: '坐在鐘樓下的老人以為走丟的是自己，他在等媽媽來接。', snag: 'memory', plight: 'child', drop: '那我在這裡轉圈圈。轉到他看見我。',
     beats: [
       { id: 'ask', do: 'search', at: 'place:town.square', hint: '先在廣場問一圈，有沒有人看到灰帽子的老人。', say: [{ who: 'person:n25', text: ['灰帽子，有。他問我鐘在哪裡。', '我指這口，他搖頭，說要會走的那種。'] }], next: 'tower' },

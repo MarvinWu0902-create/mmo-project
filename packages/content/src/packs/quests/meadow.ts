@@ -106,7 +106,7 @@ export const quests: Quest[] = [
       { id: 'say', do: 'choose', at: 'person:n353', hint: '蘆舟手上拿著直釘，在比角度。', next: [
         { id: 'stay', pick: '「別換。石頭要的就是歪的。」', to: null, say: [{ text: ['可是師傅說……', '城裡是木頭。這裡是石頭。他沒說錯，我也沒有。', '這個給你。我第一天彎的，很圓。'] }], after: [{ k: 'bond', who: 'person:n353', n: 2 }, { k: 'give', item: 'gear:charms.nail-ring', n: 1 }] },
         { id: 'show', pick: '「給我一根歪的。我拿去給棉歌看。」', to: 'master' } ] },
-      { id: 'master', do: 'talk', at: 'person:n1', hint: '把歪釘放到三聲鐵砧的砧上。', say: [{ text: ['他打的？……掛得住人？', '我那年只說歪，沒說不好。', '跟他說，鉗子還掛在原來那裡。不用急。'] }], after: [{ k: 'bond', who: 'person:n1', n: 3 }, { k: 'bond', who: 'person:n353', n: 1 }], next: null },
+      { id: 'master', do: 'talk', at: 'person:n1', hint: '把歪釘放到三聲鐵砧的砧上。', say: [{ text: ['他打的？……掛得住人？', '我那時候只說歪，沒說不好。', '跟他說，鉗子還掛在原來那裡。不用急。'] }], after: [{ k: 'bond', who: 'person:n1', n: 3 }, { k: 'bond', who: 'person:n353', n: 1 }], next: null },
     ], after: [{ k: 'pay', n: 15 }] },
   { id: 'meadow.goodnight', kind: 'quest', name: '傍晚的晚安', who: 'person:n426', from: '風會把高地的話原封不動帶到草原門。豆燈每天對著風跟家裡的老人家槐根說晚安，槐根耳朵不好又關著窗，所以聽到的一直是門口的守衛。', links: ['quest:meadow.wrong-way-flowers', 'quest:forest.late-echo', 'quest:meadow.downwind', 'place:lane.lamp-rise'],
     ask: ['傍晚起風的時候，有人在跟我說晚安。', '我每次都回頭，每次都沒有人。你耳朵年輕，幫我聽聽？'], why: '她一個人值傍晚的班，已經開始等那句話了。', turn: '晚安是說給別人的，只是剛好經過她站的地方。', snag: 'wrong-person', plight: 'lonely', board: 'place:town.meadowgate', drop: '沒關係呀，那我繼續聽。挺好聽的。',
