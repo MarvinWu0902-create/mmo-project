@@ -58,7 +58,8 @@ export function* carve(w: Hollow, s: number, embers: Ember[], paint: Paint, outs
   for (let v = 0; v < n; v++) {
     const a = v * 3, x = P[a]!, y = P[a + 1]!, z = P[a + 2]!, l = Math.hypot(N[a]!, N[a + 1]!, N[a + 2]!) || 1, X = (N[a] = N[a]! / l), Y = (N[a + 1] = N[a + 1]! / l), Z = (N[a + 2] = N[a + 2]! / l);
     const d = day(x + X, y + Y, z + Z), h = wild(x, z), m = mouthAt(x, z, 2), e = m ? 1 - THREE.MathUtils.smoothstep(h - y + 0.25 * grain3(x, y, z), 0.5, 1.5) : 0; paint(x, y, z, X, Y, Z, d, o);
-    if (e > 0) { const g = Math.hypot(wild(x + 0.75, z) - wild(x - 0.75, z), wild(x, z + 0.75) - wild(x, z - 0.75)) / 1.5; outside(x, z, h, g, o2); o.lerp(o2, e); }
+    if (e > 0) { // 洞外那一圈的法線與顏色照地形的算法，接縫才看不出來
+      const gx = (wild(x + 1.5, z) - wild(x - 1.5, z)) / 3, gz = (wild(x, z + 1.5) - wild(x, z - 1.5)) / 3, q = Math.hypot(gx, 1, gz); outside(x, z, h, Math.hypot(gx, gz), o2); o.lerp(o2, e); N[a] = X * (1 - e) - (gx / q) * e; N[a + 1] = Y * (1 - e) + e / q; N[a + 2] = Z * (1 - e) - (gz / q) * e; }
     col.set([o.r, o.g, o.b], a); dy.set([Math.min(1, d), e], v * 2); lit.set(glow(embers, x, y, z, X, Y, Z), a); if (v % 900 === 0) yield;
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('hollow', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('day', new THREE.BufferAttribute(dy, 2)); geo.setAttribute('lit', new THREE.BufferAttribute(lit, 3)); geo.setIndex(ix); geo.computeBoundingSphere();

@@ -2,6 +2,7 @@ import { BRACKETS, BREATH, BROOK, exhale, gap, grain3, HOLLOWS, hollowOf, inhale
 import * as THREE from 'three';
 import { air, cave, furnishing, grotto, many } from '../look.ts';
 import { carve, glow, type Carved, type Ember, type Paint } from './carve.ts';
+import { hat } from './gear.ts';
 import { Mason, mix, type V } from './masonry.ts';
 import type { Moment, Part } from './parts.ts';
 import { tint } from './wildview.ts';
@@ -58,7 +59,7 @@ const gate = (m: Mason, w: HollowId, x: number, z: number, y: number, yaw: numbe
   void high;
 };
 /** 沿著洞口上緣垂下來的東西。 */
-const fringe = (m: Mason, x: number, z: number, yaw: number, half: number, back: number, n: number, hang: (x: number, y: number, z: number, i: number) => void): void => { const sx = Math.cos(yaw), sz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw); for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * 2 - 1, u0 = x + sx * s * half, v0 = z + sz * s * half; let f = back; for (; f > -9; f -= 0.2) { const u = u0 + fx * f, v = v0 + fz * f, h = wild(u, v); if (gap(u, h - 0.5, v) < 0 && gap(u + fx * 0.5, wild(u + fx * 0.5, v + fz * 0.5) - 0.3, v + fz * 0.5) > 0) { hang(u + fx * 0.25, h + 0.1, v + fz * 0.25, i); break; } } } };
+const fringe = (m: Mason, x: number, z: number, yaw: number, half: number, back: number, n: number, hang: (x: number, y: number, z: number, i: number) => void): void => { const sx = Math.cos(yaw), sz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw); for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * 2 - 1, u0 = x + sx * s * half, v0 = z + sz * s * half; let f = back; for (; f > -9; f -= 0.2) { const u = u0 + fx * f, v = v0 + fz * f, h = wild(u, v); if (gap(u, h - 0.5, v) < 0 && gap(u + fx * 0.5, wild(u + fx * 0.5, v + fz * 0.5) - 0.3, v + fz * 0.5) > 0) { hang(u + fx * 0.4, wild(u + fx * 0.4, v + fz * 0.4) + 0.05, v + fz * 0.4, i); break; } } } };
 const DRESS: Record<HollowId, (m: Mason) => void> = {
   lone: (m) => {
     for (const [x, z, y, yaw] of [[-173.6, -181.4, 3.3, 1.35], [-225.4, -242.6, 10.3, 3.45], [-245, -189.5, 3.3, -1.57]] as const) { gate(m, 'lone', x, z, y, yaw, 2.5, 3.4, ['#7c7a68', '#6a6a5c', '#8a8470']); fringe(m, x, z, yaw, 2.4, 1, 15, (u, h, v, i) => { const l = Math.min(2.6, 0.5 + 1.9 * Math.abs(Math.sin(i * 2.3 + x))); strand(m, u, h, v, l, m.r.range(0.03, 0.08), mix('#6b5138', '#5f7236', m.r.next())); if (i % 3 === 0) for (let k = 0; k < 5; k++) { const a = k * 1.3, t = m.r.range(0.25, 0.5); m.face([[u, h, v], [u + Math.cos(a) * t, h - t * 0.3, v + Math.sin(a) * t], [u + Math.cos(a) * t * 1.3, h - t * 1.5, v + Math.sin(a) * t * 1.3]], mix('#7f9440', '#55702f', m.r.next()), 0, 'toon', [0, 0.1, 0.35]); } }); for (let i = 0; i < 7; i++) { const s = i % 2 ? 1 : -1, o = 2.7 + m.r.range(0, 1.8), f = m.r.range(-0.2, 2.4), u = x + Math.cos(yaw) * o * s + Math.sin(yaw) * f, v = z - Math.sin(yaw) * o * s + Math.cos(yaw) * f; if (wild(u, v) < y + 1.6) frond(m, u, wild(u, v), v, m.r.range(0.5, 1)); } }
@@ -81,9 +82,8 @@ const DRESS: Record<HollowId, (m: Mason) => void> = {
     for (let i = 0; i < 15; i++) { const a = -0.5 + i * 0.235, d = 5.5, x = 408 + Math.sin(a) * d, z = 100 - Math.cos(a) * d; const t = roof(x, 11, z); if (t > 30 || t < 12) continue; const l = Math.min(t - 11.4, 2.2 + 5.2 * Math.abs(Math.sin(i * 1.7))), r = 0.16 + 0.15 * m.r.next(), c = mix('#e0b888', '#9a5a40', (i % 4) * 0.25); m.at(x, t - l, z, () => { m.lathe([[r, 0], [r * 1.15, l * 0.5], [r * 1.6, l + 0.5]], (q, j) => mix(c, '#5a3028', 0.1 * ((q + j) % 3)), 8); m.lathe([[r * 0.66, 0.5], [r * 0.7, 0.02], [r, 0]], '#4a2c28', 8); }, 0, m.r.range(-0.05, 0.05), m.r.range(-0.05, 0.05)); }
     // 壁縫裡的紅脂石，暗的那一段靠它認路
     for (const e of LOOK.throat.embers) for (let i = 0; i < 9; i++) { const a = m.r.range(0, TAU); let x = e.at[0], y = e.at[1] + m.r.range(-0.7, 1.6), z = e.at[2]; for (let k = 0; k < 40 && gap(x, y, z) > 0.02; k++) { x += Math.cos(a) * 0.12; z += Math.sin(a) * 0.12; } const s = m.r.range(0.05, 0.16); m.at(x, y, z, () => m.lathe([[0.001, -s * 1.6], [s, -s * 0.3], [s * 0.7, s * 0.9], [0.001, s * 1.7]], '#ff9a5a', 5, 1, 1, 'glow'), a, m.r.range(-0.8, 0.8), m.r.range(-0.8, 0.8)); }
-    // 風把東西都吹進那扇窗：一頂草帽、幾封信、布條與枯葉
+    // 風把東西都吹進那扇窗：幾封信、布條與枯葉
     const ear = (x: number, z: number, run: () => void, ry = 0, rx = 0, rz = 0, up = 0.03) => m.at(x, floor(x, z, 13.5) + up, z, run, ry, rx, rz);
-    ear(390.9, 87, () => { m.lathe([[0.36, -0.01], [0.17, 0.03], [0.16, 0.13], [0.11, 0.18], [0.001, 0.19]], '#e0bc6c', 14); m.lathe([[0.172, 0.03], [0.168, 0.08]], '#b0483a', 14); }, 0.4, 0.16, 0.1, 0.06);
     for (let i = 0; i < 8; i++) ear(389.2 + m.r.range(-0.9, 2.2), 86 + m.r.range(-0.8, 0.9), () => { m.face([[-0.12, 0, -0.085], [-0.12, 0.02, 0.085], [0.12, 0, 0.085], [0.12, 0.03, -0.085]], mix('#f4e8cc', '#d8c090', m.r.next())); if (i % 2) m.face([[-0.07, 0.016, -0.02], [-0.07, 0.016, 0.0], [0.06, 0.016, 0.0], [0.06, 0.016, -0.02]], '#6a5048'); }, m.r.range(0, TAU), m.r.range(-0.2, 0.2), m.r.range(-0.2, 0.2), 0.05);
     for (let i = 0; i < 34; i++) ear(389.8 + m.r.range(-1.7, 2.4), 86 + m.r.range(-1.2, 1.3), () => m.face([[0, 0, -0.07], [0.04, 0.012, 0], [0, 0, 0.07], [-0.04, 0.012, 0]], m.r.pick(['#c9803c', '#a85a30', '#d8a850', '#8a6a3a'])), m.r.range(0, TAU), m.r.range(-0.4, 0.4), 0, 0.04);
     ear(391.8, 86.4, () => { m.lathe([[0.5, -0.1], [0.56, 0.3], [0.42, 0.4], [0.001, 0.42]], '#b87a50', 9); }, 0, 0, 0.04, 0);
@@ -139,6 +139,8 @@ function stream(day: (x: number, y: number, z: number) => number): THREE.Mesh {
 }
 
 interface Den { w: Hollow; root: THREE.Group; job: Generator<void, Carved> | null; got: Carved | null; flow: ReturnType<typeof streaks> | null; puff: ReturnType<typeof streaks> | null; beam: ReturnType<typeof beams> | null; loop: ((g: number) => void) | null; asked: boolean }
+/** 告示板上在找的那頂草帽，被風帶到了這裡。 */
+export const HAT: [number, number] = [390.9, 87];
 /** 山裡的三個洞：走近才蓋，走遠就收。 */
 export class HollowView implements Part {
   readonly root = new THREE.Group();
@@ -146,7 +148,7 @@ export class HollowView implements Part {
   private readonly rocks = new Map<HollowId, THREE.Material>(); private readonly stuff = new Map<HollowId, THREE.Material>();
   /** 眼睛所在的地方有多少天光；身在哪個洞。 */
   light = 1; inside: Hollow | null = null;
-  private drip = 2; private puffed = -1;
+  private hat: THREE.Object3D | null = null; private drip = 2; private puffed = -1;
   constructor(parent: THREE.Object3D, private readonly low: boolean) { parent.add(this.root); for (const d of this.dens) { d.root.visible = false; this.root.add(d.root); } }
   private away(w: Hollow, p: THREE.Vector3): number { return Math.min(...w.mouths.map((m) => Math.hypot(m.x - p.x, m.z - p.z, (m.y - p.y) * 0.5))); }
   private dig(d: Den, all: boolean): void {
@@ -160,6 +162,7 @@ export class HollowView implements Part {
       const s: [V3, V3][] = []; for (let i = 0; i < 46 * k; i++) { const lo = i % 3 === 0, a = rng.range(0, TAU), q = Math.sqrt(rng.next()) * (lo ? 6.5 : 10), x = (lo ? -218 : -205) + Math.cos(a) * q, z = (lo ? -193 : -204) + Math.sin(a) * q, y = lo ? -9.4 : 1.2, t = roof(x, y + 1, z); if (t - y < 30) s.push([[x, t, z], [x, floor(x, z, y), z]]); else { const e = rng.range(0, TAU); s.push([[-203 + Math.cos(e) * 3.4, 30, -199 + Math.sin(e) * 3.4], [-203 + Math.cos(e) * 3.4, 1.2, -199 + Math.sin(e) * 3.4]]); } } d.root.add((d.flow = streaks(s, '#9fd8d8', 0.34, 0.035, true, 0)));
       const water = stream(r.value.day); water.name = 'brook-lone'; d.root.add(water); d.root.add((d.beam = beams([{ a: [-203, 37.5, -199], b: [-204, 1.1, -201.6], w0: 3.1, w1: 4.6 }, { a: [-204.4, 37, -200], b: [-206.4, 1.1, -203.6], w0: 1.2, w1: 2.1 }, { a: [-201.4, 37, -198], b: [-201.6, 1.1, -199.4], w0: 1, w1: 1.9 }], '#fff0c8')));
     } else if (d.w.id === 'throat') {
+      this.hat = hat(1, 0.16, 0.03); this.hat.name = 'hat'; this.hat.position.set(HAT[0], floor(HAT[0], HAT[1], 13.4) + 0.06, HAT[1]); this.hat.rotation.set(0.16, 0.4, 0.1); d.root.add(this.hat);
       const way = [[362, 6.4, 122.6] as V3, ...d.w.ways[0]!], s: [V3, V3][] = []; for (let i = 0; i < 90 * k; i++) { const q = 1 + Math.floor(rng.next() * (way.length - 2)), a = way[q - 1]!, b = way[Math.min(way.length - 1, q + 1)]!, u = rng.range(-1, 1), v = rng.range(-1, 1), h = rng.range(0.3, 3.4); s.push([[a[0] + u, a[1] + h, a[2] + v], [b[0] + u, b[1] + h, b[2] + v]]); } d.root.add((d.flow = streaks(s, '#ffe2b0', 0.42, 0.13, false, 0.35)));
       d.root.add((d.beam = beams(Array.from({ length: 6 }, (_, i) => { const t = (i + 0.5) / 6, x = 403 + 11 * t, z = 95 + 10 * t; return { a: [x, 29.5, z] as V3, b: [x - 0.8, 9.8, z + 0.9] as V3, w0: 0.9 + (i % 2) * 0.35, w1: 1.3 + (i % 3) * 0.35 }; }), '#ffe0a8')));
     } else {
@@ -179,7 +182,7 @@ export class HollowView implements Part {
       if (!d.root.visible || !d.got) continue;
       for (const m of d.w.mouths) holes.push({ m, d: Math.hypot(m.x - e.x, m.z - e.z) });
       const clear = (1 - t.rain * 0.8) * (1 - s.night * 0.72), breath = d.w.id === 'tooth' ? exhale(t.time) : inhale(t.time);
-      if (d.beam) d.beam.material.uniforms.uPower!.value = (d.w.id === 'throat' ? 0.11 : d.w.id === 'lone' ? 0.1 : 0.1) * clear * (0.7 + t.fog * 0.6) * (this.inside === d.w ? 1 : 0.12);
+      if (d.beam) d.beam.material.uniforms.uPower!.value = (d.w.id === 'throat' ? 0.11 : d.w.id === 'lone' ? 0.1 : 0.05) * clear * (0.7 + t.fog * 0.6) * (this.inside === d.w ? 1 : 0.12);
       if (d.flow) d.flow.material.uniforms.uPower!.value = d.w.id === 'lone' ? 0.55 : d.w.id === 'throat' ? 0.05 + 0.34 * breath ** 2 : breath * 0.5;
       if (d.puff) d.puff.material.uniforms.uPower!.value = breath * (0.35 + 0.4 * s.night);
     }
@@ -188,7 +191,7 @@ export class HollowView implements Part {
     const den = this.inside && this.dens.find((d) => d.w === this.inside), day = den?.got ? Math.min(1, den.got.day(e.x, e.y, e.z)) : 1; this.light += (day - this.light) * Math.min(1, dt * 5);
     const want = 1 - day * day; cave.adapt.value += (want - cave.adapt.value) * Math.min(1, dt * (want > cave.adapt.value ? 0.9 : 2.2)); cave.pulse.value = this.inside?.id === 'tooth' ? 0.72 + 0.5 * exhale(t.time) + 0.08 * Math.sin(time * 1.7) : 0.94 + 0.08 * Math.sin(time * 1.3);
     const sky = this.light * this.light, near: [number, number, number] = den ? glow(LOOK[den.w.id].embers, e.x, e.y - 0.4, e.z, 0, 0, 0) : [0, 0, 0], k = cave.adapt.value * 0.16 + 0.07; air.shade.value.set(sky + (1 - sky) * (k + near[0] * 1.3), sky + (1 - sky) * (k * 1.05 + near[1] * 1.3), sky + (1 - sky) * (k * 1.2 + near[2] * 1.3), den ? 1 : 0);
-    if (!gone) this.noise(dt, s);
+    if (this.hat) this.hat.visible = !s.did('hat'); if (!gone) this.noise(dt, s);
   }
   /** 洞的聲音：風喉在唱、溪往山裡流、空牙在呼吸；走進去之後每個聲音都會多一個尾巴。 */
   private noise(dt: number, s: Moment): void {

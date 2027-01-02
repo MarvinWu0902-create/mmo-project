@@ -1,4 +1,4 @@
-import { NEWS_CHAT, NEWS_FIRST, NEWS_TALK, OLD_SAY, OLD_TALK, WARDEN_SAY, SPIRE_TALK, KEEPER, LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
+import { HAT_BACK, NEWS_CHAT, NEWS_FIRST, NEWS_TALK, OLD_SAY, OLD_TALK, WARDEN_SAY, SPIRE_TALK, KEEPER, LETTERS, ROAD, type Rumor, converse, CURIOS, gossip, DEEDS, EXCUSE, FEASTS, GOODS, HELP, SIGHTS, HAIL, hail, JOB_NAMES, NAMES, PAGES, PARCELS, SHOP_TALK, TALK, thanks, type Talk, TOMES, type Scene } from '@hengmu/content';
 import { News, type Tale, inOld, ERA, BELLS3, MOMENTS, type Echo, inSpire, tierAt, TIERS, PARRY, Score, isDeep, OLD_LAMPS, Happen, Prowl, type GameEvent, type Input, type Land, type Note, type Pack, type Wolf, GATES, soilAt, landAt, LANDS, BRIDGES, buildCity, canal, EYE, HILL, land, PARK, SCENES, SQUARE, STREETS, zoneAt, feastOf, FixedClock, LIVES, openDay, type Scenery, populate, Town, TURNS, type Chat, type Citizen, type City, type Room, type Template, type Spot, type TownEvent, type TownMap, type V3, type Weather, readJourney, steady, type Journey, type Parcel } from '@hengmu/core';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -198,7 +198,7 @@ export class TownView {
 
   /** 各自會動的部分；要加新的，放進這個清單就好。 */
   readonly pieces: Part[] = []; hollows!: HollowView;
-  private part(dt: number): void { const s: Moment = { town: this.town, eye: this.eye, at: this.now, yaw: this.input.yaw, night: this.air.night, open: this.air.open, sound: this.sound, hear: (n, g, p, r) => this.hear(n, g, p, r), note: (q) => this.ui.note(q), once: (d) => this.outing.once(d) }; for (const p of this.pieces) p.update(dt, s); }
+  private part(dt: number): void { const s: Moment = { town: this.town, eye: this.eye, at: this.now, yaw: this.input.yaw, night: this.air.night, open: this.air.open, sound: this.sound, hear: (n, g, p, r) => this.hear(n, g, p, r), note: (q) => this.ui.note(q), once: (d) => this.outing.once(d), did: (d) => this.outing.deeds.has(d) }; for (const p of this.pieces) p.update(dt, s); }
   outing!: Outing; private lawn!: Lawn; private wild!: WildView; private roamers!: Roamers; private surge = -1; private surgeHour = -1;
   private low = false;
   private readonly greens: THREE.InstancedMesh[] = [];
@@ -762,6 +762,7 @@ export class TownView {
     const r = this.resident(id), t = this.town, n = this.heard.get(id) ?? 0;
     const c = this.who.get(id);
     if (this.parcel && !this.parcel.room && this.parcel.to === id) { this.deliver(id); return; }
+    if (id === 'zhudan' && this.outing.deeds.has('hat') && this.outing.once('hat-back')) { this.chat = { id, talk: { mood: 1, text: HAT_BACK.text }, line: -1, t: 0 }; r.hail = 75; r.asked = 0.5; this.agree = () => { this.purse.coins += 20; this.keep(); this.hear('coin', 0.8, this.eye); this.ui.note(HAT_BACK.note); }; this.mark('talk'); this.nextLine(); return; }
     const live = this.happen.now;
     if (c && live?.who === r && (live.stage === 'wait' || live.stage === 'busy') && ROAD[live.kind]!.ask.length) { this.chat = { id, talk: { mood: 6, text: live.kind === 'lost' ? [ROAD.lost!.word![this.words++ % ROAD.lost!.word!.length]!.replace(/[「」]/g, '')] : ROAD[live.kind]!.ask }, line: -1, t: 0 }; r.asked = 0.5; this.nextLine(); return; }
     if (r === t.keeper) { this.chat = { id, talk: { mood: 1, text: KEEPER[(this.purse.met[id] ?? 0) % KEEPER.length]! }, line: -1, t: 0 }; this.purse.met[id] = (this.purse.met[id] ?? 0) + 1; this.keep(); r.asked = 0.5; this.mark('keeper'); this.nextLine(); return; }

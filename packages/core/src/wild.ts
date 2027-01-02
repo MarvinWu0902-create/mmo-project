@@ -246,10 +246,12 @@ export function away(s: Shape, x: number, y: number, z: number): number {
 }
 /** 到最近表面的距離，含地面。 */
 export function field(x: number, y: number, z: number): number {
-  const e = 0.35, h = wild(x, z), gx = (wild(x + e, z) - wild(x - e, z)) / (2 * e), gz = (wild(x, z + e) - wild(x, z - e)) / (2 * e);
-  const pit = isDeep(x) ? null : wellAt(x, z, 1.6);
+  const e = 0.35, h = wild(x, z), hole = isDeep(x) ? -99 : gap(x, y, z);
+  // 人在洞裡時，地表的坡度用不到
+  if (hole > 0 && y < h) { let d = hole; for (const s of shapesAt(x, z)) d = Math.min(d, away(s, x, y, z)); return d; }
+  const gx = (wild(x + e, z) - wild(x - e, z)) / (2 * e), gz = (wild(x, z + e) - wild(x, z - e)) / (2 * e), pit = isDeep(x) ? null : wellAt(x, z, 1.6);
   let d = pit ? Math.max(y - pit.y, SHAFT.r + 0.3 - Math.hypot(x - pit.x, z - pit.z)) : (y - h) / Math.sqrt(1 + gx * gx + gz * gz);
-  if (!isDeep(x)) d = Math.max(d, gap(x, y, z));
+  d = Math.max(d, hole);
   for (const s of shapesAt(x, z)) d = Math.min(d, away(s, x, y, z));
   return isDeep(x) ? Math.min(d, roofGap(x, y, z)) : d;
 }

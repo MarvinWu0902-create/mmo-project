@@ -1,10 +1,11 @@
-import { OLD_SAY, OLD_TALK, WARDEN_TALK, SPIRE_SAY, SPIRE_TALK, CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
+import { HAT_FOUND, OLD_SAY, OLD_TALK, WARDEN_TALK, SPIRE_SAY, SPIRE_TALK, CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
 import { at3, BELLS3, ERA, inOld, MOMENTS, type Warden, DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, breathOf, draft, GATES, GRAINS, hollowOf, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Prowl, type Town, type TownEvent, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { Grasp } from '../game/hero.ts';
 import { atlas, paper, type Label } from './atlas.ts';
 import { shape } from './gear.ts';
 import { mix, type V } from './masonry.ts';
+import { HAT } from './hollowview.ts';
 import { tint } from './wildview.ts';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = v(0, 1, 0);
@@ -239,6 +240,7 @@ export class Outing {
   /** 眼前能做的事。 */
   spots(at: THREE.Vector3): Spot[] {
     const out: Spot[] = [], hint = GRAIN_HINT;
+    if (!this.deeds.has('hat') && Math.hypot(HAT[0] - at.x, HAT[1] - at.z) < 4 && Math.abs(at.y - 13.5) < 3) { const pos = v(HAT[0], at.y + 0.2, HAT[1]); out.push({ id: 'hat', pos, label: '撿起草帽', range: 2.8, go: () => this.h.tap(pos, 0.8, () => { if (!this.once('hat')) return; this.h.hear('page', 0.7, pos, 0.8); this.h.note(HAT_FOUND); }) }); }
     for (const c of CIRCLES) {
       if (Math.hypot(c.x - at.x, c.z - at.z) > 42) continue; const say = SONG_SAY[c.land]!, y = stand(c.x, c.z, 400);
       if (Math.hypot(c.x - at.x, c.z - at.z) < 3.4) { const pos = v(c.x, y + 0.7, c.z); out.push({ id: `song-${c.land}`, pos, label: '把手放上去聽', range: 2.8, go: () => this.h.tap(pos, 1.2, () => { const up = awake(c, this.h.town.hour); this.h.mark('hearken'); this.h.note(up ? say.hear : '石頭是涼的。它睡著了。'); setTimeout(() => this.h.note(`底下刻著一行字：${say.hint}`), 3600); if (up && c.twist !== 'mute') this.h.rune(c, -1); }) }); }
