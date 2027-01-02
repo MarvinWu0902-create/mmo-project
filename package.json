@@ -25,7 +25,10 @@
     "smoke:wild": "node tests/smoke/wild.mjs",
     "film": "node tests/smoke/film.mjs",
     "studio:route": "node tests/studio/route.mjs",
-    "studio:compare": "node tests/studio/compare.mjs"
+    "studio:compare": "node tests/studio/compare.mjs",
+    "smoke:pair": "node tests/smoke/pair.mjs --link server && node tests/smoke/pair.mjs --link room",
+    "server": "node --experimental-transform-types --disable-warning=ExperimentalWarning apps/server/src/main.ts",
+    "bots": "node --experimental-transform-types --disable-warning=ExperimentalWarning apps/server/src/bots.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
