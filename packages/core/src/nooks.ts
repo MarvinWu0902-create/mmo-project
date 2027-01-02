@@ -27,7 +27,7 @@ export const APART = { same: 200, set: 26, town: 5.5, wild: 24 };
 export const NEAR = { town: 8, wild: 20 };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 const hash = (a: number, b: number): number => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-const name = (s: string): number => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const NUM = new Map<string, number>(), name = (s: string): number => { const old = NUM.get(s); if (old !== undefined) return old; let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; NUM.set(s, h); return h; };
 
 // ---------------------------------------------------------------- 安靜地
 /** 每片地三處什麼都不放的地方：走到那裡，只有風。 */
@@ -103,6 +103,7 @@ export function emptiness(lines: readonly P2[][], things: readonly { x: number; 
 export const already = (city: City): { x: number; z: number }[] => [...city.map.spots.filter((s) => s.use).map((s) => ({ x: s.pos[0], z: s.pos[2] })), ...city.landmarks];
 
 // ---------------------------------------------------------------- 擺
+const fine = (l: readonly Laid[], n: Nook, s: Slot): boolean => { for (const o of l) if (o.set === n.set && far(o, s) < (o.id === n.id ? APART.same : APART.set)) return false; return true; };
 const hung = (n: { set: SetId }, s: Slot): boolean => HUNG.has(n.set) && !!s.wall;
 /** 一格放不放得下這一種：地方、分區、要多大。 */
 const takes = (n: Nook, s: Slot, ground: Ground | null): boolean => {
@@ -119,15 +120,16 @@ export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[
     if (!slots.length || !mine.length) return;
     const B = r * 2, bins = new Map<string, number[]>(); points.forEach(([x, z], i) => { const k = `${Math.floor(x / B)},${Math.floor(z / B)}`; (bins.get(k) ?? bins.set(k, []).get(k)!).push(i); });
     const reach = (x: number, z: number): number[] => { const l: number[] = [], i = Math.floor(x / B), j = Math.floor(z / B); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of bins.get(`${i + a},${j + b}`) ?? []) if (Math.hypot(points[q]![0] - x, points[q]![1] - z) < r) l.push(q); return l; };
-    const see = slots.map((s) => reach(s.x, s.z)), dark = new Uint8Array(points.length).fill(1); let left = points.length; const light = (l: number[]): void => { for (const q of l) if (dark[q]) { dark[q] = 0; left--; } }; for (const k of known) light(reach(k.x, k.z));
-    const gain = (i: number): number => { let n = 0; for (const q of see[i]!) n += dark[q]!; return n; }, here: Laid[] = [], count = new Map<string, number>();
-    const clear = (s: Slot): boolean => here.every((o) => far(o, s) >= gap), may = (n: Nook, s: Slot): boolean => [...out, ...here].every((o) => (o.id !== n.id || far(o, s) >= APART.same) && (o.set !== n.set || far(o, s) >= APART.set)) && takes(n, s, g);
+    // 每一格還補得到幾個空點，點亮一處就順手扣掉
+    const see = slots.map((s) => reach(s.x, s.z)), worth = see.map((l) => l.length), from: number[][] = points.map(() => []), dark = new Uint8Array(points.length).fill(1); see.forEach((l, i) => { for (const q of l) from[q]!.push(i); }); let left = points.length; const light = (l: number[]): void => { for (const q of l) if (dark[q]) { dark[q] = 0; left--; for (const i of from[q]!) worth[i]! -= 1; } }; for (const k of known) light(reach(k.x, k.z));
+    const gain = (i: number): number => worth[i]!, here: Laid[] = [], count = new Map<string, number>();
+    const clear = (s: Slot): boolean => here.every((o) => far(o, s) >= gap), may = (n: Nook, s: Slot): boolean => fine(out, n, s) && fine(here, n, s) && takes(n, s, g);
     const place = (n: Nook, i: number): void => { const s = slots[i]!, k = count.get(n.id) ?? 0, q = seed(n.id, s); count.set(n.id, k + 1); here.push({ ...s, key: `${n.id}#${k}`, id: n.id, set: n.set, s: 0.94 + 0.14 * q, tint: q, hung: hung(n, s), yaw: s.yaw + (s.wall ? 0 : (q - 0.5) * 0.7) }); light(see[i]!); };
     const best = (n: Nook): number => { let at = -1, top = -1; slots.forEach((s, i) => { if (!n.fits.includes(s.fit) || !clear(s)) return; const v = Math.min(gain(i), 9) + 3 * seed(n.id, s); if (v > top && may(n, s)) { top = v; at = i; } }); return at; };
     // 少見的、只住在一兩區的先挑；常見的留著補空白
     const picky = (n: Nook): boolean => n.rare > 1 || n.zone.length < 3; for (const n of order) if (mine.includes(n) && picky(n)) { const i = best(n); if (i >= 0) place(n, i); }
     // 空白從補得最多的地方開始。邊上先用已經擺過的那幾種，把沒用過的留給中間：中間擺了一個，兩百公尺內就不能再有第二個
-    const common = mine.filter((n) => MANY[n.rare] > 1), dead = new Set<number>(), cap = (n: Nook): number => count.get(n.id) ?? 0;
+    const common = mine.filter((n) => MANY[n.rare] > 1), dead = new Set<number>(), jig = slots.map((s) => seed('fill', s) * 1.5), cap = (n: Nook): number => count.get(n.id) ?? 0;
     // 城小，同一種放在中間就只放得下一個：先替每一種挑一組彼此夠遠、補得最多的位置
     if (!slots[0]!.wild) for (const n of common) {
       const list = slots.map((_, i) => [gain(i) + 2 * seed(n.id, slots[i]!), i] as const).filter(([v, i]) => v >= 2 && n.fits.includes(slots[i]!.fit) && clear(slots[i]!) && may(n, slots[i]!)).sort((a, b) => b[0] - a[0]); let top = 0, pick: number[] = [];
@@ -135,7 +137,7 @@ export function arrange(city: City, nooks: readonly Nook[], opts: { town?: Slot[
       for (const i of pick.slice(0, MANY[n.rare])) if (clear(slots[i]!) && may(n, slots[i]!)) place(n, i);
     }
     while (left > points.length * (1 - enough)) {
-      let at = -1, top = 0; for (let i = 0; i < slots.length; i++) { if (dead.has(i)) continue; const v = gain(i); if (v <= 0) { dead.add(i); continue; } const q = v + seed('fill', slots[i]!) * 1.5; if (q > top) { top = q; at = i; } } if (at < 0) break;
+      let at = -1, top = 0; for (let i = 0; i < slots.length; i++) { if (dead.has(i)) continue; const v = gain(i); if (v <= 0) { dead.add(i); continue; } const q = v + jig[i]!; if (q > top) { top = q; at = i; } } if (at < 0) break;
       const s = slots[at]!; dead.add(at); if (!clear(s)) continue; const list = common.filter((q) => cap(q) < MANY[q.rare] && may(q, s)).sort((a, b) => cap(b) - cap(a) || seed(a.id, s) - seed(b.id, s)), n = list[0]; if (n) place(n, at);
     }
     for (const n of order) if (mine.includes(n) && !cap(n)) { const i = best(n); if (i >= 0) place(n, i); }
