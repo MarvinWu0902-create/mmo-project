@@ -40,7 +40,7 @@ export function nooks(city: City): Nooks {
     const bed = city.placed.find((p) => p.kind === 'bedset' && Math.hypot(p.x - cx, p.z - cz) < 5.5);
     if (bed) {
       const l = (a: number, b: number) => into(bed, a, b); let side = l(0.95, 1.3); for (const p of [l(0.95, 1.3), l(0.95, 0.7), l(-0.95, 1.3), l(-0.95, 0.7), l(0, 2.4)]) { const [u, w] = ground.push(...p, y, 1.6, 0.2); if (far([u, w], p) < 0.05) { side = p; break; } }
-      beds.set(q.id, { side, at: [l(-0.26, 0.95), l(0.26, 0.95)], face: [l(-0.26, 9), l(0.26, 9)] });
+      beds.set(q.id, { side, at: [l(-0.26, 1.86), l(0.26, 1.86)], face: [l(-0.26, 9), l(0.26, 9)] });
     }
     seats.set(q.id, mine.filter((p) => !bed || Math.hypot(p.pos[0] - bed.x, p.pos[2] - bed.z) > 1.7));
   }

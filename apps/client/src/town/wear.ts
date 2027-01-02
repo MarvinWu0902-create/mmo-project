@@ -24,6 +24,7 @@ export function wear(c: Citizen, body: THREE.Object3D): void {
   const round = (q: Ring, a: number, yy: number, up = 0.012): V => { const s = Math.sin(a), o = Math.cos(a); return [s * (q.h + up), yy, (q.f + q.b) / 2 + o * ((q.f - q.b) / 2 + up)]; };
   const put = (b: string, make: (m: Mason) => void) => { const g = shape(make, 3, false); g.traverse((o) => { o.castShadow = false; }); body.add(g); g.updateMatrixWorld(true); bone[b]!.attach(g); };
   const two = (m: Mason, pts: V[], color: string, sway?: number[]) => { m.face(pts, color, 0, 'toon', sway); m.face([...pts].reverse(), mix(color, '#201820', 0.25), 0, 'toon', sway && [...sway].reverse()); };
+  const mid = (chest + neck) / 2, sh0 = neck - 0.05 * k;
   const kid = c.job === 'child', cloth = r.pick(CLOTH), cloth2 = mix(r.pick(CLOTH), '#f0e0c0', 0.3), hide = r.pick(LEATHER), man = MEN.includes(c.look), old = c.job === 'elder';
 
   // ---- 頭 ----
@@ -45,8 +46,14 @@ export function wear(c: Citizen, body: THREE.Object3D): void {
     else if (!man && !c.hat && r.next() < 0.4) m.at(0.092, ey + 0.035, 0.035, () => { const q = r.pick(['#f0b8c4', '#f4ead8', '#e8a03a', '#c9482a']); for (let i = 0; i < 6; i++) { const a = i * 1.047; two(m, [[0.008, 0, 0], [0.014, Math.sin(a - 0.4) * 0.026, Math.cos(a - 0.4) * 0.026], [0.014, Math.sin(a + 0.4) * 0.026, Math.cos(a + 0.4) * 0.026]], q); } m.lathe([[0.001, -0.01], [0.012, 0], [0.001, 0.01]], '#e8c050', 6); });
   });
 
+  // 守衛不是同一副模樣：本來就穿甲的照舊，其他人戴盔、罩上城裡的罩衣
+  if (c.job === 'guard' && c.look !== 'azhen') {
+    const style = r.int(0, 2), red = r.pick(['#8a3a30', '#2f5f6a', '#6a5a2c', '#5a3a5a']);
+    put('head', (m) => m.at(0, ey + 0.045, -0.005, () => { if (style === 0) m.lathe([[0.15, -0.012], [0.112, 0.012], [0.106, 0.07], [0.06, 0.118], [0.001, 0.128]], IRON, 14); else if (style === 1) { m.lathe([[0.116, -0.01], [0.112, 0.06], [0.07, 0.115], [0.001, 0.14]], '#7f8088', 12); m.box(0, 0.16, 0, 0.012, 0.09, 0.15, red, 0, 'fblrtd'); } else m.lathe([[0.12, -0.05], [0.118, 0.02], [0.1, 0.08], [0.05, 0.11], [0.001, 0.115]], (i) => (i < 2 ? mix(red, '#201820', 0.2) : red), 12); }));
+    const f = ring(mid), g = ring(hips + 0.03); put('chest', (m) => { for (const s of [1, -1]) { const z = s > 0 ? [f.f + 0.02, g.f + 0.03] : [f.b - 0.02, g.b - 0.03], w = 0.105 * k; two(m, [[-w * s, hips - 0.12 * k, z[1]!], [w * s, hips - 0.12 * k, z[1]!], [w * s, sh0, z[0]!], [-w * s, sh0, z[0]!]], red); two(m, [[-0.03 * s, mid - 0.1, z[0]! + s * 0.006], [0.03 * s, mid - 0.1, z[0]! + s * 0.006], [0.03 * s, mid + 0.02, z[0]! + s * 0.006], [-0.03 * s, mid + 0.02, z[0]! + s * 0.006]], '#e8c86a'); } });
+  }
   // ---- 身上 ----
-  const sh = neck - 0.035 * k, mid = (chest + neck) / 2, top = ring(sh - 0.03), bust = ring(mid), waist = ring(hips + 0.07 * k), belly = ring(chest);
+  const sh = neck - 0.035 * k, top = ring(sh - 0.03), bust = ring(mid), waist = ring(hips + 0.07 * k), belly = ring(chest);
   const strap = (m: Mason, s: number, col: string, wide = 0.03) => { // 斜背帶：從一邊肩膀繞到另一邊腰
     const n = 14, P = (i: number, e: number): V => { const a = (i / n) * 6.283, t = 0.5 - 0.5 * Math.cos(a), yy = sh + 0.03 - t * (sh - hips - 0.02) + e * wide * 0.5, q = ring(yy), x = s * (0.1 * k - t * (0.1 * k + q.h)), f = Math.sin(a) > 0; return [x, yy, (f ? q.f : q.b) * Math.max(0.12, Math.sqrt(Math.max(0, 1 - (x / (q.h + 0.03)) ** 2))) + (f ? 0.016 : -0.016)]; };
     for (let i = 0; i < n; i++) two(m, [P(i, -1), P(i + 1, -1), P(i + 1, 1), P(i, 1)], col);
