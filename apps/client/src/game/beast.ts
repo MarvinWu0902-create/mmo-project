@@ -144,7 +144,7 @@ export class Mate {
   /** tall 是身高（公尺）。 */
   constructor(private readonly scene: THREE.Scene, root: THREE.Object3D, sword: GLTF, readonly ally: Ally, private readonly tall = 1.7) {
     root.traverse((o) => { this.bone[o.name] = o; }); const s = clone(sword.scene); dress(s); this.sword.add(s); this.sword.traverse((o) => { o.frustumCulled = false; });
-    this.trail = new Trail(scene); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.07, 3.2, 8, 1, true).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: RELAY_LIGHT, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.beam.visible = false;
+    this.trail = new Trail(scene); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.07, 3.2, 8, 1, true).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: RELAY_LIGHT, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); this.beam.visible = false;
     scene.add(this.sword, this.beam); this.to.set(...ally.pos); this.from.copy(this.to);
   }
   /** 每個規則步驟後記錄位置。 */
@@ -161,7 +161,7 @@ export class Mate {
     const arm = (s: 'l' | 'r', to: THREE.Vector3): void => { reach(b[`arm1_${s}`]!, b[`arm2_${s}`]!, b[`hand_${s}`]!, to, new THREE.Vector3(s === 'l' ? 0.7 : -0.7, -1, -0.35).applyQuaternion(body), body); b[`hand_${s}`]!.quaternion.identity(); b[`grip_${s}`]!.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), s === 'l' ? -1.5 : 1.5); };
     arm('r', hold); arm('l', a.act === 'block' ? hold.clone().addScaledVector(dir, 0.42) : a.act === 'call' ? world([-0.5, -0.05, -0.35]).add(new THREE.Vector3(...eye)) : world([-0.28, -0.42, -0.34]).add(new THREE.Vector3(...eye)));
     b.hand_r!.updateWorldMatrix(true, true); const palm = b.grip_r!.getWorldPosition(new THREE.Vector3()); edge.addScaledVector(dir, -edge.dot(dir)).normalize(); this.sword.position.copy(palm); this.sword.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(edge, dir, new THREE.Vector3().crossVectors(edge, dir))); this.sword.updateMatrixWorld(true);
-    const tip = (y: number): THREE.Vector3 => new THREE.Vector3(0, y, 0).applyMatrix4(this.sword.matrixWorld), relay = a.act === 'call' || a.act === 'cover'; this.trail.sweep(this.t, hit === 'active' ? [tip(0.16), tip(0.83)] : null, relay ? RELAY_LIGHT : '#fff0d0', relay ? 1.4 : 0.6);
+    const tip = (y: number): THREE.Vector3 => new THREE.Vector3(0, y, 0).applyMatrix4(this.sword.matrixWorld), relay = a.act === 'call' || a.act === 'cover'; this.trail.sweep(this.t, hit === 'active' ? [tip(0.16), tip(0.83)] : null, relay ? RELAY_LIGHT : '#fff0d0', relay ? 1.4 : 0.6, relay);
     // 喊換手：劍舉高，一道光直上，隔著草與狼也看得到
     const m = this.beam.material; m.opacity += ((a.act === 'call' ? 0.75 : 0) - m.opacity) * (1 - Math.exp(-12 * dt)); this.beam.visible = m.opacity > 0.02; this.beam.position.copy(tip(0.3));
   }

@@ -15,8 +15,6 @@ export class Counter extends Local {
   whole(): daily.View { return super.view(); }
   /** 這句話、這個選項現在成不成立。 */
   meets(need: readonly daily.Need[] | undefined): boolean { return !need?.length || daily.meets(this['s'], 'me', need, this['c']); }
-  /** 沒有先問板子的樣子；板子自己要看的時候用這個，不然會繞圈子。 */
-  whole(): daily.View { return super.view(); }
   override view(): daily.View {
     const v = super.view(), on = v.open.filter((q) => !q.board || this.street.posted(q.ref)), key = on.map((q) => q.ref).join(); if (this.cut?.from === v && this.cut.key === key) return this.cut.view;
     this.cut = { from: v, key, view: on.length === v.open.length ? v : { ...v, open: on } }; return this.cut.view;
