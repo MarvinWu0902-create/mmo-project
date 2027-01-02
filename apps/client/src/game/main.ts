@@ -90,6 +90,7 @@ function go(to: 'field' | 'town'): void {
   place = to;
   meadow.visible = to === 'field';
   if (to !== 'town') town?.prowl?.sheath();
+  fx.ground = to === 'town' && town ? (x, z, y) => town!.prowl.floor(x, z, y) : height;
   document.body.classList.remove('armed');
   town?.show(to === 'town');
   document.body.classList.toggle('town', to === 'town');
@@ -397,13 +398,14 @@ const duel: Duel = {
     document.body.classList.toggle('armed', on); $('draw').textContent = on ? '收劍' : '拔劍';
     const p = town!.town.player;
     if (on) {
-      arena = town!.prowl.arena; mode = 'wild'; 
+      arena = town!.prowl.arena; mode = 'wild'; input.release('crouch');
       now.set(...p.pos); prev.copy(now); at.copy(now); eyeY = stage.camera.position.y; poseA = poseB = seen = arena.player.pose = DOWN;
       for (const o of [kick, push]) o.x = o.y = o.z = 0;
       bite = lag = 0; hero.phase = 0; lastStep = 0; hear('ready', 0.5, undefined, 0);
     } else { hero.sword.visible = false; glowing = 0; boost(0); zoom = 0; lens(0); hear('swing-2', 0.25, undefined, 0); for (const q of ['arrowL', 'arrowR', 'foe']) $(q).classList.remove('on'); }
   },
   step(e) { prev.copy(now); now.set(...arena.player.pos); poseA = poseB; poseB = arena.player.pose; react(e); },
+  hear(e) { now.set(...town!.town.player.pos); react(e); },
   sync,
   view(dt, a) { at.lerpVectors(prev, now, a); view(dt, a); return at; },
   update(dt, a) {

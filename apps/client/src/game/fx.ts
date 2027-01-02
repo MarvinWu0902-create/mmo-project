@@ -10,6 +10,8 @@ const SPARK: Record<Stuff | 'parry', { color: string; n: number; speed: number; 
 /** 火花、碎片、劍光與歸根效果。全部共用固定數量的物件，戰鬥中不再配置記憶體。 */
 export class Fx {
   private bits: Bit[] = [];
+  /** 腳下的高度：測試場與野外各有一份，碎片才會落在真正的地面上。 */
+  ground: (x: number, z: number, y: number) => number = height;
   private readonly glow: THREE.InstancedMesh;
   private readonly chips: THREE.InstancedMesh;
   private readonly rng = new Rng(9);
@@ -61,7 +63,7 @@ export class Fx {
   /** 歸根：化為琥珀碎片，浮起片刻，再被地面細根吸走。 */
   dissolve(points: THREE.Vector3[], center: [number, number, number]): void {
     const amber = ['#ffb640', '#ffd27a', '#ff9a3c', '#fff0c0'].map((c) => new THREE.Vector3().setFromColor(new THREE.Color(c)));
-    const r = this.rng, y = height(center[0], center[2]);
+    const r = this.rng, top = center[1] + 1, height = (x: number, z: number): number => this.ground(x, z, top), y = height(center[0], center[2]);
     for (const p of points) {
       const out = p.clone().sub(new THREE.Vector3(center[0], p.y, center[2]));
       this.push({ p: p.clone(), v: out.multiplyScalar(1.1).add(new THREE.Vector3(r.range(-0.4, 0.4), r.range(0.5, 1.9), r.range(-0.4, 0.4))), t: -r.range(0, 0.12), life: r.range(1.0, 1.55), size: r.range(0.018, 0.05), kind: 'shard', spin: r.range(-9, 9), home: r.pick(amber) });
@@ -119,7 +121,7 @@ export class Fx {
       if (b.t > 0) {
         if (b.kind === 'shard') {
           if (u < 0.5) { b.v.multiplyScalar(Math.exp(-2.4 * dt)); b.p.addScaledVector(b.v, dt); }
-          else { b.v.y -= 15 * dt; b.v.x *= Math.exp(-3 * dt); b.v.z *= Math.exp(-3 * dt); b.p.addScaledVector(b.v, dt); const y = height(b.p.x, b.p.z); if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } }
+          else { b.v.y -= 15 * dt; b.v.x *= Math.exp(-3 * dt); b.v.z *= Math.exp(-3 * dt); b.p.addScaledVector(b.v, dt); const y = this.ground(b.p.x, b.p.z, b.p.y + 0.5); if (b.p.y < y) { b.p.y = y; b.v.set(0, 0, 0); } }
         } else { b.v.y -= (b.kind === 'chip' ? 11 : 7) * dt; b.v.multiplyScalar(Math.exp(-(b.kind === 'chip' ? 1 : 3.5) * dt)); b.p.addScaledVector(b.v, dt); }
       }
       const k = b.size * (b.kind === 'shard' ? Math.min(1, (1 - u) * 3) : 1 - u * u);

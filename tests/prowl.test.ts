@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { beyond, buildCity, DENS, field, Prowl, Town, WATER, wild, type GameEvent, type Mood } from '@hengmu/core';
+import { beyond, buildCity, DENS, field, IDLE as STILL, Prowl, Town, WATER, wild, type GameEvent, type Mood } from '@hengmu/core';
 import { masher, reader, still } from './bots.ts';
 
 const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), city = buildCity(json('street'), json('city'));
@@ -35,7 +35,7 @@ test('爬上高處或跑遠了，狼會放棄回家；回城後不會跟進來',
   const { t, w } = open(), d = DENS[1]!, k = w.packs[1]!;
   put(t, d.x + 50, d.z); w.step(1 / 60, null); put(t, k.x + 5, k.z);
   for (let n = 0; n < 60 * 20 && k.mood !== 'hunt'; n++) w.step(1 / 60, null);
-  expect(k.mood).toBe('hunt'); expect(w.armed).toBe(true); w.sheath(); expect(t.held).toBe(false); t.player.mode = 'climb';
+  expect(k.mood).toBe('hunt'); expect(w.armed).toBe(true); w.sheath(); expect(t.held).toBe(false); t.player.mode = 'climb'; t.player.pos[1] += 6;
   for (let n = 0; n < 60 * 8; n++) w.step(1 / 60, null);
   expect(['leave', 'rest']).toContain(k.mood); expect(w.foes).toBe(0);
 }, 60000);
@@ -43,4 +43,32 @@ test('站著不動會倒下，倒下後狼會離開', () => {
   const { t, w } = open(23), d = DENS[3]!, k = w.packs[3]!; put(t, d.x + 50, d.z); w.step(1 / 60, null); put(t, k.x + 5, k.z); let dead = false, ev: GameEvent[] = [];
   for (let n = 0; n < 60 * 90 && !dead; n++) { ev = w.step(1 / 60, w.armed ? still(w.arena, 1 / 60, ev) : null); dead = ev.some((e) => e.type === 'dead'); }
   expect(dead).toBe(true); for (let n = 0; n < 60 * 8; n++) w.step(1 / 60, null); expect(['leave', 'rest']).toContain(k.mood);
+}, 60000);
+
+/** 走進狼窩，等牠們撲上來。 */
+const brawl = (id: string, hour = 11) => { const { t, w } = open(hour), d = DENS.find((q) => q.id === id)!, k = w.packs.find((q) => q.den === d)!; put(t, d.x + 50, d.z); w.step(1 / 60, null); put(t, k.x + 6, k.z + 3); for (let n = 0; n < 60 * 30 && !w.armed; n++) w.step(1 / 60, null); return { t, w, k, d }; };
+test('收劍不會讓狼停下來：牠們照樣動手，打中了會逼你拔劍，再拔劍也砍得到', () => {
+  for (const id of ['moss', 'ring']) {
+    const { t, w, k } = brawl(id), a = w.arena; for (let n = 0; n < 150; n++) w.step(1 / 60, STILL);
+    w.sheath(); expect(w.armed).toBe(false); const from = k.wolves.map((q) => [...q.pos]), hp = a.player.hp; let moved = 0, forced = false;
+    for (let n = 0; n < 60 * 12 && !forced; n++) { w.step(1 / 60, null); forced = w.armed; k.wolves.forEach((q, i) => { moved = Math.max(moved, Math.hypot(q.pos[0] - from[i]![0]!, q.pos[2] - from[i]![2]!)); }); }
+    expect(moved, id).toBeGreaterThan(0.3); expect(forced, id).toBe(true); expect(a.player.hp, id).toBeLessThan(hp); expect(t.held).toBe(true);
+    w.sheath(); w.draw(); const bot = masher(), hits = a.score.hits; let ev: GameEvent[] = []; for (let n = 0; n < 60 * 8; n++) { a.player.hp = 100; ev = w.step(1 / 60, bot(a, 1 / 60, ev)); } expect(a.score.hits, id).toBeGreaterThan(hits);
+  }
+}, 60000);
+test('空手跑得掉：離開牠們的地盤就不追了', () => {
+  const { t, w, k } = brawl('ring'); w.sheath(); const yaw = Math.atan2(-(t.player.pos[0] - k.den.x), -(t.player.pos[2] - k.den.z)); let forced = 0, n = 0;
+  for (; n < 60 * 60 && k.mood === 'hunt' && !w.arena.over; n++) { w.sight = yaw + Math.PI; if (w.armed) { forced++; w.sheath(); } t.step(1 / 60, { ...IDLE, z: 1, yaw, sprint: true }); w.step(1 / 60, null); }
+  expect(k.mood).toBe('leave'); expect(w.arena.over).toBe(false); expect(forced).toBeLessThan(4); expect(n / 60).toBeGreaterThan(3);
+}, 60000);
+test('退走的狼追得上、砍得到；倒下的不會因為你走開一趟就回來', () => {
+  const { t, w, k, d } = brawl('moss'), a = w.arena, last = k.wolves[2]!; a.player.hp = 100; for (const q of k.wolves.slice(0, 2)) q.hp = 1;
+  const bot = masher(); let ev: GameEvent[] = []; for (let n = 0; n < 60 * 60 && k.gone < 2; n++) { a.player.hp = 100; if (last.alive) last.hp = last.max; ev = w.step(1 / 60, bot(a, 1 / 60, ev)); }
+  expect(k.gone).toBe(2); w.said.length = 0; last.hp = 10; last.scared = true; last.to('circle'); for (let n = 0; n < 30 && k.mood === 'hunt'; n++) w.step(1 / 60, STILL); expect(k.mood).toBe('leave'); expect(w.said.find((s) => s.type === 'leave')!.pack!.loot).toBe(2);
+  // 走開再回來：還是只剩一隻，而且還帶著傷
+  const keep = w.memory; w.sheath(); put(t, d.x + 230, d.z); for (let n = 0; n < 60; n++) w.step(1 / 60, null); expect(k.wolves.length).toBe(0); put(t, d.x + 60, d.z); w.step(1 / 60, null); expect(k.wolves.length).toBe(1); expect(k.wolves[0]!.hp).toBeLessThan(k.wolves[0]!.max * 0.6);
+  // 追上去擊倒，整群就散了
+  put(t, k.x + 3, k.z); w.draw(); k.wolves[0]!.hp = 1; let done = false; const b2 = masher(); for (let n = 0; n < 60 * 40 && !done; n++) { const q = k.wolves[0]; a.quarry = q ? [q] : []; ev = w.step(1 / 60, b2({ ...a, player: a.player, wolves: q ? [q] : [] } as never, 1 / 60, ev)); done = w.said.some((s) => s.type === 'cleared'); } expect(done).toBe(true); expect(k.back).toBe(t.day + 2);
+  // 存檔讀得回來
+  const z = open(), m = z.w.packs.find((q) => q.den.id === 'moss')!; z.w.memory = keep; expect(m.gone).toBe(2); put(z.t, d.x + 60, d.z); z.w.step(1 / 60, null); expect(m.wolves.length).toBe(1); z.t.day = m.mend; m.wolves = []; z.w.step(1 / 60, null); expect(m.wolves.length).toBe(3);
 }, 60000);
