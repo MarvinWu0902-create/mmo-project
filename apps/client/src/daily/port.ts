@@ -17,17 +17,7 @@ export interface Port {
   bench(kind: daily.Bench): Craftable[];
   readonly book: daily.Book;
 }
-export interface Ware { item: daily.Item; price: number; /** 賣回去得多少；0 表示不收。 */ back: number; /** 今天還剩幾個；null 為不限。 */ left: number | null; /** 為什麼現在買不到。 */ no: daily.No | null }
-export interface Craftable { recipe: daily.Ref; can: boolean; lack: [daily.Item, number][] }
-/** 一條進行中的線，介面要的都在這裡。 */
-export interface Doing { ref: daily.Ref; kind: 'quest' | 'legend' | 'story'; name: string; beat: string; /** 手記那一句。 */ hint: string; /** 打倒 n／of。 */ n: number; of: number; /** 等到什麼時候（日×24＋時）。 */ until: number | null; /** 現在能選的；不是抉擇就是空的。 */ options: { id: string; pick: string; no: daily.No | null }[]; /** 委託人畫的圈；沒有就是 null。 */ area: { x: number; z: number; r: number } | null; picks: string[] }
-export interface LegendPage { ref: daily.Ref; name: string; /** 並列的說法；沒聽過的不給字，只知道還有。 */ says: { by: daily.Ref; text: string[] | null }[]; trust: number | null; /** 物證摸到了沒有。 */ proof: daily.Ref | null; state: 'heard' | 'on' | 'done'; guess: 'right' | 'wrong' | null }
-export interface View {
-  leaf: number; bag: { item: daily.Item; n: number }[]; worn: Partial<Record<daily.Slot, { gear: daily.Ref; left: number }>>; /** 身上裝備加起來的手感。 */ feel: Required<daily.Feel>; quirks: daily.QuirkId[];
-  doing: Doing[]; /** 現在接得到的委託；board 是貼在板子上的。 */ open: { ref: daily.Ref; board: daily.Ref | null }[]; done: daily.Ref[];
-  legends: LegendPage[]; party: daily.Ref[]; titles: daily.Ref[]; bond: Record<string, number>; did: Record<string, number>; /** 吃暖了，到什麼時候（日×24＋時）。 */ warm: number;
-  /** 被餘波改過的小角落。 */ nooks: Record<string, string>; /** 正在被傳的風聲 → 從哪一天開始。 */ talk: Record<string, number>;
-}
+export type Ware = daily.Ware; export type Craftable = daily.Craftable; export type Doing = daily.Doing; export type LegendPage = daily.LegendPage; export type View = daily.View;
 /** 不成立時給玩家看的一句話。 */
 export const WHY: Record<daily.No, string> = {
   'bad-id': '剛剛那一下沒有算數，再試一次。', stale: '剛剛那一下太晚到了，再試一次。', 'bad-ref': '這裡沒有這樣東西。', 'not-here': '那個人不在這裡。', 'too-far': '再靠近一點。', 'not-now': '現在時候不對。', 'not-yet': '還不到那一步。', need: '還缺一點什麼。', short: '身上的不夠。', 'no-leaf': '口袋裡的銅葉不夠。',

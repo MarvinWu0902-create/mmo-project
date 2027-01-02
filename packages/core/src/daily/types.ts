@@ -40,7 +40,7 @@ export interface Line { who?: Ref | 'me'; mood?: Face; text: string[]; when?: Co
 export type ShopKind = 'bakery' | 'smithy' | 'herbs' | 'tailor' | 'books' | 'stall' | 'inn';
 /** town 街道與廣場、house 走得進去的室內、gate 城門、camp 營地、wild 野外、deep 地穴與獨立區、shop 店。換皮檢查用它分類。 */
 export type PlaceKind = 'town' | 'house' | 'shop' | 'gate' | 'camp' | 'wild' | 'deep';
-export interface Place extends Entry { name: string; x: number; z: number; /** 離多近算到了。 */ r: number; y?: number; kind: PlaceKind; shop?: ShopKind }
+export interface Place extends Entry { name: string; x: number; z: number; /** 離多近算到了。 */ r: number; /** 至少要站這麼高才算到。 */ y?: number; /** 不能高過這裡才算到，用在洞裡。 */ top?: number; kind: PlaceKind; shop?: ShopKind }
 /** 委託人畫的圈，不是圖釘。 */
 export interface Area { near: Ref; r: number }
 
@@ -151,6 +151,7 @@ export interface Pack { places?: Place[]; nooks?: Nook[]; people?: Person[]; fel
 export interface Book {
   get<K extends Kind>(ref: `${K}:${string}`): Shelf[K] | undefined; all<K extends Kind>(kind: K): readonly Shelf[K][]; has(ref: string): boolean;
   /** 固定不動的位置（地方、固定的敵人窩）；會走動的人與自動擺放的小物由 Ctx.where 回答。 */ spot(ref: Ref): { at: [number, number]; r: number } | null;
+  /** 有沒有哪一條線的餘波會「打開」它；有的話，打開之前接不到、買不到、學不到。 */ gated(ref: Ref): boolean;
   /** 誰指向它。 */ into(ref: Ref): readonly Ref[]; /** 它指向誰（links 與本文裡的引用，不重複）。 */ out(ref: Ref): readonly Ref[];
 }
 export interface Shelf { place: Place; nook: Nook; person: Person; fellow: Fellow; order: Order; title: Title; thing: Thing; gear: Gear; recipe: Recipe; quest: Quest; story: Story; legend: Legend; rumor: Rumor; letter: Letter; foe: Foe; art: Art; tune: Tune; scene: Happening; road: Road }
@@ -169,8 +170,8 @@ export const ACTS = ['accept', 'drop', 'beat', 'buy', 'sell', 'make', 'equip', '
 export type Act = (typeof ACTS)[number];
 /**
  * 玩家想做的事。id 是「誰#流水號」，同一個編號只算一次。
- * accept／drop 委託或傳說｜beat 做目前這一拍（choose 時 pick＝選項 id）｜buy／sell ref＝東西、to＝哪間店（place:）｜make ref＝配方
- * equip ref＝裝備（已穿著就脫下）｜use ref＝東西，to＝對誰或哪一格｜pick ref＝小角落（pick＝第幾個動詞）或可採的東西（to＝那一株的編號）
+ * accept／drop 委託或傳說；accept 配方或劍技是「請教」｜beat 做目前這一拍（choose 時 pick＝選項 id）｜buy／sell ref＝東西、to＝哪間店（place:）｜make ref＝配方
+ * equip ref＝裝備（已穿著就脫下）｜use ref＝東西，to＝對誰或哪一格｜pick ref＝小角落（pick＝第幾個動詞，從 0 起）、書信（讀）、或可採的東西（to＝那一株的編號）
  * give ref＝東西、to＝人｜party ref＝同伴、pick＝'join'｜'leave'｜emote pick＝動作、to＝對誰｜trust ref＝傳說、n＝信第幾種說法
  */
 export interface Intent { id: string; who: string; k: Act; ref: Ref; n?: number; pick?: string; to?: string }
@@ -185,7 +186,7 @@ export interface Witness {
 }
 export interface Ctx {
   book: Book; clock: Clock; /** 這個人現在站的地方，由伺服器填。 */ at: V3; rng: Rng;
-  /** 會動的人、自動擺放的小物、可採的那一株現在在哪裡。小物有很多個時回最近的。查不到回 null。 */ where?: (key: string) => V3 | null;
+  /** 會動的東西現在在哪裡，查不到回 null。key 是居民的身體編號（`n37`、`heling`）、小物與登環者的引用（`nook:city.x`，有很多個時回最近的）、或可採那一株的編號（`thing:raw.x@12`）。 */ where?: (key: string) => V3 | null;
 }
 
 // ---------------------------------------------------------------- 狀態
@@ -194,7 +195,7 @@ export interface Track { beat: string; /** 這一拍從什麼時候開始（日�
 export interface Ended { day: number; picks: string[]; times: number; /** 傳說：猜對、猜錯、沒圈。 */ guess?: 'right' | 'wrong' }
 export interface Self {
   /** 收過的流水號：最大的那個，以及最近 WINDOW 個各自的結果（''＝成立，其他＝不成立的理由）。 */ top: number; seen: Record<number, string>;
-  on: Record<string, Track>; done: Record<string, Ended>; /** 做過的事 → 第一次是哪一天。 */ did: Record<string, number>; bond: Record<string, number>;
+  on: Record<string, Track>; done: Record<string, Ended>; /** 做過的事 → 第一次是哪一天。 */ did: Record<string, number>; /** 交情，鍵一律是 `person:身體編號`（用 `soul` 換算）。 */ bond: Record<string, number>;
   /** 傳說聽過哪幾種說法。 */ says: Record<string, number[]>; trust: Record<string, number>; open: string[]; titles: string[]; party: string[];
   /** 每件裝備磨掉多少。 */ fray: Record<string, number>; /** 每天或一輩子一次的事 → 哪一天做的。 */ once: Record<string, number>; warm: number;
 }

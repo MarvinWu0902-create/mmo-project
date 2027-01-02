@@ -1,0 +1,11 @@
+{
+  "name": "@hengmu/server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@colyseus/core": "0.18.33",
+    "@colyseus/schema": "5.0.53",
+    "@colyseus/sdk": "0.18.11",
+    "@colyseus/ws-transport": "0.18.7"
+  }
+}

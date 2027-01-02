@@ -9,11 +9,13 @@ import { tracked } from './pages.ts';
 import { EMOTE, SKY, when } from './words.ts';
 
 const CH: Record<Channel, string> = { near: '附近', side: '同伴', city: '全城', me: '自己' }, TALK: Channel[] = ['near', 'side', 'city'];
+/** 最常用的四個在正上、右、下、左。 */
+const WHEEL: daily.EmoteId[] = ['wave', 'cheer', 'clap', 'point', 'raise', 'dance', 'sit', 'cry', 'shrug', 'bow', 'hush', 'knock'], QUICK: daily.EmoteId[] = ['wave', 'point', 'sit', 'bow'];
 /** 沒有變化多久之後淡下去。 */
 const CALM = 6;
 /** 平常留在畫面上的東西。世界先說話，這些只在有變化的時候亮起來。 */
 export class Hud {
-  private readonly dial = h('div', { id: 'dial' }); private readonly folder = h('aside', { id: 'folder', 'aria-label': '手邊的事' }); private readonly belt = h('div', { id: 'belt' }); private readonly band = h('div', { id: 'band', 'aria-label': '同伴' }); private readonly street = h('div', { id: 'street' }); private readonly log = h('div.log', { role: 'log' }); private readonly wheel = h('div', { id: 'wheel', hidden: true });
+  private readonly dial = h('div', { id: 'dial' }); private readonly folder = h('aside', { id: 'folder', 'aria-label': '手邊的事' }); private readonly belt = h('div', { id: 'belt' }); private readonly band = h('div', { id: 'band', 'aria-label': '同伴' }); private readonly street = h('div', { id: 'street' }); private readonly log = h('div.log', { role: 'log' }); private readonly wheel = h('div', { id: 'gestures', hidden: true });
   private readonly north: SVGGElement; private readonly wood: SVGGElement; private readonly sky: SVGGElement; private readonly hour = h('b'); private readonly where = h('p.at'); private readonly purse = h('p.coins');
   private readonly input = h<HTMLInputElement>('input', { type: 'text', maxlength: 60, 'aria-label': '說話' }); private channel: Channel = 'near'; private readonly tag = h('button', { onclick: () => this.turn() }); private readonly pen = h('div.pen', { hidden: true }, this.tag, this.input);
   private shown: Record<string, string> = {}; private still = 0; private stir = ''; port: Port | null = null; private aim = [0, 0]; private chosen: daily.EmoteId | null = null; private readonly slots: { box: HTMLElement; fill: HTMLElement; n: HTMLElement }[] = [];
@@ -60,12 +62,21 @@ export class Hud {
   }
   /** 用隨身第 i 格。 */
   use: (i: number) => void = () => {};
-  // ---- 表情：按住、往那個方向推、放開
+  // ---- 表情：按住、往那個方向推、放開；點一下就留著，慢慢選
+  private since = 0; private more: { key: string; text: string; go(): void }[] = [];
+  get spinning(): boolean { return !this.wheel.hidden; }
   spin(on: boolean): void {
-    if (on && this.wheel.hidden) { this.aim = [0, 0]; this.chosen = null; const all = Object.keys(EMOTE) as daily.EmoteId[]; this.wheel.replaceChildren(mark('talk'), ...all.map((id, i) => { const a = (i / all.length) * Math.PI * 2 - Math.PI / 2; return h('span', { 'data-key': id, style: `left:${50 + Math.cos(a) * 40}%;top:${50 + Math.sin(a) * 40}%` }, EMOTE[id]); })); this.wheel.hidden = false; }
-    else if (!on && !this.wheel.hidden) { this.wheel.hidden = true; if (this.chosen) { const id = this.chosen; this.say('near', '你', `（${EMOTE[id]}）`); void this.port?.send({ k: 'emote', ref: `person:me`, pick: id }); } }
+    if (on) { if (this.spinning) { this.finish(); return; } this.aim = [0, 0]; this.chosen = null; this.since = performance.now(); this.more = this.host.greet?.()?.extra() ?? [];
+      this.wheel.replaceChildren(mark('talk'), ...WHEEL.map((id, i) => { const a = (i / WHEEL.length) * Math.PI * 2 - Math.PI / 2, n = QUICK.indexOf(id); return h('span', { 'data-key': id, style: `left:${50 + Math.cos(a) * 40}%;top:${50 + Math.sin(a) * 40}%` }, n >= 0 && h('kbd', null, String(n + 1)), EMOTE[id]); }), h('div', null, this.more.map((q) => h('p', null, h('kbd', null, q.key), q.text)))); this.wheel.hidden = false;
+    } else if (this.spinning && (this.chosen || performance.now() - this.since > 260)) this.finish();
   }
-  steer(x: number, y: number): void { const l = Math.hypot(this.aim[0]! + x, this.aim[1]! + y), k = l > 90 ? 90 / l : 1; this.aim = [(this.aim[0]! + x) * k, (this.aim[1]! + y) * k]; if (Math.hypot(...(this.aim as [number, number])) < 24) { this.pick(null); return; } const all = Object.keys(EMOTE) as daily.EmoteId[]; this.pick(all[Math.round(((Math.atan2(this.aim[1]!, this.aim[0]!) + Math.PI / 2) / (Math.PI * 2)) * all.length + all.length) % all.length]!); }
+  /** 轉盤開著時的按鍵：1 到 4 是最常用的，N 改名字，X 不看某人。 */
+  quick(code: string): boolean { if (!this.spinning) return false; const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), m = this.more.find((q) => code === `Key${q.key}`); if (n >= 0) { this.chosen = QUICK[n]!; this.finish(); return true; } if (m) { this.chosen = null; this.finish(); m.go(); return true; } if (code === 'Escape') { this.chosen = null; this.finish(); return true; } return false; }
+  finish(): void {
+    if (!this.spinning) return; this.wheel.hidden = true; const id = this.chosen; if (!id) return; this.say('near', '你', `（${EMOTE[id]}）`); void this.port?.send({ k: 'emote', ref: 'person:me', pick: id });
+    const g = this.host.greet?.(), net = { wave: 'wave', point: 'point', sit: 'sit', bow: 'nod' } as const; if (g && id in net) g.pick(net[id as keyof typeof net]);
+  }
+  steer(x: number, y: number): void { const l = Math.hypot(this.aim[0]! + x, this.aim[1]! + y), k = l > 90 ? 90 / l : 1; this.aim = [(this.aim[0]! + x) * k, (this.aim[1]! + y) * k]; if (Math.hypot(...(this.aim as [number, number])) < 24) { this.pick(null); return; } const n = WHEEL.length; this.pick(WHEEL[Math.round(((Math.atan2(this.aim[1]!, this.aim[0]!) + Math.PI / 2) / (Math.PI * 2)) * n + n) % n]!); }
   private pick(id: daily.EmoteId | null): void { if (id === this.chosen) return; this.chosen = id; for (const e of this.wheel.querySelectorAll<HTMLElement>('span')) e.classList.toggle('on', e.dataset.key === id); }
 }
 /** 從正上方順時針算的一段圓弧，角度制。 */

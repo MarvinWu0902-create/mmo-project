@@ -1,4 +1,5 @@
 import type { daily, Sky } from '@hengmu/core';
+import type { Greet } from '../net/choose.ts';
 
 /** 介面要跟世界拿的東西。main.ts 先用 TownView 現有的欄位湊出一份；標「接線」的由 town.ts 補上，沒補之前介面會自己少畫那一塊。 */
 export interface Now { place: string; day: number; hour: number; weather: Sky; /** 面向，弧度；0 是北。 */ yaw: number; outside: boolean; armed: boolean; /** 正在對你動手的數量。 */ foes: number; /** 0–1。 */ hp: number; stamina: number; leaf: number }
@@ -25,6 +26,8 @@ export interface Host {
   rest?(): boolean; swap?(): boolean;
   /** 【接線】你說了一句話。附近的人要不要回，由世界決定，回的話呼叫 Face.log。 */
   said?(channel: Channel, text: string): void;
+  /** 有別的登環者在時：做給他們看的動作、改名字、不看某人。一個人玩就是 null。 */
+  greet(): Greet | null;
   /** 滑鼠與鍵盤要不要交給介面。 */
   grab(on: boolean): void;
   /** 有一句話要告訴玩家。 */

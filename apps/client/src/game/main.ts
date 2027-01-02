@@ -179,7 +179,7 @@ const host: Host = {
   },
   art(id) { const p = arena.player, s = id as keyof typeof p.cooldown; return s in p.cooldown ? { cd: p.cooldown[s], of: s === 'dawn' ? 4 : 6, lit: p.charging === s && p.charged >= CHARGE } : null; },
   crafts: () => (town ? CRAFTS.map((c) => { const r = rank(c, town!.outing.crafts.sum[c]); return { name: CRAFT_SAY[c]!.name, rank: r, say: r ? fill(CRAFT_SAY[c]!.gain[r - 1]!.replace('{聚風}', '按 {draw}'), set, false) : CRAFT_SAY[c]!.how }; }) : []),
-  journal: () => town?.outing.journal() ?? [], chart() { face?.chart(); town?.openMap(); }, grab, note: (s, hot) => note(s, hot ? 3 : 0, 'face'), sound: (n, g = 1) => { sound.play(n, g).catch(() => {}); }, prefs: (redraw) => knobs(redraw), text: () => set.text / 100,
+  greet: () => (place === 'town' ? town?.nearby.greet ?? null : null), journal: () => town?.outing.journal() ?? [], chart() { face?.chart(); town?.openMap(); }, grab, note: (s, hot) => note(s, hot ? 3 : 0, 'face'), sound: (n, g = 1) => { sound.play(n, g).catch(() => {}); }, prefs: (redraw) => knobs(redraw), text: () => set.text / 100,
 };
 /** 載入這一套紙。手機用原本的按鈕，不載入。 */
 async function dressUp(): Promise<void> {
@@ -198,16 +198,18 @@ function gate(dt: number): void {
 addEventListener('keydown', (e) => {
   if (e.repeat || typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
   // Esc 一律是「關掉眼前這一張」；沒有東西可以關，才打開暫停與設定
-  if (e.code === 'Escape') { if (phase === 'play') { if (face?.any) face.deck.close(); else if (!sheetOn) pause('key'); } else if (back) { e.preventDefault(); back(); } return; }
-  if (phase !== 'play' || input.touch || !face) return;
+  if (e.code === 'Escape') { if (phase === 'play') { if (face?.hud.quick(e.code)) input.steer = null; else if (face?.any) face.deck.close(); else if (!sheetOn) pause('key'); } else if (back) { e.preventDefault(); back(); } return; }
+  if (phase !== 'play' || input.touch || !face) return; if (face.hud.quick(e.code)) { input.steer = null; e.preventDefault(); return; }
   const on = face.any || !!sheetOn, at = document.activeElement?.closest('.paper, #page, #ribbons'); if (on && face.deck.walk(e.code)) { e.preventDefault(); return; } if (on && at && ['Enter', 'Space'].includes(e.code)) return;
   const a = (Object.keys(ACTIONS) as Action[]).find((q) => set.keys[q] === e.code); if (!a) return; if (e.code === 'Tab') e.preventDefault();
   if (a === 'map') { e.preventDefault(); if (place !== 'town') return; if (sheetOn === 'map') shutSheet(); else { face.deck.closeAll(true); host.chart(); } return; }
   if (a === 'free' && sheetOn) { shutSheet(); return; } if (on && !GROUPS[2]![1].includes(a)) return;
   if (a === 'chat' && town && $('say').hidden === false) return;
-  if (face.press(a)) { e.preventDefault(); if (a === 'chat') input.clear(); if (a === 'emote') input.steer = (x, y) => face!.hud.steer(x, y); }
+  if (face.press(a)) { e.preventDefault(); if (a === 'chat') input.clear(); if (a === 'emote') input.steer = face.hud.spinning ? (x, y) => face!.hud.steer(x, y) : null; }
 });
-addEventListener('keyup', (e) => { if (input.steer && e.code === set.keys.emote) { input.steer = null; face?.hud.spin(false); } });
+addEventListener('keyup', (e) => { if (input.steer && e.code === set.keys.emote) { face?.hud.spin(false); if (!face?.hud.spinning) input.steer = null; } });
+// 轉盤留著的時候，左鍵是選定，不是動手
+addEventListener('mousedown', (e) => { if (!face?.hud.spinning) return; e.stopImmediatePropagation(); e.preventDefault(); face.hud.finish(); input.steer = null; }, true);
 
 let promptText = '', street = '', loading: Promise<TownView> | null = null, greeting: { call: string; note: string } | null = null;
 /** 把城準備好。電腦在標題的時候就先做，推開門不用等。 */
@@ -326,7 +328,7 @@ function menuHome(): void {
   $('hud').hidden = true;
   sound.music('關').catch(() => {}); if (place === 'town') town?.store();
   clearFight(); if (town && !input.touch) { go('town'); if (town.prowl.armed) town.prowl.sheath(); } else { go('field'); setHour(2); } const was = lastVisit(), door = el('p', input.touch ? '' : town ? '按一下，推開門' : '正在點燈'); door.id = 'door';
-  panel('恆木', was ? `上次停在${was}` : '抬頭看得到上一環的根。沒有人記得上面是什麼樣子。', null, stack(btn(was ? '繼續' : '走進根前城', () => void visit(), 'go'), door, btn('怎麼操作', () => menuHelp(menuHome)), btn('設定', () => menuSet(menuHome)), btn('練習', menuDrill)));
+  panel('恆木', was ? `上次停在${was}` : '抬頭看得到上一環的根。\n沒有人記得上面是什麼樣子。', null, stack(btn(was ? '繼續' : '走進根前城', () => void visit(), 'go'), door, btn('怎麼操作', () => menuHelp(menuHome)), btn('設定', () => menuSet(menuHome)), btn('練習', menuDrill)));
   $('menu').classList.toggle('lit', input.touch || !!town);
   if (!input.touch && !town) void Promise.all([raise(), dressUp()]).then(() => { if (phase === 'menu' && !arriving) { go('town'); door.textContent = '按一下，推開門'; $('menu').classList.add('lit'); } }, (e) => { console.error(e); door.textContent = '燈點不起來。按一下再試一次'; });
 }
