@@ -508,6 +508,114 @@ def wild():
     save('howl', out, .6, pad=.1)
 
 
+def lands():
+    """八片地各自的底聲與近聲。底聲無縫循環，近聲由遊戲零星播放並改變高低。"""
+    r = np.random.default_rng(805)
+    N = lambda d: r.standard_normal(int(d * SR))
+    sin = lambda f, d: np.sin(math.tau * f * T(d) + r.uniform(0, 6))
+    slow = lambda d, *p: sum(np.sin(math.tau * T(d) / q + i * 1.7) for i, q in enumerate(p)) / len(p) * .5 + .5
+    def room(x, d=1.2, wet=.3, cut=3800, more=.9):
+        x = np.concatenate([x, np.zeros(int(more * SR))])
+        y = fftconvolve(x, low(np.random.default_rng(4).standard_normal(int(d * SR)) * np.exp(-T(d) * 5 / d), cut))[:len(x)]
+        y = x + y / np.abs(y).max() * np.abs(x).max() * wet
+        return y * np.minimum(1, (len(y) - np.arange(len(y))) / (.25 * SR))
+    def bed(name, make, d=9, peak=.5):
+        n, k = int(d * SR), int(1.5 * SR)
+        x = make(d + 1.5)
+        w = np.sqrt(np.linspace(0, 1, k))
+        x[:k] = x[:k] * w + x[n:n + k] * w[::-1]
+        # 每片地聽起來一樣大聲：先對齊平均響度，太尖的地方壓圓
+        x = np.tanh(x[:n] / np.sqrt(np.mean(x[:n] ** 2)) * .16)
+        save(name, x, min(peak, np.abs(x).max() * .5), pad=.1)
+    def rustle(d, lo=1800, hi=7000, n=26):
+        """一小把碎聲：許多極短的沙沙疊在一起。"""
+        x = np.zeros(int(d * SR))
+        for _ in range(n):
+            L = r.uniform(.012, .06); u = r.beta(1.6, 2.2) * (d - .08)
+            add(x, band(N(L), lo * r.uniform(.8, 1.2), hi) * np.hanning(int(L * SR)), u, r.uniform(.2, 1))
+        return x
+    def drop(f, d=.16, up=1.7, q=22):
+        t = T(d)
+        return np.sin(math.tau * np.cumsum(f * (1 + (up - 1) * (t / d) ** .6)) / SR) * np.exp(-t * q) * np.minimum(1, t / .004)
+    # 底聲：草浪、林下、淺水、風穿過空管、石頭的低鳴、心跳、空筒、蟲與慢氣泡
+    bed('bed-meadow', lambda d: band(N(d), 900, 4200) * slow(d, 4.5, 2.25, 9) ** 2.4 * .9 + band(N(d), 3800, 9000) * slow(d, 4.5, 3) ** 3 * .35 + low(N(d), 300) * .25)
+    def forest(d):
+        x = low(N(d), 520) * .5 * (.6 + .4 * slow(d, 9, 4.5)) + band(N(d), 1400, 3000) * slow(d, 9, 3) ** 3 * .3
+        for _ in range(7):
+            add(x, rustle(.5, 2400, 8000, 9), r.uniform(0, d - .6), .22)
+        return x
+    bed('bed-forest', forest)
+    def marsh(d):
+        x = band(N(d), 180, 700) * slow(d, 3, 4.5) ** 2 * .6
+        for _ in range(int(d * 5)):
+            add(x, drop(r.uniform(260, 820), r.uniform(.06, .16), r.uniform(1.2, 2.1)), r.uniform(0, d - .2), r.uniform(.05, .3))
+        for _ in range(5):
+            add(x, band(N(.9), 500, 1600) * np.hanning(int(.9 * SR)), r.uniform(0, d - 1), .25)
+        return x
+    bed('bed-marsh', marsh)
+    def high(d):
+        g = slow(d, 9, 4.5, 2.25) ** 2
+        x = band(N(d), 260, 900) * g * 1.1 + band(N(d), 2400, 6000) * g ** 2 * .2
+        for f, k in ((311, .5), (466, .34), (622, .2)):
+            x += band(N(d), f * .985, f * 1.015) * slow(d, 9 / (1 + k * 4), 4.5) ** 3 * 1.7 * k
+        return x
+    bed('bed-high', high)
+    def ruin(d):
+        x = sum(sin(f, d) * slow(d, p) * g for f, p, g in ((92, 9, .5), (138.6, 4.5, .3), (185, 3, .16), (277, 9, .07))) + band(N(d), 300, 800) * .1
+        for _ in range(4):
+            q = r.uniform(0, d - 1.2); add(x, struck(1, r.uniform(700, 1300), [1, 2.3, 3.9], .25) * .12, q); add(x, struck(1, 900, [1, 2.3, 3.9], .25) * .05, q + .33)
+        return x
+    bed('bed-ruin', ruin)
+    def pith(d):
+        x = low(N(d), 260) * .22 + band(N(d), 500, 1200) * slow(d, 9) * .08
+        for at, g in ((1.6, 1), (2.02, .7)):
+            add(x, np.sin(math.tau * np.cumsum(74 - 22 * np.minimum(1, T(.6) * 4)) / SR) * env(.6, .012, .34), at, 1.5 * g)
+            # 手機喇叭放不出低頻，疊一層木頭裂開的脆響
+            add(x, struck(.3, 410, WOOD, .04, .8) * .5 + band(N(.3), 900, 3200) * env(.3, .002, .05) * .5, at, .55 * g)
+        for _ in range(3):
+            add(x, struck(.8, r.uniform(1900, 3300), [1, 1.49, 2.2], .22) * .05, r.uniform(3, d - 1))
+        return x
+    bed('bed-pith', pith)
+    def curl(d):
+        x = sum(band(N(d), f * .97, f * 1.03) * slow(d, p) ** 2 * g for f, p, g in ((118, 4.5, 2.2), (236, 9, 1.2), (354, 3, .7)))
+        for _ in range(16):
+            add(x, rustle(.14, 2200, 9000, 5), r.uniform(0, d - .2), r.uniform(.1, .4))
+        return x
+    bed('bed-curl', curl)
+    def honey(d):
+        t = T(d); x = np.zeros(len(t))
+        for f, p in ((196, 4.5), (207, 9), (262, 3)):
+            ph = math.tau * f * t + 2.5 * np.sin(math.tau * t / p * 2)
+            x += sum(np.sin(ph * k) / k ** 1.5 for k in range(1, 7)) * slow(d, p) ** 2 * .16
+        for _ in range(9):
+            add(x, drop(r.uniform(90, 210), .3, 1.9, 11), r.uniform(0, d - .4), r.uniform(.3, .8))
+        return low(x, 2600)
+    bed('bed-honey', honey)
+    # 近聲
+    x = np.zeros(int(.5 * SR))
+    for i in range(6): add(x, struck(.28, r.uniform(2900, 4600), [1, 1.34, 2.1], .06), i * .045 + r.uniform(0, .02), r.uniform(.3, 1))
+    save('bellgrass', room(x, .5, .2, 6000, .3), .4)
+    save('rustle', rustle(.75), .45)
+    t = T(.9); save('creak', room(band(np.sign(np.sin(math.tau * np.cumsum(24 + 20 * np.sin(math.pi * t / .9)) / SR)) * .5 + N(.9) * .1, 260, 1500) * np.sin(math.pi * t / .9) ** 1.5, 1.4, .5), .45)
+    save('drip', room(drop(1150, .12, 1.5, 34), .7, .25, 5000, .5), .4)
+    save('glop', room(add(drop(150, .32, 2.3, 10), band(N(.05), 300, 1400) * env(.05, .002, .02), .05, .5), .4, .12, 2200, .2), .5)
+    t = T(1.3); f = 523 * (1 + .012 * np.sin(math.tau * 5 * t)) * (1 - .05 * t); save('pipe', room((np.sin(math.tau * np.cumsum(f) / SR) * .6 + band(N(1.3), 480, 1400) * .55 + .12 * np.sin(math.tau * np.cumsum(f * 2.01) / SR)) * np.sin(math.pi * t / 1.3) ** .8, 1.6, .4), .45)
+    x = np.zeros(int(.5 * SR))
+    for i in range(16): add(x, struck(.05, r.uniform(900, 2600), [1, 1.9, 3.1], .008), r.beta(1.4, 2.4) * .42, r.uniform(.15, 1))
+    save('grit', x, .45)
+    save('tick', room(struck(.25, 1240, [1, 2.32, 3.7, 5.1], .05, .8), 1.9, .5, 3200, 1.5), .42)
+    x = np.zeros(int(1.2 * SR))
+    for i, f in enumerate((2093, 2637, 3136)): add(x, struck(1, f, [1, 1.5, 2.76], .32, .7), i * .05, 1 - i * .25)
+    save('chink', room(x, 1.5, .35, 7000), .4)
+    save('hiss', band(N(1.1), 2600, 9000) * env(1.1, .12, .9), .35)
+    x = np.zeros(int(.4 * SR))
+    for i in range(11): add(x, band(N(.018), 1400 * r.uniform(.7, 1.6), 8000) * env(.018, .0006, .007), r.beta(1.2, 2) * .32, r.uniform(.3, 1))
+    save('crackle', x + .25 * low(struck(.4, 230, WOOD, .05), 900), .5)
+    t = T(1.6); save('tube', room(sum(band(N(1.6), q * .985, q * 1.015) * g for q, g in ((174, 1), (348, .6), (522, .3))) * np.sin(math.pi * t / 1.6) ** 1.2, 1.2, .3, 1600), .5)
+    save('drum', room(struck(.5, 168, [1, 1.58, 2.14, 2.9], .11, .7) + band(N(.5), 400, 1800) * env(.5, .001, .025) * .6, .9, .3, 1800, .4), .5)
+    save('shell', add(struck(.35, 1750, [1, 1.62, 2.44], .03), rustle(.25, 2600, 9000, 8), .02, .6), .42)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     buf = lambda d: np.zeros(int(d * SR))
@@ -532,6 +640,7 @@ def main():
     town()
     wild()
     score()
+    lands()
     for n, x in zip(('theme-calm', 'theme-lead', 'theme-battle'), music()):
         save(n, x, .7, pad=.1)
     for p in sorted(OUT.glob('*.mp3')):
@@ -540,4 +649,4 @@ def main():
 
 if __name__ == '__main__':
     import sys
-    {'town': town, 'wild': wild, 'score': score}.get(''.join(sys.argv[1:]), main)()
+    {'town': town, 'wild': wild, 'score': score, 'lands': lands}.get(''.join(sys.argv[1:]), main)()

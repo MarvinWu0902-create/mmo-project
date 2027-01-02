@@ -13,6 +13,7 @@ import { CityView } from './cityview.ts';
 import { Birds, Cat } from './critters.ts';
 import { Crowd } from './crowd.ts';
 import { Outing } from './outing.ts';
+import { LandSound } from './landsound.ts';
 import { Lawn } from './lawn.ts';
 import { OldView } from './oldview.ts';
 import { WardenView } from './wardenview.ts';
@@ -271,23 +272,16 @@ export class TownView {
   private compose(dt: number): void {
     const t = this.town, p = t.player, want = this.prowl.foes ? '戰鬥' : t.outside ? '野外' : '街角';
     if (want !== this.tune9) { this.tune9 = want; void this.sound.music(want).catch(() => {}); }
-    if (!t.outside || dt <= 0) return;
+    if (dt <= 0) return; if (!t.outside || isDeep(this.now.x)) this.mutter(dt, null); if (!t.outside) return;
     const land = inOld(this.now.x) ? (ERA.now ? 'meadow' : 'ruin') : inSpire(this.now.x) ? SpireView.tier(this.now.y) ?? 'pith' : landAt(this.now.x, this.now.z); if (!isDeep(this.now.x)) this.mutter(dt, land);
     const high = this.now.y - Math.max(0, this.city.map.land!(this.now.x, this.now.z)) + (p.ground ? Math.max(0, this.now.y - 30) : 0);
     this.sing(this.score.next(dt, { land, night: this.air.night, high, speed: Math.hypot(...p.vel), glide: p.mode === 'glide', climb: p.mode === 'climb', ride: t.riding, lit: this.deep.glow, danger: this.prowl.foes > 0, rain: t.rain }));
   }
-  private hum = 6;
-  /** 各片地零星的聲響：啄木的鳥、沼澤的蛙、夜鳥、遠處崩落的石頭。 */
-  private mutter(dt: number, land: Land): void {
-    this.hum -= dt; if (this.hum > 0) return; this.hum = 5 + Math.random() * 14;
-    const n = this.air.night, a = Math.random() * 6.28, r = 18 + Math.random() * 34, x = this.eye.x + Math.cos(a) * r, z = this.eye.z + Math.sin(a) * r, at = v(x, this.city.map.land!(x, z) + (land === 'forest' ? 9 : 1), z), many9 = (name: string, k: number, gap: number, g: number, rate: number) => { for (let i = 0; i < k; i++) setTimeout(() => this.hear(name, g * (1 - i * 0.06), at, rate), i * gap); };
-    if (land === 'deep' || this.town.rain > 0.5) return;
-    if (land === 'marsh') { this.hear('frog', 3.2, at, 0.8 + Math.random() * 0.5); if (n > 0.4) { this.hum *= 0.35; } return; }
-    if (n > 0.6) { if (land === 'forest' || Math.random() < 0.4) this.hear('owl', 3.4, at, 0.85 + Math.random() * 0.3); return; }
-    if (land === 'forest') many9('knock', 6 + Math.floor(Math.random() * 5), 74, 1.5, 2.3);
-    else if (land === 'high') many9('hit-stone', 4, 260, 0.9, 0.7);
-    else if (land === 'ruin') this.hear('bell', 1.1, at, 0.55);
-    else if (Math.random() < 0.5) this.hear('flap', 1.8, at, 1.1);
+  private lands9?: LandSound;
+  /** 各片地的底聲、近聲與踩上去的聲音；land 為 null 時慢慢淡掉。 */
+  private mutter(dt: number, land: Land | null): void {
+    if (!this.loops.wind) return; const ground = this.city.map.land!;
+    (this.lands9 ??= new LandSound(this.sound)).update(dt, { land, night: this.air.night, rain: this.town.rain, at: this.now, ground: this.town.player.ground && this.town.player.mode === 'walk', floor: ground, hear: (n, g, p, r) => this.hear(n, g, p, r) });
   }
   private sing(notes: readonly Note[]): void { for (const n of notes) this.sound.note(n.voice, n.pitch, n.gain * 0.6, n.at, n.pan).catch(() => {}); }
   /** 風井與根底。 */
