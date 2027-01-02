@@ -11,6 +11,9 @@ import type { Thing } from '../kit.ts';
  * - 十二條傳說各有物證在 `keep.ts`，要用的工具在 `tool.ts`；材料這邊只放看得出不對勁的小地方。
  * - 武器沿著各家店與空位走：三聲鐵砧牆上那把六百的、餘燈壁爐上那把不賣的、冷鋼鋪付了一半的。
  * - 衣飾照「誰看到會有反應」分：工匠、燈堂、守衛、送貨的、漁夫、孩子、老人家。反應寫在 `from` 的「街上」。
+ * - 還沒有地方拿得到、要請小角落與委託放出來的（沒有店賣、採不到、也做不出來）：
+ *   raw：wolf-down moth-silk crane-quill horn-dust shed-horn roller-plate borrowed-bark nameless-thread wall-lime well-hemp bell-green clock-tooth lamp-dregs street-nail ring-splinter
+ *   其他：tool.lost-level tool.lost-comb food.salt-fish food.book-radish food.tower-cake blades.gatekeeper blades.tab wear.chapel-white wear.left-glove wear.lone-gauntlet charms.cough-feather charms.two-names，以及 keep 裡沒寫 sold 的（拓片、柱陣圖 eleven、杉澤的圖、鈕扣除外）
  * - 抄錯的配方五張，多半出自 `keep.copied-recipes` 那本借來抄的本子。
  */
 export const things: Thing[] = [
