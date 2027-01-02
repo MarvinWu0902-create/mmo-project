@@ -40,7 +40,7 @@ export interface Ui { prompt(label: string): void; note(text: string): void; tal
 
 /** 餘燈街角。規則在 core 的 Town，這裡負責畫面、聲音與雙手。 */
 /** 戰鬥的畫面，由遊戲主程式提供。 */
-export interface Duel { read(): Input; armed(on: boolean): void; step(e: GameEvent[]): void; sync(w: readonly Wolf[]): void; view(dt: number, alpha: number): THREE.Vector3; update(dt: number, alpha: number): void; shift(): void; /** 鏡頭震一下。 */ quake(k: number): void }
+export interface Duel { read(): Input; armed(on: boolean): void; step(e: GameEvent[]): void; /** 沒拔劍時，狼與首領的聲音。 */ hear(e: GameEvent[]): void; sync(w: readonly Wolf[]): void; view(dt: number, alpha: number): THREE.Vector3; update(dt: number, alpha: number): void; shift(): void; /** 鏡頭震一下。 */ quake(k: number): void }
 export class TownView {
   readonly root = new THREE.Group();
   town!: Town;
@@ -150,7 +150,7 @@ export class TownView {
     this.wild = new WildView(this.root, [file('city-trees'), file('city-trees-lod1')], low);
     try { this.news.load(JSON.parse(localStorage.getItem(`${KEY}-news`) ?? '{}'), this.stamp); } catch { /* 沒有存檔就從頭 */ }
     this.prowl = new Prowl(this.town); this.town.havens = this.city.outland.camps; { const r = this.town.residents.find((q) => this.who.get(q.id)?.job === 'climber'); if (r) this.town.lodge(r); } this.happen = new Happen(this.town, this.prowl, (id) => this.who.get(id)?.job ?? '', 77 + this.town.day); this.roadview = new RoadView(this.root); this.deep = new DeepView(this.root, low); this.stormview = new StormView(this.root, low); this.songview = new SongView(this.root); this.spireview = new SpireView(this.root, low); this.wardenview = new WardenView(this.root, low); this.oldview = new OldView(this.root, low);
-    this.outing = new Outing({ toll: (i) => this.toll(i), warden: this.prowl.warden, talk: (text, p) => text.forEach((q, i) => setTimeout(() => { if (this.chat) return; this.ui.talk('數輪者', q); this.hear('growl', 0.5, p, 0.5 + 0.04 * (i % 3)); this.dry = 3.1; }, i * 3000)), chime: (n, k, q, p) => this.chime(n, k, q, p), rune: (c, i) => { if (i < 0) { this.songview.pulse(c); this.songview.sing(c, c.twist === 'mirror' ? [...c.order].reverse() : c.order, 0.72); } else this.songview.flash(c, i); }, blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
+    this.outing = new Outing({ toll: (i) => this.toll(i), warden: this.prowl.warden, prowl: this.prowl, talk: (text, p) => text.forEach((q, i) => setTimeout(() => { if (this.chat) return; this.ui.talk('數輪者', q); this.hear('growl', 0.5, p, 0.5 + 0.04 * (i % 3)); this.dry = 3.1; }, i * 3000)), chime: (n, k, q, p) => this.chime(n, k, q, p), rune: (c, i) => { if (i < 0) { this.songview.pulse(c); this.songview.sing(c, c.twist === 'mirror' ? [...c.order].reverse() : c.order, 0.72); } else this.songview.flash(c, i); }, blade: (r) => { const a = this.prowl.arena; a.parryWindow = PARRY + (this.input.touch ? 0.05 : 0) + (r >= 1 ? 0.03 : 0); a.might = r >= 2 ? 1.14 : 1; a.sweep = r >= 3 ? 1 : 0; }, key: () => keyName(this.set.keys.draw), arrive: (x, z) => this.sing(this.score.arrive(landAt(x, z))), town: this.town, root: this.root, input: this.input, hands: this.hands, camera: this.stage.camera, note: (s) => this.ui.note(s), call: (s) => this.ui.call(s), page: (a, b) => this.ui.page(a, b), lens: (x) => this.ui.lens(x), mark: (k) => this.mark(k), hear: (n, g, p, r) => this.hear(n, g, p, r), tap: (p, s, run) => this.tap(this.near(p), s, run), bag: () => this.purse.bag, keep: () => this.keep(), night: () => this.air.night, low });
     this.roamers = new Roamers(this.root, file('city-trees'), this.city.outland.camps, low);
     this.lawn = new Lawn(this.root, this.city, this.town.ground, low);
     this.carriers();
@@ -613,12 +613,12 @@ export class TownView {
       case 'wake': this.ui.call('數輪者'); setTimeout(() => this.ui.note(WARDEN_SAY.wake), 1500); this.hear('growl', 2.4, at(s.at), 0.4); this.hear('winch', 2, at(s.at), 0.4); break;
       case 'howl': this.hear('howl', 2.6, at(s.at), 0.92 + Math.random() * 0.14); break;
       case 'hunt': this.hear('growl', 1.6, at(s.at), 0.75); break;
-      case 'leave': if (was) this.ui.note('牠們退回去了。'); break;
+      case 'leave': if (s.pack!.loot) this.spoils(s.pack!, true); else if (was || this.prowl.calm < 1) this.ui.note(was ? '牠們退回去了。' : '牠們不追了。'); break;
       case 'cleared': this.spoils(s.pack!); break;
     }
     for (const q of e) if (q.type === 'boss') this.giant(q.word!, v(...q.at!)); else if (q.id === w.warden.id) { if (q.type === 'hit') this.wardenview.flash = 1; else if (q.type === 'parry') setTimeout(() => this.ui.note(WARDEN_SAY.broken), 500); }
     for (const q of e) { const n = q.type === 'hit' ? 1 : q.type === 'parry' ? 3 : q.type === 'evade' ? 2 : q.type === 'kill' ? 3 : 0; if (n) this.outing.train('sword', n); }
-    if (this.prowl.armed) { if (!was) this.duel.step([]); else this.duel.step(e); }
+    if (this.prowl.armed) this.duel.step(e); else if (e.length) this.duel.hear(e);
     this.duel.sync(w.packs.flatMap((k) => (Math.hypot(k.x - this.now.x, k.z - this.now.z) < 150 ? k.wolves : [])));
     if (this.drop && this.drop.o.position.distanceTo(this.now) < 1.6 && !this.down) { this.purse.coins += this.drop.coins; this.hear('coin', 1, this.eye); this.ui.note(`撿回 ${this.drop.coins} 枚銅葉。`); this.root.remove(this.drop.o); this.drop = null; this.keep(); }
     this.now.set(...t.player.pos);
@@ -648,10 +648,10 @@ export class TownView {
   private readonly once9 = new Set<string>();
   private how9(k: string, s: string): void { if (this.once9.has(k)) return; this.once9.add(k); this.ui.note(s); }
   /** 打贏之後留下的東西。 */
-  private spoils(k: Pack): void {
-    const n = k.den.n, old = k.den.old, bag = this.purse.bag; bag.mane = (bag.mane ?? 0) + n; if (old) bag.fang = (bag.fang ?? 0) + 1;
-    this.keep(); this.mark('wolves'); if (old) this.mark('buried'); this.hear('bell', 0.5, this.eye, 0.8);
-    this.ui.call(old ? `${old}倒下了` : '狼群散了'); setTimeout(() => this.ui.note(`撿到 ${n} 束鬃毛${old ? '，還有一顆老狼牙' : ''}。城裡的裁縫和鐵匠會收。`), 1600);
+  private spoils(k: Pack, driven = false): void {
+    const n = k.loot, old = k.fang ? k.den.old : undefined, bag = this.purse.bag; k.loot = 0; k.fang = false; if (!n) { this.ui.call('狼群散了'); this.outing.save(); return; } bag.mane = (bag.mane ?? 0) + n; if (old) bag.fang = (bag.fang ?? 0) + 1;
+    this.keep(); this.outing.save(); this.mark('wolves'); if (old) this.mark('buried'); this.hear('bell', 0.5, this.eye, 0.8);
+    this.ui.call(old ? `${old}倒下了` : driven ? '牠們退了' : '狼群散了'); setTimeout(() => this.ui.note(`撿到 ${n} 束鬃毛${old ? '，還有一顆老狼牙' : ''}。${driven ? '剩下的帶著傷跑不快，追得上。' : '城裡的裁縫和鐵匠會收。'}`), 1600);
   }
   /** 倒下：在最近的營火邊醒來，掉在原地的銅葉要自己回去撿。 */
   fall(): void {

@@ -115,7 +115,7 @@ export class Controls {
       if (d) { sent = true; this.hit(d); }
     }, () => { if (!sent) this.hit(null); sent = false; });
     // 蹲是切換的：手指還要忙著走路和看
-    for (const b of document.querySelectorAll<HTMLElement>('[data-toggle]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const a = b.dataset.toggle as Action, on = !this.held.has(a); if (on) this.held.add(a); else this.held.delete(a); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    for (const b of document.querySelectorAll<HTMLElement>('[data-toggle]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); const a = b.dataset.toggle as Action, on = !this.held.has(a); if (on) this.held.add(a); else this.held.delete(a); for (const q of document.querySelectorAll(`[data-toggle="${a}"]`)) { q.classList.toggle('on', on); q.setAttribute('aria-pressed', String(on)); } });
     for (const b of document.querySelectorAll<HTMLElement>('[data-hold]')) {
       const a = b.dataset.hold as Action;
       drag(b, () => {}, () => this.held.delete(a), () => { this.held.add(a); this.pulse.add(this.set.keys[a]); });
@@ -146,6 +146,8 @@ export class Controls {
     const r = this.read();
     return { x: r.x, z: r.z, yaw: this.yaw, pitch: this.pitch, sprint: r.sprint, crouch: r.crouch, jump: r.jump || r.dodge, use: this.attack !== null || this.pulse.has(this.set.keys.use), key: this.pulse.has(this.set.keys.use), draw: this.pulse.has(this.set.keys.draw) };
   }
+  /** 放開切換鍵：被撲上來時會自動站起來。 */
+  release(a: Action): void { this.held.delete(a); for (const b of document.querySelectorAll(`[data-toggle="${a}"]`)) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }
   /** 一個規則步驟用掉後，清除單次按鍵。 */
   used(): void { this.attack = null; this.pulse.clear(); }
 }

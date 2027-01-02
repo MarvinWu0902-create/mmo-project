@@ -24,6 +24,8 @@ export const wolvesIn = (wave: number): number => Math.min(3, 1 + Math.floor((wa
 export class Arena {
   readonly player: Player;
   wolves: Wolf[] = [];
+  /** 沒有在打你、但劍碰得到的狼：正在退走的，或還沒發現你的。 */
+  quarry: Wolf[] = [];
   posts: Post[] = [];
   /** 斷冠上的數輪者；不在場時為 null。 */
   boss: Warden | null = null;
@@ -90,7 +92,7 @@ export class Arena {
       const t = k / steps;
       const mid = (i: 0 | 1): V3 => [0, 1, 2].map((a) => last[i][a]! + (now[i][a]! - last[i][a]!) * t) as V3;
       const a = mid(0), b = mid(1);
-      for (const w of this.wolves) {
+      for (const w of this.quarry.length ? [...this.wolves, ...this.quarry] : this.wolves) {
         if (!w.alive || p.hits.has(w.id) || p.hits.size >= m.targets + this.sweep) continue;
         const s = w.body();
         const head = segments(a, b, s.head, s.head), body = segments(a, b, s.a, s.b);
@@ -98,7 +100,8 @@ export class Arena {
         if (!top && body.d > 0.37) continue;
         p.hits.add(w.id);
         const broken = w.state === 'broken';
-        const heavy = p.landed(), counter = p.counter > 0;
+        // 沒發現你的狼，第一劍一定重
+        const heavy = p.landed(), counter = p.counter > 0 || w.unaware;
         p.counter = 0;
         const damage = Math.round(m.damage * this.might * (1 + 0.15 * p.bonus) * (top ? 1.3 : 1) * (broken ? 1.5 : 1) * (heavy || counter ? 1.5 : 1));
         const fx = w.pos[0] - p.pos[0], fz = w.pos[2] - p.pos[2], d = Math.hypot(fx, fz) || 1;
@@ -159,21 +162,32 @@ export class Arena {
     this.wolves = this.wolves.filter((w) => w.alive || w.t < 4);
   }
 
-  /** 玩家沒有拔劍時，首領照樣過他的日子。 */
-  lurk(dt: number): GameEvent[] { this.events = []; this.time += dt; if (this.boss) this.giant(this.boss, dt); return this.events; }
+  /** 玩家沒有拔劍時，首領與狼照樣做他們的事。 */
+  lurk(dt: number): GameEvent[] { this.events = []; this.time += dt; this.player.idle(dt); this.beasts(dt); if (this.boss) this.giant(this.boss, dt); return this.events; }
   /** 數輪者走一步，並結算打到玩家的部分。 */
   private giant(g: Warden, dt: number): void {
     const p = this.player, blows: Blow[] = [];
     for (const word of g.step(dt, { pos: p.pos, ground: p.ground, crouched: p.crouched, alive: !this.over }, blows)) { this.events.push({ type: 'boss', word, id: g.id, at: word === 'slam' ? g.hand(g.arm) : [...g.pos] }); if (word === 'under' || word === 'over') { p.counter = 1.3; this.score.evades++; this.events.push({ type: 'evade', id: g.id, at: g.hand(g.arm) }); } }
     for (const b of blows) this.deal(g, b);
-    if (g.fighting || g.state === 'kneel') for (const l of g.limbs()) if (l.part === 'body' || l.part === 'leg') { const dx = p.pos[0] - l.a[0], dz = p.pos[2] - l.a[2], d = Math.hypot(dx, dz), min = l.r + 0.42; if (d < min && d > 1e-5 && p.pos[1] < l.a[1] + 2) { p.pos[0] += (dx / d) * (min - d); p.pos[2] += (dz / d) * (min - d); } }
+    if (g.fighting || g.state === 'kneel') this.crowd(g, dt);
+  }
+  /** 他的身體佔著的地方，人和鏡頭都不會進去。滾過來時把人往旁邊擠開，不會從人身上輾過去。 */
+  private crowd(g: Warden, dt: number): void {
+    const p = this.player.pos, [fx, fz] = g.forward, roll = g.state === 'roll' && g.speed > 0;
+    for (const l of g.limbs()) {
+      if (l.part === 'hand') continue;
+      const ux = l.b[0] - l.a[0], uz = l.b[2] - l.a[2], q = ux * ux + uz * uz, k = q > 1e-4 ? clamp(((p[0] - l.a[0]) * ux + (p[2] - l.a[2]) * uz) / q, 0, 1) : 0, x = l.a[0] + ux * k, z = l.a[2] + uz * k, y = l.a[1] + (l.b[1] - l.a[1]) * k;
+      const min = l.r + (roll ? 1.05 : 0.5); let dx = p[0] - x, dz = p[2] - z, d = Math.hypot(dx, dz); if (d >= min || p[1] > y + l.r + 0.6 || p[1] + 1.8 < y - l.r) continue;
+      if (roll) { const s = dx * fz - dz * fx >= 0 ? 1 : -1; p[0] += fz * s * 9 * dt; p[2] -= fx * s * 9 * dt; dx = p[0] - x; dz = p[2] - z; d = Math.hypot(dx, dz); if (d >= min) continue; }
+      if (d < 1e-4) { dx = fx; dz = fz; d = 1; } p[0] += (dx / d) * (min - d); p[2] += (dz / d) * (min - d);
+    }
   }
   private deal(g: Warden, b: Blow): void {
     if (this.over) return; const p = this.player, at: V3 = [b.from[0], Math.min(b.from[1], p.pos[1] + 1.3), b.from[2]], dx = b.from[0] - p.pos[0], dz = b.from[2] - p.pos[2], d = Math.hypot(dx, dz) || 1;
     if (p.safe) { this.score.evades++; p.counter = 1.3; this.events.push({ type: 'evade', id: g.id, at }); return; }
     const sx = g.pos[0] - p.pos[0], sz = g.pos[2] - p.pos[2], sd = Math.hypot(sx, sz) || 1, facing = Math.max((-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d, (-Math.sin(p.yaw) * sx - Math.cos(p.yaw) * sz) / sd) > 0.3, back = b.kind === 'wave' ? 3 : b.kind === 'roll' ? 9 : 6;
     if (b.parry && facing && p.parrying(this.parryWindow)) { g.shock(); p.stamina = Math.min(100, p.stamina + 24); this.score.parries++; this.events.push({ type: 'parry', id: g.id, at }); return; }
-    if (b.kind !== 'burst') { p.vel[0] -= (dx / d) * back; p.vel[2] -= (dz / d) * back; }
+    if (b.kind === 'roll') { const [fx, fz] = g.forward, s = -dx * fz + dz * fx >= 0 ? 1 : -1; p.vel[0] = (fx * 0.4 + fz * s) * back; p.vel[2] = (fz * 0.4 - fx * s) * back; } else if (b.kind !== 'burst') { p.vel[0] -= (dx / d) * back; p.vel[2] -= (dz / d) * back; }
     if (facing && p.blocking && p.stamina > 0) { p.spend(b.damage * (b.solid ? 1.3 : 1.7)); this.lose(b.damage * (b.solid ? 0.25 : 0.5)); this.events.push({ type: 'block', id: g.id, at, damage: b.damage }); if (p.stamina <= 0 && !this.over) p.stagger(0.8); return; }
     this.score.taken++; this.events.push({ type: 'hurt', id: g.id, at, damage: b.damage, from: [...b.from] }); if (p.act !== 'skill') p.stagger(b.kind === 'wave' ? 0.18 : 0.34); this.lose(b.damage);
   }

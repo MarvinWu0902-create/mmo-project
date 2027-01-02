@@ -131,6 +131,15 @@ describe('劍與劍技', () => {
   test('普通攻擊的總長度短，挫折感低', () => { for (const m of Object.values(SWINGS)) expect(m.windup + m.active + m.recover).toBeLessThan(0.65); });
 });
 
+describe('按得早一點也算數', () => {
+  const press = (at: number, second: Partial<Input>) => { const a = new Arena('practice'); let n = 0; return run(a, 1, (t) => { const i = n++; void t; return i === 0 ? { attack: 'left' } : i === Math.round(at * 60) ? second : {}; }).map((e) => e.type); };
+  test('前搖中再按一次攻擊，會接著出第二劍', () => { for (const at of [0.034, 0.1, 0.2, 0.3]) expect(press(at, { attack: 'right' }).filter((t) => t === 'swing').length, String(at)).toBe(2); });
+  test('揮劍途中按閃避不會被吃掉，收招可以直接取消', () => {
+    for (const at of [0.05, 0.18, 0.27, 0.37]) expect(press(at, { dodge: true, x: 1 }), String(at)).toContain('dodge');
+    const p = new Player(); p.step(DT, { ...IDLE, attack: 'left' }, () => {}); for (let t = DT; t < 0.3; t += DT) p.step(DT, IDLE, () => {}); expect(p.stance).toBe('recover'); p.step(DT, { ...IDLE, dodge: true }, () => {}); expect(p.act).toBe('dodge');
+  });
+});
+
 describe('移動與地形', () => {
   const go = (x: number, z: number, yaw: number, seconds: number) => { const p = new Player(); p.pos = [x, height(x, z), z]; for (let t = 0; t < seconds; t += DT) p.step(DT, { ...IDLE, z: 1, yaw }, () => {}); return p; };
   test('樓梯走得上平台', () => expect(go(0, -8, 0, 2).pos[1]).toBeCloseTo(DECK.h, 1));

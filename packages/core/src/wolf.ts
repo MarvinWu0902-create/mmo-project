@@ -45,6 +45,8 @@ export class Wolf {
   }
 
   get alive(): boolean { return this.state !== 'dead'; }
+  /** 還沒發現有人。 */
+  get unaware(): boolean { return ['idle', 'walk', 'howl', 'lie'].includes(this.state); }
   get attacking(): boolean { return this.state === 'crouch' || this.state === 'leap' || this.state === 'bite' || this.state === 'close'; }
   get forward(): [number, number] { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }
 

@@ -45,3 +45,6 @@ test('會看預告的人打得贏，要打上幾分鐘；不看預告的人會�
 test('跪下之後可以陪他數完，之後就一直坐在那裡', () => {
   const w = new Warden(new Rng(2)), b: Blow[] = [], out: string[] = []; w.wake(); w.step(4, at(0, 12), b); w.hurt(9999, true); expect(w.state).toBe('kneel'); expect(w.fighting).toBe(false); expect(w.join()).toBe(true); for (let i = 0; i < 60 * 10; i++) out.push(...w.step(1 / 60, at(0, 12), b)); expect(out.filter((q) => q === 'number').length).toBe(5); expect(out).toContain('peace'); expect(w.state).toBe('calm'); void [Arena, terrain, turn, WARDEN];
 });
+test('被滾動撞到會往旁邊彈開，鏡頭不會進到他身體裡', () => {
+  for (const r of [9, 12, 16]) for (const d of [5, 9]) { const { p } = scene(), g = p.warden, q = p.arena.player; g.wake(); p.draw(); g.state = 'roll'; g.t = 0; g.pos = at(0, r).pos; q.pos = [...at(Math.sin(d / r) * r, Math.cos(d / r) * r).pos]; g.yaw = Math.PI / 2; let near = 99, hurt = 0; for (let i = 0; i < 60 * 5 && g.state === 'roll'; i++) { const e = p.step(1 / 60, IDLE); hurt += e.filter((v) => v.type === 'hurt').length; if (g.speed > 0) near = Math.min(near, Math.hypot(q.pos[0] - g.pos[0], q.pos[2] - g.pos[2])); } expect(hurt, `${r} ${d}`).toBe(1); expect(near, `${r} ${d}`).toBeGreaterThan(2.55); }
+});

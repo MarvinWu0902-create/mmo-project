@@ -18,6 +18,8 @@ export const IDLE: Input = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch
 export type Act = 'none' | 'swing' | 'skill' | 'dodge' | 'stagger' | 'dead';
 export const EYE = 1.56;
 const DODGE = { time: 0.3, dist: 3, safe: 0.25, cost: 24 };
+/** 閃避按早了多久以內，仍會在能動的第一瞬間做出來。 */
+export const BUFFER = 0.3;
 
 export class Player {
   constructor(private readonly land: Terrain = FIELD) {}
@@ -45,7 +47,9 @@ export class Player {
   private chain = 0;
   private chainAt = 9;
   rest = 0;
+  /** 預輸入：早一點按也算數。next 為下一劍，early 為閃避還會等多久。 */
   private next: Dir | null = null;
+  private early = 0; private way: [number, number] = [0, -1];
   private dash: [number, number] = [0, 0];
   private shake = 0;
 
@@ -76,6 +80,9 @@ export class Player {
     this.blocking = false;
   }
 
+  /** 收著劍的時候：只有時間在走。 */
+  idle(dt: number): void { for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt); this.counter = 0; this.rest += dt; }
+
   end(): void {
     this.act = 'none'; this.t = 0; this.move = null; this.skill = null; this.next = null; this.charging = null; this.charged = 0;
   }
@@ -104,14 +111,15 @@ export class Player {
     const m = this.move;
     const phase = this.stance;
     const late = m !== null && phase === 'recover' && (this.t - m.windup - m.active) / m.recover >= m.cancel;
-    const free = this.act === 'none' || late || (this.act === 'swing' && phase === 'windup');
+    // 有效的那一瞬以外，揮劍隨時可以改成閃避或格擋；劍技不行
+    const free = this.act === 'none' || (this.act === 'swing' && phase !== 'active');
 
     // 閃避
-    if (i.dodge && free && this.stamina >= DODGE.cost * 0.6 && this.ground) {
-      this.end();
-      const s = Math.hypot(i.x, i.z);
-      const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
-      const x = s > 0.2 ? i.x / s : 0, z = s > 0.2 ? i.z / s : -1;
+    this.early = Math.max(0, this.early - dt);
+    if (i.dodge) { this.early = BUFFER; const s = Math.hypot(i.x, i.z); this.way = s > 0.2 ? [i.x / s, i.z / s] : [0, -1]; }
+    if (this.early > 0 && free && this.stamina >= DODGE.cost * 0.6 && this.ground) {
+      this.end(); this.early = 0;
+      const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)], [x, z] = this.way;
       this.dash = [fx * z - fz * x, fz * z + fx * x];
       this.act = 'dodge';
       this.blocking = false;
@@ -120,8 +128,7 @@ export class Player {
     }
 
     // 格擋
-    const canBlock = this.act === 'none' || late || (this.act === 'swing' && phase === 'windup');
-    if (i.block && canBlock && !i.charge) {
+    if (i.block && free && this.act !== 'dodge' && !i.charge) {
       if (!this.blocking) {
         if (this.act !== 'none') this.end();
         this.blocking = true;
@@ -146,15 +153,15 @@ export class Player {
     // 普通攻擊，收招後段可預先輸入
     if (i.attack && !this.charging) {
       if ((this.act === 'none' || late) && this.stamina > 4) { this.begin(SWINGS[i.attack], null, i.attack); say('swing', { dir: i.attack }); }
-      else if (this.act === 'swing' && phase !== 'windup') this.next = i.attack;
+      else if (this.act === 'swing' || this.act === 'dodge') this.next = i.attack;
     }
-    if (late && this.next && this.act === 'swing' && this.stamina > 4) { const d = this.next; this.begin(SWINGS[d], null, d); say('swing', { dir: d }); }
+    if (this.next && !this.blocking && ((late && this.act === 'swing') || this.act === 'none') && this.stamina > 4) { const d = this.next; this.begin(SWINGS[d], null, d); say('swing', { dir: d }); }
 
     if (this.move) {
       if (this.stance === 'active') this.bonus = Math.max(this.bonus, clamp(i.follow, 0, 1));
       if (this.t >= this.move.windup + this.move.active + this.move.recover) this.end();
     }
-    if (this.act === 'dodge' && this.t >= DODGE.time) this.end();
+    if (this.act === 'dodge' && this.t >= DODGE.time) { const d = this.next; this.end(); this.next = d; }
     if (this.act === 'stagger' && this.t >= this.shake) this.end();
 
     this.travel(dt, i, say);
