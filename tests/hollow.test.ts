@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { FLORA, spotAt } from '../apps/client/src/town/flora.ts';
 import { carve } from '../apps/client/src/town/carve.ts';
-import { away, biome, buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, mouthAt, opened, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, trail, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
+import { away, biome, buildCity, Ground, beyond, BRACKETS, BREATH, CAPS, DRAFTS, exhale, field, gap, GROVE, headroom, HOLLOWS, hollowOf, inhale, mouthAt, opened, PILLARS, PUFF, ready, roam, rover, SHAPES, shut, soil, soilAt, stand, terrain, Town, trail, wild, type Rover, type Steps, type V3 } from '@hengmu/core';
 
-const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), ground = new Ground(buildCity(json('street'), json('city')).map);
+const json = (n: string) => JSON.parse(readFileSync(new URL(`../apps/client/public/assets/${n}.json`, import.meta.url), 'utf8')), city = buildCity(json('street'), json('city')), ground = new Ground(city.map);
 const foot = { push: (x: number, z: number, y: number): [number, number] => ground.push(x, z, y, 1.62, 0.25), deck: (x: number, z: number, y: number) => ground.height(x, z, y), rain: 0, wind: 0.3, time: 0, say: () => {} };
 const put = (q: V3): Rover => rover([q[0], soil(q[0], q[2], q[1] + 0.4), q[2]]);
 const still: Steps = { x: 0, z: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: false };
@@ -89,6 +89,10 @@ test('從門口外面到洞的另一頭，沒有樹、石頭、柱子或植物�
       for (const f of FLORA) expect(f.grow(x, z, () => 0, spotAt(x, z, b, 1)), `${w.name} 門口 ${x.toFixed(1)},${z.toFixed(1)} 長了 ${f.kind}`).toBeNull();
     }
   }
+}, 60000);
+test('拔劍之後由戰鬥規則帶著走，在洞裡一樣走得通', () => {
+  const g = terrain(new Town(city.map, 1, city.rooms));
+  for (const w of HOLLOWS) for (const way of w.ways) { let [x, y, z] = put(way[0]!).pos, i = 1, k = 0; for (; i < way.length && k < 60 * 60; k++) { const q = way[i]!, dx = q[0] - x, dz = q[2] - z, l = Math.hypot(dx, dz); if (l < 1.1) { i++; continue; } [x, z] = g.walk(x, z, (dx / l) * 0.07, (dz / l) * 0.07, 0.35, y); y = g.height(x, z, y); } expect(i, `${w.name} 停在 ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`).toBe(way.length); }
 }, 60000);
 test('包住的程度：洞口是 0，越走越深；腳步聲認得洞裡的地', () => {
   for (const w of HOLLOWS) { const way = w.ways[0]!, at = (q: V3) => shut(q[0], q[1] + 1.2, q[2], wild(q[0], q[2])); expect(at(way[0]!)).toBe(0); expect(Math.max(...way.map(at)), w.name).toBeGreaterThan(0.7); }
