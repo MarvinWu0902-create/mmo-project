@@ -8,12 +8,14 @@ export interface Guest { r: Resident; c: Citizen; /** 先不畫：貼到臉上�
 /** 連線需要知道的事，由城鎮畫面提供。 */
 export interface Setting {
   town: Town; people: readonly Citizen[]; camera: THREE.PerspectiveCamera; input: Controls; /** 你現在站的地方（已補間）。 */ at: THREE.Vector3;
-  /** 已經被玩家設成別的用途的按鍵。 */ taken(): readonly string[]; /** 拔著劍或倒下了。 */ state(): 'sword' | 'down' | null;
+  /** 已經被玩家設成別的用途的按鍵。 */ taken(): readonly string[]; /** 電腦的表情鍵。 */ emote(): string; /** 拔著劍或倒下了。 */ state(): 'sword' | 'down' | null;
   guests(list: readonly Guest[]): void; busy(): boolean;
   note(text: string): void; sheet(title: string, nodes: HTMLElement[]): () => void;
   /** 自己伸出手。move 回傳世界座標。 */ hand(time: number, move: (t: number) => { r: THREE.Vector3; curl: number }): void;
 }
-export interface Live { update(dt: number, live: boolean): void; show(on: boolean): void }
+/** 電腦的表情輪（按住 Z）要用的：做給別人看的動作，以及改名字、不看某人。手機用自己的「招呼」按鈕。 */
+export interface Greet { /** 真的送給別人看的動作；這裡沒有的表情只有自己知道。 */ pick(m: 'wave' | 'nod' | 'point' | 'sit'): void; extra(): { key: string; text: string; go(): void }[] }
+export interface Live { update(dt: number, live: boolean): void; show(on: boolean): void; readonly greet: Greet | null }
 type Platform = { use?(name: string): Promise<unknown> };
 
 /** 附近有沒有別人。單機時這裡什麼都不做，也不多載入任何東西。 */
@@ -30,6 +32,7 @@ export class Nearby {
       this.live = await join(make(), server, room); this.live?.show(this.on);
     })().catch((e: unknown) => console.info('沒有連上別人，繼續單機。', e));
   }
+  get greet(): Greet | null { return this.live?.greet ?? null; }
   update(dt: number, live: boolean): void { this.live?.update(dt, live); }
   show(on: boolean): void { this.on = on; this.live?.show(on); }
 }

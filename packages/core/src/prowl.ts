@@ -1,5 +1,7 @@
-import { Arena, type GameEvent } from './arena.ts';
+import { Arena, type Ally, type GameEvent, type Tactic } from './arena.ts';
+import type { Feel, QuirkId } from './daily/types.ts';
 import type { Terrain } from './field.ts';
+import { PLAIN } from './moves.ts';
 import { IDLE, type Input } from './player.ts';
 import { gradeAt, stand } from './roam.ts';
 import { Rng } from './rng.ts';
@@ -70,6 +72,18 @@ export class Prowl {
   readonly warden = new Warden(new Rng(311));
   private say(type: ProwlEvent['type'], at: V3, pack?: Pack): void { this.said.push({ type, at: [...at], ...(pack ? { pack } : {}) }); }
 
+  /** 一起出城的人。id 由叫的人給，1 以上、不重複；打法就是他資料裡的 style。沒有打鬥時跟在你斜後方；要自己帶路就把回傳的 led 設成 true。 */
+  invite(id: number, name: string, style: Tactic, at?: V3): Ally { return this.arena.enlist(id, name, style, at ?? this.town.player.pos, this.timid); }
+  part(id: number): void { this.arena.dismiss(id); }
+  get mates(): readonly Ally[] { return this.arena.allies; }
+  /** 換上一把劍（或身上裝備變了）就叫一次。 */
+  wear(feel: Required<Feel>, quirks: readonly QuirkId[] = []): void { this.worn = [feel, quirks]; if (!this.trying) this.arena.player.arm(feel, quirks); }
+  private worn: [Required<Feel>, readonly QuirkId[]] | null = null;
+  /** 正在店裡試劍。 */
+  trying = false;
+  /** 試揮：在城裡也拔得出來，揮的是這一把；收劍之後換回自己的。附近沒有敵人才行。 */
+  tryOut(feel: Required<Feel>, quirks: readonly QuirkId[] = []): boolean { if (this.foes || this.town.player.mode !== 'walk' || this.arena.player.act === 'dead') return false; this.trying = true; this.arena.player.arm(feel, quirks); if (this.armed) return true; this.grip(); this.arena.player.end(); this.say('draw', this.town.player.pos); return true; }
+
   draw(): boolean {
     const p = this.town.player, q = this.arena.player;
     if (this.armed || p.mode !== 'walk' || !this.town.outside || q.act === 'dead') return false;
@@ -81,6 +95,7 @@ export class Prowl {
     if (!this.armed) return;
     const p = this.town.player, q = this.arena.player; this.armed = this.town.held = false; q.end(); q.blocking = false;
     p.pos = [...q.pos]; p.vel = [...q.vel]; p.ground = q.ground; p.crouched = q.crouched; p.mode = 'walk'; p.air = q.ground ? 0 : 0.3;
+    if (this.trying) { this.trying = false; q.arm(...(this.worn ?? [PLAIN, []] as const)); }
     this.say('sheath', p.pos);
   }
 
@@ -96,6 +111,7 @@ export class Prowl {
         const m = t.player; q.pos = [...m.pos]; q.vel = [...m.vel]; q.ground = m.ground; q.crouched = m.crouched; q.yaw = this.sight - Math.PI; q.blocking = false; out.push(...a.lurk(dt)); if (a.boss) m.pos = [...q.pos];
         if (out.some((e) => e.type === 'hurt')) { if (m.mode !== 'walk') { m.mode = 'walk'; m.ground = false; m.air = 0; q.vel[1] = -2; } m.vel = [...q.vel]; this.grip(); this.say('draw', m.pos); }
       } }
+    if (!this.armed && a.allies.length && !a.boss && !a.wolves.length) { const m = t.player; q.pos = [...m.pos]; q.vel = [...m.vel]; q.yaw = this.sight - Math.PI; out.push(...a.amble(dt)); }
     if (this.armed) {
       this.out += dt;
       // 面對崖壁按跳：收劍改成攀爬
@@ -105,7 +121,7 @@ export class Prowl {
       out.push(...a.step(dt, input ?? IDLE));
       t.player.pos = [...q.pos]; t.player.vel = [...q.vel]; t.player.ground = q.ground; t.player.crouched = q.crouched;
       const h = this.land.height(q.pos[0], q.pos[2], q.pos[1]);
-      if (!q.ground && q.pos[1] - h > 2.4) this.sheath();
+      if (!q.ground && q.pos[1] - h > 2.4 && q.act !== 'skill') this.sheath();   // 逐風衝過裂縫的途中不算摔下去
       const busy = q.act !== 'none' || q.blocking || q.charging !== null || this.foes > 0;
       this.idle = busy ? 0 : this.idle + dt; if (this.idle > 9 && !this.packs.some((k) => k.mood === 'stalk' || k.mood === 'watch')) this.sheath();
     }
@@ -157,7 +173,7 @@ export class Prowl {
     k.x = pack.reduce((a, w) => a + w.pos[0], 0) / n; k.z = pack.reduce((a, w) => a + w.pos[2], 0) / n;
     const at: V3 = [k.x, this.timid.height(k.x, k.z), k.z];
     const foot = p.mode === 'walk' && !t.riding && t.outside && this.arena.player.act !== 'dead', fast = Math.hypot(p.vel[0], p.vel[2]) > 4.4;
-    const near = Math.min(...pack.map((w) => Math.hypot(w.pos[0] - p.pos[0], w.pos[2] - p.pos[2]))), sense = (p.crouched > 0.5 ? 7 : fast ? 25 : 17) * (k.mood === 'rest' ? 0.7 : 1) * (night ? 1.25 : 1) * (t.fog > 0.5 ? 0.7 : 1);
+    const near = Math.min(...pack.map((w) => Math.hypot(w.pos[0] - p.pos[0], w.pos[2] - p.pos[2]))), sense = (p.crouched > 0.5 ? 7 : fast ? 25 : 17) * (k.mood === 'rest' ? 0.7 : 1) * (night ? 1.25 : 1) * (t.fog > 0.5 ? 0.7 : 1) * (this.arena.player.quirks.has('quiet') ? 0.85 : this.arena.player.quirks.has('loud') ? 1.15 : 1);
     const big = Math.hypot(t.titan.x - k.x, t.titan.z - k.z) < 30;
 
     if (k.mood === 'hunt') {
@@ -167,7 +183,7 @@ export class Prowl {
       const gone = this.arena.over || p.mode !== 'walk' || t.riding || !t.outside || Math.abs(p.pos[1] - at[1]) > 3.5 || near > 30 || (!this.armed && p.crouched > 0.5 && near > 8 && left.every((w) => this.blind(w, p.pos)));
       k.lost = gone ? k.lost + dt : Math.max(0, k.lost - dt * 2);
       const weak = left.length === 1 && k.den.n > 1 && left[0]!.scared && !left[0]!.attacking && left[0]!.size < 1.2;
-      if (k.lost > 5 || Math.hypot(k.x - k.den.x, k.z - k.den.z) > (this.armed ? 110 : k.den.r + 46) || big || weak) { k.wolves = left; this.arena.wolves = this.arena.wolves.filter((w) => !left.includes(w)); this.turnTo(k, 'leave', 30); k.bored = 40; this.say('leave', at, k); }
+      if (k.lost > 5 || Math.hypot(k.x - k.den.x, k.z - k.den.z) > (this.armed ? 110 : k.den.r + 46) || big || weak) { k.wolves = left; this.arena.wolves = this.arena.wolves.filter((w) => !left.includes(w)); for (const w of left) { w.prey = 0; w.spite = 0; } this.turnTo(k, 'leave', 30); k.bored = 40; this.say('leave', at, k); }
       return;
     }
     if (big && k.mood !== 'leave') { k.bored = 30; this.turnTo(k, 'leave', 12); }

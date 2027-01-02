@@ -1,5 +1,6 @@
 import { Rng, type Citizen } from '@hengmu/core';
 import * as THREE from 'three';
+import { rig } from './crew.ts';
 import { shape } from './gear.ts';
 import { mix, type Mason, type V } from './masonry.ts';
 
@@ -71,6 +72,7 @@ export function wear(c: Citizen, body: THREE.Object3D): void {
   else if ((job === 'scholar' || job === 'lampkeeper' ? roll < 0.8 : job === 'guard' ? roll < 0.6 : roll < 0.3) && !['climber', 'dengsui'].includes(c.look)) put('chest', (m) => cape(m, (job === 'guard' ? 0.52 : r.range(0.3, 0.5)) * k));
   else if (roll < 0.6 && !['climber', 'dengsui'].includes(c.look)) { const s = r.next() < 0.5 ? -1 : 1; put('chest', (m) => strap(m, s, mix(hide, '#201820', 0.15))); put('hips', (m) => m.at(-s * (waist.h + 0.05), hips - 0.03, 0.0, () => { m.box(0, 0, 0, 0.08, 0.19 * k, 0.24 * k, hide, 0.04, 'fblrtd'); m.box(-s * 0.045, 0.03, 0, 0.015, 0.13 * k, 0.25 * k, mix(hide, '#f0d0a0', 0.15), 0, 'fblrtd'); m.box(-s * 0.056, -0.02, 0, 0.012, 0.03, 0.03, '#d8a84a', 0, 'fblrtd'); })); }
 
+  if (c.fellow) { rig(c, c.fellow, { k, hips, chest, mid, neck, waist, bust, ey, put }); return; }
   // ---- 腰 ----
   const w = r.next(), craft = job === 'smith' || job === 'mason' || job === 'baker';
   if (kid || (!craft && w < 0.35)) return;

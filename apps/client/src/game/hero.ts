@@ -1,4 +1,4 @@
-import { mixPose, unit, view, type Player, type Pose, type V3 } from '@hengmu/core';
+import { mixPose, unit, view, type Player, type Pose, type SkillId, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dress } from '../look.ts';
@@ -26,6 +26,13 @@ export function reach(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.O
   Q2.setFromUnitVectors(B.copy(end.position).normalize().applyQuaternion(body), E.normalize()).multiply(body);
   lower.quaternion.copy(Q1.invert()).multiply(Q2);
 }
+
+/** 每一招的左手在做什麼：握柄、張開平衡、往前招、撐地。不看光也認得出是哪一招。 */
+const LEFT: Record<SkillId, { ready: V3 | 'hilt'; go: V3 | 'hilt'; curl: number }> = {
+  dawn: { ready: 'hilt', go: 'hilt', curl: 1 }, gale: { ready: [-0.3, -0.46, -0.36], go: 'hilt', curl: 1 },
+  chase: { ready: [-0.2, -0.3, -0.5], go: [-0.34, -0.42, -0.2], curl: 0.9 }, trefoil: { ready: [-0.36, -0.2, -0.46], go: [-0.4, -0.16, -0.4], curl: 0.1 },
+  bough: { ready: [-0.17, -0.16, -0.56], go: [-0.36, -0.28, -0.3], curl: 0.15 }, stoop: { ready: [-0.3, -0.52, -0.5], go: [-0.33, -0.6, -0.44], curl: 0.1 },
+};
 
 /** 玩家自己的身體、雙手和劍。 */
 export class Hero {
@@ -144,13 +151,13 @@ export class Hero {
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     this.hand('r', hold, dir, yaw, pitch, body, right, 1);
     // 左手：出大招時扶住劍柄，格擋時推著劍身，平時自然備戰
-    const both = p.act === 'skill' || p.charging === 'dawn' || p.move?.name === '下劈';
-    const left: V3 = p.blocking ? add3(grip, pose.dir, 0.42) : both ? add3(grip, pose.dir, -0.1) : [-0.3 + this.sway.x * 0.6 - Math.sin(step) * 0.02 * bob, -0.46 + Math.abs(Math.sin(step)) * 0.03 * bob + this.sway.y, -0.36 - Math.sin(step) * 0.05 * bob];
+    const art = p.skill ? LEFT[p.skill] : p.charging ? LEFT[p.charging] : null, free = art && (p.skill ? art.go : art.ready), both = free === 'hilt' || p.move?.name === '下劈';
+    const left: V3 = free && free !== 'hilt' && !p.blocking ? [free[0], free[1], free[2]] : p.blocking ? add3(grip, pose.dir, 0.42) : both ? add3(grip, pose.dir, -0.1) : [-0.3 + this.sway.x * 0.6 - Math.sin(step) * 0.02 * bob, -0.46 + Math.abs(Math.sin(step)) * 0.03 * bob + this.sway.y, -0.36 - Math.sin(step) * 0.05 * bob];
     this.leftAt ??= new THREE.Vector3(...left);
     this.leftAt.lerp(B.set(...left), 1 - Math.exp(-16 * dt));
     const near = world([this.leftAt.x, this.leftAt.y, this.leftAt.z]).add(eye);
     const side = p.blocking || both ? dir : world([0.45, 0.75, -0.5]).normalize();
-    this.hand('l', near, side, yaw, pitch, body, right, both ? 1 : p.blocking ? 0.25 : 0.55);
+    this.hand('l', near, side, yaw, pitch, body, right, both ? 1 : p.blocking ? 0.25 : art ? art.curl : 0.55);
   }
   private leftAt?: THREE.Vector3;
   private calm = 1; private tire = 0;

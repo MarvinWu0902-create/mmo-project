@@ -4,6 +4,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { many } from '../look.ts';
 import { hat, shape } from './gear.ts';
+import { FAR, markOf, SWORD } from './crew.ts';
 import { wear } from './wear.ts';
 import type { Guest } from '../net/choose.ts';
 import { beat, Person, type Props } from './person.ts';
@@ -42,7 +43,7 @@ export class Crowd {
   guests: readonly Guest[] = [];
   private shade: THREE.InstancedMesh | null = null;
   /** 遠處的傘。 */
-  private brollies: THREE.InstancedMesh[] = [];
+  private brollies: THREE.InstancedMesh[] = []; private packs: THREE.InstancedMesh | null = null;
   wave(id: string): void { this.waves.set(id, 1.9); }
   /** 新的一天：附近的人重新打扮。 */
   flowers = false;
@@ -54,7 +55,7 @@ export class Crowd {
     scene.traverse((o) => {
       const me = o as THREE.SkinnedMesh;
       if (!me.isSkinnedMesh || (me.material as THREE.Material).name !== 'toon') return;
-      const old = me.geometry, col = old.getAttribute('color'), si = old.getAttribute('skinIndex'), sw = old.getAttribute('skinWeight'), g = new THREE.BufferGeometry(), out = new Float32Array(col.count * 4), q = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
+      const old = me.geometry, col = old.getAttribute('color'), si = old.getAttribute('skinIndex'), at = old.getAttribute('position'), sw = old.getAttribute('skinWeight'), g = new THREE.BufferGeometry(), out = new Float32Array(col.count * 4), q = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
       for (const [n, a] of Object.entries(old.attributes)) if (n !== 'color') g.setAttribute(n, a);
       g.setIndex(old.index);
       const bare = me.skeleton.bones.map((b) => /^(head|neck|hand|grip|finger|thumb)/.test(b.name)), skin = new THREE.Color(0, 0, 0); let n = 0;
@@ -66,6 +67,8 @@ export class Crowd {
         q.setRGB(col.getX(i), col.getY(i), col.getZ(i));
         if (own(i) || Math.hypot(q.r - skin.r, q.g - skin.g, q.b - skin.b) < 0.13) q.setRGB(q.r * tone, q.g * tone * (0.9 + tone * 0.1), q.b * tone * (0.84 + tone * 0.16));
         else { q.getHSL(hsl); const h = (hsl.h + turn + 1) % 1, loud = h > 0.22 && h < 0.48 ? 0.5 : h > 0.7 && h < 0.95 ? 0.6 : 0.85; q.setHSL(h, Math.min(0.62, hsl.s * sat) * loud, Math.min(0.72, hsl.l * dim)); }
+        // 剛從城外回來的人，褲腳和靴子都是灰
+        if (c.fellow) { const d = c.fellow.dust * THREE.MathUtils.clamp(1 - at.getY(i) / 0.75, 0, 1); q.setRGB(q.r + (0.34 - q.r) * d, q.g + (0.26 - q.g) * d, q.b + (0.17 - q.b) * d); }
         out.set([q.r, q.g, q.b, 1], i * 4);
       }
       g.setAttribute('color', new THREE.BufferAttribute(out, 4)); g.boundingSphere = old.boundingSphere;
@@ -78,7 +81,7 @@ export class Crowd {
     const body = this.bodies.get(c.look)!, hair = this.hairs[c.hair]!, copy = (g: GLTF) => ({ ...g, scene: clone(g.scene) as THREE.Group });
     const eyes = this.eyes[(LOOKS.indexOf(c.look) + Math.floor(c.hue * 4)) % 4]!.clone(), mouth = this.mouth.clone(), b = copy(body);
     this.dye(b.scene, c);
-    const top = copy(hair), p = new Person(this.scene, b, top, eyes, mouth, c.color, c.life.tall, this.props());
+    const top = copy(hair), p = new Person(this.scene, b, top, eyes, mouth, c.color, c.life.tall, c.fellow ? { ...this.props(), spear: SWORD() } : this.props());
     wear(c, b.scene);
     p.mood = MOOD[c.trait]!;
     p.armed = c.job === 'guard';
@@ -100,7 +103,7 @@ export class Crowd {
       if (r.away) continue;
       const dx = r.pos[0] - eye.x, dz = r.pos[2] - eye.z, d = Math.hypot(dx, dz), c = this.who.get(r.id);
       if (!c) { if (d > 26 && d < far) distant.push({ r, c: this.named.get(r.id)!, d }); continue; }
-      if (d < far) list.push({ r, c, d: d < 4 ? d : d + ((dx * fx + dz * fz) / d < 0 ? 12 : 0) });
+      if (d < far) list.push({ r, c, d: d < 4 ? d : d * (c.fellow ? 0.72 : 1) + ((dx * fx + dz * fz) / d < 0 ? 12 : 0) });
     }
     list.sort((a, b) => a.d - b.d);
     const want = new Set<string>();
@@ -122,6 +125,7 @@ export class Crowd {
     // 遠處的人影
     if (!this.brollies.length) for (let i = 0; i < 3; i++) { const g = (shape((q) => { const c = ['#b9482f', '#2f7f7a', '#d8a03a'][i]!; q.tube([[0, 1.1, 0], [0, 2.1, 0]], 0.014, '#8a6142', 4); q.lathe([[0.62, 1.84], [0.36, 2.02], [0.001, 2.11]], (_, j) => (j % 2 ? c : '#f0e0c0'), 10); q.lathe([[0.001, 2.05], [0.62, 1.83]], '#4a3a3a', 10); }, 1, false).children[0] as THREE.Mesh).geometry, m = new THREE.InstancedMesh(g, many.toon, 70); m.frustumCulled = false; m.count = 0; this.scene.add(m); this.brollies.push(m); }
     for (const m of this.brollies) m.count = 0;
+    if (!this.packs) { const m = this.packs = new THREE.InstancedMesh(FAR(), many.toon, 32); m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96).fill(1), 3); this.scene.add(m); } const packs = this.packs; packs.count = 0;
     const before = this.used; this.used = 0;
     if (this.shade) this.shade.count = 0;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
@@ -133,10 +137,12 @@ export class Crowd {
       M.compose(P.set(r.pos[0], r.pos[1] - sit, r.pos[2]), Q.setFromAxisAngle(UP, r.yaw), S.setScalar(1)); if (r.act === 'sleep' && !walk) { if (d > 14) continue; P.y += 0.56; M.compose(P, Q.multiply(LIE), S); }
       if (this.shade && d < 24 && this.shade.count < 90) this.shade.setMatrixAt(this.shade.count++, M);
       const slot = this.slots[this.used++]!; this.batch.setGeometryIdAt(slot, geo); this.batch.setMatrixAt(slot, M); this.batch.setColorAt(slot, C.setHSL(c.hue ?? 0.1, c.hue === undefined ? 0 : 0.55, 0.84)); this.batch.setVisibleAt(slot, true);
+      if (c.fellow && packs.count < 32 && r.act !== 'sleep') { packs.setMatrixAt(packs.count, M); packs.setColorAt(packs.count++, C.set(markOf(c))); }
       if (town.rain > 0.2 && r.brolly && !sit && r.act !== 'shelter' && !r.hauling && !town.roomAt(r.pos[0], r.pos[2], r.pos[1])) { const u = this.brollies[c.hair % 3]!; if (u.count < 70) { M.compose(P.set(r.pos[0] - Math.cos(r.yaw) * 0.1, r.pos[1] + (c.life.tall - 1.66), r.pos[2] + Math.sin(r.yaw) * 0.1), Q, S); u.setMatrixAt(u.count++, M); } }
     }
     if (this.shade) { this.shade.visible = this.shade.count > 0; this.shade.instanceMatrix.needsUpdate = true; }
     for (const m of this.brollies) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
+    packs.visible = packs.count > 0; if (packs.count) { packs.instanceMatrix.needsUpdate = true; packs.instanceColor!.needsUpdate = true; }
     for (let n = this.used; n < before; n++) this.batch.setVisibleAt(this.slots[n]!, false);
     this.batch.visible = this.used > 0;
   }

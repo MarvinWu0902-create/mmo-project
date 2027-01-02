@@ -61,8 +61,8 @@ try {
   // 兩頁共用兩顆核心、每秒只畫幾格，所以等它追上，再量停下來之後差多少
   const settle = async (what) => { let d = await gap(); for (let i = 0; i < 40 && d >= 0.5; i++) { await wait(500); d = await gap(); } assert.ok(d < 0.5, `${what}差了 ${d}`); await wait(500); return gap(); };
   const still = await settle('站著時');
-  // 招呼：按 T 再按數字
-  const greet = async (n) => { await b.waitForFunction('!game.town.busy'); await b.keyboard.press('KeyT'); await b.waitForFunction("!document.getElementById('wheel').hidden"); await b.keyboard.press(`Digit${n}`); };
+  // 招呼：按 Z 再按數字
+  const greet = async (n) => { await b.waitForFunction('!game.town.busy'); await b.keyboard.press('KeyZ'); await b.waitForFunction("!document.getElementById('gestures').hidden"); await b.keyboard.press(`Digit${n}`); };
   await greet(1); await sees(a, "q.call === 'wave'", '揮手'); await a.setViewportSize({ width: 1600, height: 900 }); await wait(1200); await greet(1); await sees(a, "q.call === 'wave'", '揮手'); await wait(300); await a.screenshot({ path: `${shots}/${link}-a-wave.png` }); await a.setViewportSize({ width: 480, height: 270 });
   await greet(2); await sees(a, "q.call === 'point'", '指向前方'); await greet(4); await sees(a, "q.call === 'nod'", '點頭');
   await big(b, `${link}-b-sees-a`);
@@ -72,7 +72,7 @@ try {
   await place(b, [34.2, 0, 12.1], 1.5708); await sees(a, 'q.far < 5 && !q.hide', 'B 回來'); const after = await settle('停下後');
   await greet(3); await sees(a, "q.mode === 'sit'", '坐下'); await wait(1200); await big(a, `${link}-a-sit`);
   // 轉盤與名字
-  await a.setViewportSize({ width: 1600, height: 900 }); await a.keyboard.press('KeyT'); await a.waitForFunction("!document.getElementById('wheel').hidden"); await wait(1500); await a.screenshot({ path: `${shots}/${link}-wheel.png` });
+  await a.setViewportSize({ width: 1600, height: 900 }); await a.keyboard.press('KeyZ'); await a.waitForFunction("!document.getElementById('gestures').hidden"); await wait(1500); await a.screenshot({ path: `${shots}/${link}-wheel.png` });
   await a.keyboard.press('KeyN'); await a.waitForSelector('#myName'); await a.fill('#myName', '<b>x</b>'); assert.ok(await a.getByRole('button', { name: '就叫這個' }).isDisabled(), '有標記的名字應該不能用'); await a.fill('#myName', ''); await a.locator('#myName').pressSequentially('Moss fm'); assert.equal(await a.inputValue('#myName'), 'Moss fm', '打字時不該觸發遊戲的快捷鍵'); await a.fill('#myName', '踏苔人'); await a.screenshot({ path: `${shots}/${link}-name.png` }); await a.keyboard.press('Enter'); await sees(b, "q.name === '踏苔人'", '改過的名字'); await a.setViewportSize({ width: 480, height: 270 });
   // 灌壞資料進來：不顯示、不出錯
   await a.evaluate(() => { const c = game.town.nearby.live.crew; for (const raw of [null, 1, 'x', [1, 2], Array(11).fill(1e9), { p: 1 }, new Uint8Array(21)]) c.pose('壞人', raw); c.card('壞人', '<img src=x onerror=alert(1)>'); }); await wait(600); const now = await peek(a); assert.equal(now.count.bad, 7); assert.equal(now.about, '附近有 1 位登環者'); assert.equal(await a.locator('.peer img').count(), 0);
