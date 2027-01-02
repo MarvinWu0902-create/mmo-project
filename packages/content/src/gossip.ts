@@ -1,3 +1,6 @@
+import { ABOUT_MORE, ASK_MORE, DAILY, DAWN, DUSK, KIDS_MORE, KIN_MORE, LATE, TOWN_MORE, WET } from './folk/chatter.ts';
+import { TRADES } from './folk/common.ts';
+
 /** 街坊之間的閒聊。走近時會聽到，兩人輪流說，一段四句。語氣依 docs/world。 */
 export interface Chatter { a: { name: string; job: string; trait: string }; b: { name: string; job: string; trait: string }; kin: boolean; hour: number; rain: number; fog: number; wind: number; feast: string | null; /** 玩家今天在哪些街頭場景幫過忙。 */ helped: readonly string[]; /** 第三個人、他的工作、某間店。 */ who: string; craft: string; shop: string; street: string }
 type Four = [string, string, string, string];
@@ -9,9 +12,9 @@ const HELPED: ((s: Chatter, k: string) => Four)[] = [
   (_, k) => [`剛才「${k}」那邊笑得好大聲。`, '有個登環者湊了一腳。', '他們通常不是趕著出城嗎？', '這一個好像不急。'],
 ];
 const FEAST: Record<string, Four[]> = {
-  風箏日: [['你的風箏呢？', '在別人家屋頂上。', '哪一家？', '最高的那一家。'], ['線要留一點在手裡。', '為什麼？', '不然飛走的就不只風箏了。', '……你每年都這麼說。']],
-  花祭: [['你頭上有花瓣。', '哪裡？', '不要動。……好了，我幫你放回去了。', '放回去？'], ['今年的花瓣是粉的。', '去年是白的。', '到底是誰撒的？', '大家都說不是自己。']],
-  提燈節: [['你燈上寫誰？', '不能講。', '講了會怎樣？', '會變成在聊天，不是在想他。'], ['我的燈每年都飛最慢。', '紙太厚了。', '不是，是我寫太多字。', '那就讓它慢慢飛。']],
+  風箏日: [['你的風箏呢？', '在別人家屋頂上。', '哪一家？', '最高的那一家。'], ['線要留一點在手裡。', '為什麼？', '不然飛走的就不只風箏了。', '……你每次都這麼說。']],
+  花祭: [['你頭上有花瓣。', '哪裡？', '不要動。……好了，我幫你放回去了。', '放回去？'], ['今年的花瓣是粉的。', '上次是白的。', '到底是誰撒的？', '大家都說不是自己。']],
+  提燈節: [['你燈上寫誰？', '不能講。', '講了會怎樣？', '會變成在聊天，不是在想他。'], ['我的燈每次都飛最慢。', '紙太厚了。', '不是，是我寫太多字。', '那就讓它慢慢飛。']],
 };
 const RAIN: Four[] = [['你的傘破了。', '只破一個洞。', '雨就是從那個洞進來的。', '所以我站旁邊一點。'], ['這雨聞起來甜甜的。', '別張嘴。', '我沒有。', '你下巴是濕的。']];
 const FOG: Four[] = [['我剛剛跟一根燈柱講了半天話。', '它怎麼說？', '它很同意我。', '那你去找它聊啊。'], ['你是從哪邊走來的？', '我以為是從家裡。', '你家在反方向。', '……難怪門打不開。']];
@@ -23,7 +26,7 @@ const ASK: Record<string, Four[]> = {
   baker: [['今天的麵團聽話嗎？', '不聽。跟人一樣，要等。', '等多久？', '等到你忘記在等。']],
   smith: [['你的手又燙到了。', '是鐵先動手的。', '有擦藥嗎？', '吹過了。']],
   herbalist: [['上次那罐藥很有效。', '哪一罐？', '綠色的。', '……那罐是擦的。']],
-  tailor: [['這裡可以再收一點嗎？', '你先收一點。', '我最近沒吃什麼。', '布都記得。']],
+  tailor: [['腰這裡可以再收一點嗎？', '再收你就不能吃飯了。', '我最近沒吃什麼。', '那這個餅渣是誰的？']],
   scholar: [['找到那一頁了嗎？', '沒有。但是找到一隻乾掉的蟲。', '那也算一種紀錄。', '牠停在「第一紋」三個字上。']],
   guard: [['昨晚牆外有動靜？', '狼。遠遠的，坐著看。', '看什麼？', '看我們的燈。我也在看牠。'], ['你站一天，腳不痠？', '痠。', '那怎麼辦？', '換一隻腳。']],
   carrier: [['你今天送幾趟了？', '七趟。有一趟是送錯了再送回來。', '那算兩趟。', '那就八趟。謝謝。'], ['你那箱到底裝什麼？', '不能問，不能搖。', '你搖過了。', '……有聲音。']],
@@ -34,16 +37,16 @@ const ASK: Record<string, Four[]> = {
   mason: [['那面牆修好了？', '好了。又裂了。又好了。', '不會累嗎？', '牆都沒說累。']],
   child: [['你跑什麼？', '有人在追我！', '誰？', '還沒決定！']],
   climber: [['你真的要上塔？', '總要有人去看看。', '看什麼？', '看為什麼大家都不說。'], ['還習慣這裡嗎？', '床很硬，湯很好。', '那就是習慣了。', '……好像是。']],
-  elder: [['膝蓋還好嗎？', '比天空準。明天有雨。', '哪一邊痛？', '左邊。左邊是下午。'], ['你年輕的時候也這麼多話？', '更多。', '後來呢？', '後來輪到你們了。']],
+  elder: [['膝蓋還好嗎？', '會痠。明天大概有雨。', '準不準啊？', '比守衛準。'], ['你年輕的時候也這麼多話？', '更多。', '後來呢？', '後來輪到你們了。']],
 };
 const KIN: Four[] = [['鑰匙在你那裡吧？', '在你那裡。', '……門鎖了嗎？', '我們走快一點。'], ['晚上吃什麼？', '昨天的湯。', '昨天的湯是前天的湯。', '所以更好喝。'], ['你出門前有關窗嗎？', '關了。', '兩扇都關？', '……有兩扇？']];
 const KIDS: Four[] = [['換你當狼。', '我剛剛當過了。', '剛剛是大狼，現在是小狼。', '好吧。嗷。'], ['我昨天看到亮亮的東西。', '在哪裡？', '不能說，說了會不見。', '你已經說了。'], ['你敢不敢摸那扇門？', '敢啊。', '那你去。', '我昨天敢過了。']];
 const ABOUT: ((s: Chatter) => Four)[] = [
-  (s) => [`${s.who}還欠我一把傘。`, '哪一把？', '借他的時候是新的那一把。', '現在是他家門口插花的那一把。'],
+  (s) => [`${s.who}借走我的梯子。`, '什麼時候？', '屋頂漏水的時候。', '他家屋頂早就修好了。'],
   (s) => [`你有沒有看到${s.who}？`, `往${s.street}那邊去了。`, '走得快嗎？', '快。你找他討錢？'],
-  (s) => [`${s.who}最近早上都在唱歌。`, `當${s.craft}的都這樣。`, '他以前不唱的。', '那就是有好事。別問，讓他自己講。'],
+  (s) => [`${s.who}最近早上都在唱歌。`, TRADES.includes(s.craft) ? `當${s.craft}的都這樣。` : '我也聽到了，還滿好聽的。', '他以前不唱的。', '那就是有好事。別問，讓他自己講。'],
   (s) => [`「${s.shop}」換了門簾。`, '舊的那條呢？', `${s.who}做成衣服了。`, '難怪我剛剛對著他說「借過」。'],
-  (s) => [`${s.who}說塔門昨晚有光。`, '他每個月都這麼說。', '這次他沒有笑。', '……換個話題吧。'],
+  (s) => [`${s.who}說塔門昨晚有光。`, '他隔幾天就這麼說。', '這次他沒有笑。', '……換個話題吧。'],
   (s) => [`${s.who}問我，我們以前是不是住在別的地方。`, '你怎麼回答？', '我說當然不是。', '那你為什麼現在還在想？'],
   (s) => [`${s.who}又搬家了。`, '這次搬去哪？', '對面。', '……上次不就是從對面搬來的。'],
 ];
@@ -60,18 +63,21 @@ const TOWN: Four[] = [
 const MATE: Record<string, string[]> = { grumpy: ['嗯。', '哼。', '隨便。'], shy: ['……嗯。', '這、這樣啊。'], chatty: ['我跟你說，還不只這樣！', '等一下，我還沒講完！'], dreamy: ['……你剛剛說什麼？', '我在看雲。'], warm: ['改天來家裡坐。', '路上小心。'] };
 
 /** 依兩人的關係、天氣、節日，以及玩家今天做過的事，挑一段閒聊。相同的種子永遠得到同一段。 */
-export function gossip(s: Chatter, seed: number): Four {
+export function gossip(s: Chatter, seed: number, heard?: ReadonlySet<string>): Four {
+  // 剛聽過的換一段，最多試幾次
+  if (heard?.size) for (let k = 0; k < 14; k++) { const q = gossip(s, seed + k * 7919); if (!heard.has(q[1] + q[2])) return q; }
   const at = <T,>(a: readonly T[], n = seed): T => a[((n % a.length) + a.length) % a.length]!, kids = s.a.job === 'child' && s.b.job === 'child';
   if (s.helped.length && seed % 3 === 0) return at(HELPED, seed / 3)(s, at(s.helped, seed / 3));
-  if (kids) return at(KIDS);
+  if (kids) return at([...KIDS, ...KIDS_MORE, ...KIDS_MORE], seed * 5 + (seed >> 4));
   const pool: Four[] = [];
   if (s.feast && FEAST[s.feast]) pool.push(...FEAST[s.feast]!);
-  const sky = s.rain > 0.4 ? RAIN : s.fog > 0.5 ? FOG : s.wind > 0.7 ? WIND : null;
+  const sky = s.rain > 0.4 ? [...RAIN, ...WET.rain] : s.fog > 0.5 ? [...FOG, ...WET.fog] : s.wind > 0.7 ? [...WIND, ...WET.wind] : null;
   if (sky) pool.push(...sky, ...sky);
-  if (s.hour >= 4.5 && s.hour < 9) pool.push(...MORNING); else if (s.hour >= 19.5 || s.hour < 4.5) pool.push(...NIGHT, ...NIGHT);
-  if (s.kin) pool.push(...KIN, ...KIN);
-  pool.push(...ASK[s.b.job]!, ...ASK[s.b.job]!, at(ABOUT, seed >> 2)(s), at(ABOUT, (seed >> 2) + 3)(s), at(TOWN, seed >> 1), at(TOWN, (seed >> 1) + 3));
-  const out = [...at(pool, seed * 7 + (seed >> 3))] as Four;
+  const late = s.hour >= 19.5 || s.hour < 4.5; if (s.hour >= 4.5 && s.hour < 9) pool.push(...MORNING, ...DAWN); else if (late) pool.push(...NIGHT, ...LATE, ...LATE); else if (s.hour >= 16.5) pool.push(...DUSK, ...DUSK);
+  if (s.kin) pool.push(...KIN, ...KIN_MORE, ...KIN, ...KIN_MORE);
+  // 平常的小事占一半左右，晚上少一些
+  const some = <T,>(l: readonly T[], k: number, n: number) => Array.from({ length: k }, (_, i) => at(l, n + i * 7)); pool.push(...ASK[s.b.job]!, ...ASK_MORE[s.b.job]!, ...some(DAILY, late ? 8 : 12, seed >> 1), ...some([...ABOUT.map((f) => () => f(s)), ...ABOUT_MORE.map((f) => () => f(s))], 3, seed >> 2).map((f) => f()), ...some([...TOWN, ...TOWN_MORE], 3, seed >> 1));
+  const out = [...at(pool, Math.imul(seed ^ (seed >>> 7), 2654435761) >>> 8)] as Four;
   // 有時候最後一句依個性換掉
   if (seed % 5 === 0) out[3] = at(MATE[s.b.trait]!, seed);
   return out;

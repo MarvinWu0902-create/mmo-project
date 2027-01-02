@@ -30,6 +30,7 @@ export class Lawn {
   private grow(i: number, j: number): { m: THREE.Matrix4; c: THREE.Color; x: number; z: number } | null {
     const h = (k: number) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
     const x = (i + h(1)) * CELL, z = (j + h(2)) * CELL;
+    if (this.city.rooms.some((q) => { const dx = x - q.turn[0], dz = z - q.turn[1]; return Math.abs(q.turn[2] * dx - q.turn[3] * dz) < q.hw + 0.2 && Math.abs(q.turn[3] * dx + q.turn[2] * dz) < q.hd + 0.2; })) return null; // 屋裡不長草
     if (x > 2000) return null; // 塔腹與昨日街有自己的地面
     if (this.city.paved(x, z) === 'cobble' || this.city.paved(x, z) === 'flag') return null;
     if (beyond(x, z) > 0) { const y0 = wild(x, z); if (y0 < WATER + 0.2 || Math.hypot(wild(x + 0.5, z) - y0, wild(x, z + 0.5) - y0) > 0.42 || trail(x, z) < 1.3) return null; }

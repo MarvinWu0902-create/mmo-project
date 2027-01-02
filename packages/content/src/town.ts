@@ -65,6 +65,8 @@ export const TALK: Record<string, Talk[]> = {
 export interface Deed { label: string; name: string; say?: string[] }
 export const DEEDS: Record<string, Deed> = {
   door: { label: '推開', name: '推門' },
+  rap: { label: '敲門', name: '敲別人家的門' },
+  stall: { label: '看看攤子', name: '在攤子買東西' },
   knock: { label: '敲兩下門框', name: '敲木', say: ['出遠門前敲兩下。意思是：記得我。'] },
   sit: { label: '坐下', name: '坐下' },
   scene: { label: '看看', name: '湊熱鬧' },
