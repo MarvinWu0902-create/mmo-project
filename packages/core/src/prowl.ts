@@ -1,7 +1,7 @@
 import { Arena, type GameEvent } from './arena.ts';
 import type { Terrain } from './field.ts';
 import { IDLE, type Input } from './player.ts';
-import { stand } from './roam.ts';
+import { gradeAt, stand } from './roam.ts';
 import { Rng } from './rng.ts';
 import { titanTop } from './titan.ts';
 import type { Town } from './town.ts';
@@ -15,7 +15,7 @@ import { TOWER, beyond, field, landAt, outward, WATER, wild, type Land } from '.
 export function terrain(town: Town, timid = false): Terrain {
   const g = town.ground, height = (x: number, z: number, y = 400): number => Math.max(stand(x, z, y), g.height(x, z, y), titanTop(town.titan, x, z, y));
   return {
-    height,
+    height, grade: (x, z, ux, uz, y) => (Math.abs(y - wild(x, z)) < 0.06 ? gradeAt(x, z, ux, uz) : 0),
     walk(x, z, dx, dz, radius, y = height(x, z), climb = 0.24) {
       const l = Math.hypot(dx, dz);
       const ok = (a: number, b: number): boolean => {
@@ -42,7 +42,7 @@ export const DENS: Den[] = [
 ];
 export interface Pack { den: Den; land: Land; x: number; z: number; mood: Mood; t: number; goal: [number, number]; wolves: Wolf[]; /** 全滅後，第幾天會再有新的狼群。 */ back: number; /** 多久內不理會玩家。 */ bored: number; lost: number; /** 已經倒下幾隻、老狼是否倒下、第幾天才補得回來。 */ gone: number; slain: boolean; mend: number; /** 倒下了但還沒有人去收的。 */ loot: number; fang: boolean; /** 活著的各剩幾成體力。 */ marks: number[] }
 const fresh = { mood: 'rest' as Mood, back: 0, bored: 0, lost: 0, gone: 0, slain: false, mend: 0, loot: 0, fang: false };
-export interface ProwlEvent { type: 'notice' | 'howl' | 'hunt' | 'leave' | 'cleared' | 'draw' | 'sheath' | 'wake'; at: V3; pack?: Pack }
+export interface ProwlEvent { type: 'notice' | 'howl' | 'hunt' | 'leave' | 'cleared' | 'draw' | 'sheath' | 'wake' | 'bruise'; at: V3; pack?: Pack }
 
 const AWAKE = 170, TAU = Math.PI * 2;
 
@@ -110,6 +110,8 @@ export class Prowl {
       this.idle = busy ? 0 : this.idle + dt; if (this.idle > 9 && !this.packs.some((k) => k.mood === 'stalk' || k.mood === 'watch')) this.sheath();
     }
     this.tally(out);
+    // 從很高的地方摔下來：會痛，但站得起來
+    if (t.player.harm > 0) { const was = q.hp; if (q.act !== 'dead') q.hp = Math.max(Math.min(q.hp, 12), q.hp - t.player.harm); t.player.harm = 0; if (q.hp < was) { this.calm = Math.min(this.calm, 2); this.say('bruise', t.player.pos); } }
     this.calm = this.foes ? 0 : this.calm + dt;
     if (this.calm > 6 && q.hp > 0 && q.hp < 100) q.hp = Math.min(100, q.hp + 5 * dt);
     if (!this.armed) q.stamina = Math.min(100, q.stamina + 20 * dt);

@@ -8,12 +8,12 @@ export type WolfState = 'enter' | 'circle' | 'feint' | 'crouch' | 'leap' | 'land
 
 /** 所有攻擊都要先給玩家看得見、來得及反應的預告。 */
 export const TELL = { leap: 0.58, bite: 0.42, behind: 1.35 };
-export const LEAP = { time: 0.42, damage: 24, height: 0.45, max: 5.6, land: 0.8 };
-export const BITE = { active: 0.1, recover: 0.5, damage: 14, range: 2.45 };
+export const LEAP = { time: 0.42, damage: 18, height: 0.45, max: 5.6, land: 0.8 };
+export const BITE = { active: 0.1, recover: 0.5, damage: 11, range: 2.45 };
 /** 戰鬥用的體型倍率：比設定圖略大，第一人稱才看得清楚頭部動作。 */
 export const SCALE = 1.15;
 
-export interface Foe { pos: V3; facing: [number, number] }
+export interface Foe { pos: V3; facing: [number, number]; /** 正往哪裡移動：牠會咬你要去的地方，不是你在的地方。 */ vel?: V3 }
 
 export class Wolf {
   state: WolfState = 'enter';
@@ -29,6 +29,13 @@ export class Wolf {
   air = 0;
   guard = 0;          // 短暫不會被打斷，避免一直被壓制
   flinch = 0;
+  /** 這次站不穩多久。 */
+  span = 1.5;
+  /** 同伴在你面前時，這一隻負責繞到看不見的那一側。 */
+  flank = false;
+  /** 撲空之後多花多久才站穩。 */
+  slip = 0;
+  private lunge = 6.4;
   scared = false;
   private wait: number;
   private v: [number, number] = [0, 0];
@@ -60,8 +67,10 @@ export class Wolf {
     return { a: at(-0.5, 0.74), b: at(0.34, 0.74), head: at(0.72, 0.98 + nod) };
   }
 
-  to(s: WolfState): void { this.state = s; this.t = 0; this.struck = false; if (s !== 'leap') this.air = 0; }
+  to(s: WolfState): void { this.state = s; this.t = 0; this.struck = false; if (s === 'leap') this.slip = 0; else this.air = 0; }
 
+  /** 失去平衡，露出破綻。 */
+  reel(secs = 1.5): void { this.to('broken'); this.span = secs; }
   shove(x: number, z: number, k: number): void { this.push = [x * k, z * k]; }
 
   /** 回傳發生的事件名稱。 */
@@ -73,6 +82,8 @@ export class Wolf {
     const aim = Math.atan2(dx, dz);
     const seen = (-dx * foe.facing[0] - dz * foe.facing[1]) / dist > 0.35;
     const face = (rate: number) => { this.yaw += clamp(turn(this.yaw, aim), -rate * dt, rate * dt); };
+    // 預判：算上你移動的方向，一直往同一邊走是躲不掉的，臨時變向或閃避才行
+    const lead = (secs: number, rate: number): number => { const [a, , b] = foe.vel ?? [0, 0, 0], v = Math.hypot(a, b), k = v > 0.1 ? Math.min(v, 4.2) * secs / v : 0, px = dx + a * k, pz = dz + b * k; this.yaw += clamp(turn(this.yaw, Math.atan2(px, pz)), -rate * dt, rate * dt); return Math.hypot(px, pz); };
     let vx = 0, vz = 0;
     let out: string | null = null;
     const go = (s: number, x = dx / dist, z = dz / dist) => { vx = x * s; vz = z * s; };
@@ -86,14 +97,16 @@ export class Wolf {
         face(7);
         const want = 3.2;
         const r = clamp((dist - want) * 1.5, -2.4, 3.6);
-        vx = (dx / dist) * r + (-dz / dist) * this.side * 1.75;
-        vz = (dz / dist) * r + (dx / dist) * this.side * 1.75;
+        if (this.flank && seen) this.side = dx * foe.facing[1] - dz * foe.facing[0] > 0 ? -1 : 1;
+        const round = this.flank && seen ? 2.9 : 1.75;
+        vx = (dx / dist) * r + (-dz / dist) * this.side * round;
+        vz = (dz / dist) * r + (dx / dist) * this.side * round;
         this.wait -= dt * pace;
         if (dist > 7.5) { this.to('enter'); break; }
         if (this.wait <= 0 && dist < 5.6) {
           const roll = this.rng.next();
           if (!mayAttack || roll < 0.2) { this.to('feint'); this.wait = this.rng.range(0.7, 1.5); out = 'feint'; }
-          else if (roll < 0.62 && dist > 2.4) { this.to('crouch'); this.tell = TELL.leap * (seen ? 1 : TELL.behind); out = 'warn'; }
+          else if (roll < 0.62 && dist > 2.7) { this.to('crouch'); this.tell = TELL.leap * (seen ? 1 : TELL.behind); out = 'warn'; }
           else this.to('close');
           if (this.rng.next() < 0.5) this.side *= -1;
         }
@@ -112,8 +125,8 @@ export class Wolf {
         break;
       case 'crouch':
         // 最後 0.14 秒鎖定方向，玩家側閃才有意義
-        if (this.t < this.tell - 0.14) face(5.5);
-        go(this.t < 0.25 ? -0.9 : 0);
+        if (this.t < this.tell - 0.14) lead((this.tell - this.t + 0.3) * 0.8, 5.5);
+        go(this.t < 0.3 ? -1.6 : 0);
         if (this.t >= this.tell) {
           // 落點在玩家身前，撲中時是撞上，不是穿過去
           const d = clamp(dist - 0.35, 1.8, LEAP.max);
@@ -129,12 +142,12 @@ export class Wolf {
         break;
       case 'land':
         go(Math.max(0, 1.6 - this.t * 7), ...this.forward);
-        if (this.t >= LEAP.land) this.rest();
+        if (this.t >= LEAP.land + this.slip) this.rest();
         break;
       case 'bite':
         // 先後仰拉開距離，玩家才看得到張嘴的動作
-        if (this.t < this.tell - 0.1) { face(6); if (dist < 2.5) go(-1.6); }
-        else if (this.t < this.tell + BITE.active) go(6.4, ...this.forward);
+        if (this.t < this.tell - 0.1) { this.lunge = clamp((lead(this.tell - this.t + 0.06, 7) - 0.9) / 0.2, 4.5, 9.5); if (dist < 2.75) go(-2.2); }
+        else if (this.t < this.tell + BITE.active) go(this.lunge, ...this.forward);
         if (this.t >= this.tell + BITE.active + BITE.recover) this.rest();
         break;
       case 'hurt':
@@ -143,7 +156,7 @@ export class Wolf {
         }
         break;
       case 'broken':
-        if (this.t >= 1.5) { this.flinch = 0; this.rest(); }
+        if (this.t >= this.span) { this.flinch = 0; this.rest(); }
         break;
       case 'retreat':
         face(7); go(dist < 5.5 ? -4.4 : 0);
@@ -184,7 +197,8 @@ export class Wolf {
     if (this.hp <= 0) { this.hp = 0; this.to('dead'); return 'dead'; }
     if (this.state === 'broken') return 'held';
     if (!this.scared && this.hp < this.max * 0.35) { this.scared = true; this.guard = 1; this.to('retreat'); return 'hurt'; }
-    if (this.guard > 0 || this.state === 'leap') return 'held';
+    // 已經要出手了，輕輕一劍打不斷：要重擊、上撩或劍技
+    if (this.guard > 0 || this.state === 'leap' || (!heavy && (this.state === 'crouch' || (this.state === 'bite' && this.t < this.tell + BITE.active)))) return 'held';
     this.flinch = heavy ? 3 : this.flinch + 1;
     this.to('hurt');
     return 'hurt';

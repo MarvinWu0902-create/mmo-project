@@ -22,7 +22,7 @@ test('跳得過震波、蹲得過橫掃、站對年輪就沒事', () => {
   const sweep = (w: Warden) => { w.state = 'sweep'; w.t = 0; w.pos = at(0, 12).pos; w.yaw = 0; }; expect(run(sweep, () => at(0, 15.5), 1.4)).toContain('sweep'); expect(run(sweep, () => at(0, 15.5, { crouched: 1 }), 1.4)).toContain('under'); expect(run(sweep, () => at(0, 15.5, { crouched: 1 }), 1.4)).not.toContain('sweep');
   const slam = (w: Warden) => { w.state = 'slam'; w.t = 0; w.pos = at(0, 12).pos; w.yaw = 0; }; expect(run(slam, () => at(0, 16.5), 1.3)).toContain('slam');
   const side = (jump: boolean) => run(slam, (_t, w) => { const q = w.waves[0], d = q ? Math.hypot(TOWER.x - 10 - q.x, TOWER.z + 16 - q.z) - q.r : 9, up = jump && Math.abs(d) < 1.6; const m = at(-10, 16, { ground: !up }); if (up) m.pos[1] += 0.6; return m; }, 2); expect(side(false)).toContain('wave'); expect(side(true)).not.toContain('wave');
-  const ring = (w: Warden) => { w.hp = w.max * 0.5; w.state = 'rings'; w.t = 0; w.pos = at(0, 9).pos; w.lit = [2, 4]; }; expect(run(ring, () => at(0, 14), 2)).toContain('burst'); const safe = run(ring, () => at(0, 18), 2); expect(safe.filter((q) => q === 'burst').length).toBe(1); expect(BANDS.length).toBe(5);
+  const ring = (w: Warden) => { w.hp = w.max * 0.5; w.state = 'rings'; w.t = 0; w.pos = at(0, 9).pos; w.lit = [2, 4]; }; expect(run(ring, () => at(0, 14), 2.6)).toContain('burst'); const safe = run(ring, () => at(0, 18), 2.6); expect(safe.filter((q) => q === 'burst').length).toBe(1); expect(BANDS.length).toBe(5);
 });
 /** 會看預告的玩家：跳、蹲、彈反、換年輪，破綻時才打。 */
 function spar(seed: number, skill: number): { secs: number; won: boolean; taken: number; parries: number } {
@@ -30,10 +30,10 @@ function spar(seed: number, skill: number): { secs: number; won: boolean; taken:
   for (; secs < 420; secs += 1 / 60) {
     const q = p.arena.player, dx = g.pos[0] - q.pos[0], dz = g.pos[2] - q.pos[2], d = Math.hypot(dx, dz), yaw = Math.atan2(-dx, -dz), i: Input = { ...IDLE, yaw, pitch: g.state === 'broken' ? 0 : 0.12 }, r = Math.hypot(q.pos[0] - TOWER.x, q.pos[2] - TOWER.z); block = Math.max(0, block - 1 / 60);
     const notice = rng.next() < skill, out = (v: number) => { const ux = (q.pos[0] - TOWER.x) / (r || 1), uz = (q.pos[2] - TOWER.z) / (r || 1); i.x = (ux * Math.cos(yaw) - uz * Math.sin(yaw)) * v; i.z = (-ux * Math.sin(yaw) - uz * Math.cos(yaw)) * v; };
-    const hit = (g.state === 'slam' && g.t > 1.02 + 0.16 - 0.1) || (g.state === 'sweep' && g.t > 0.86 + 0.04 && g.t < 1.3); if (hit && block <= 0 && rng.next() < skill * 0.24) block = 0.3; i.block = block > 0;
+    const hit = (g.state === 'slam' && g.t > WARDEN.slam.tell + 0.06) || (g.state === 'sweep' && g.t > WARDEN.sweep.tell + 0.04 && g.t < WARDEN.sweep.tell + 0.44); if (hit && block <= 0 && rng.next() < skill * 0.24) block = 0.3; i.block = block > 0;
     const wave = g.waves.find((w) => { const e = Math.hypot(q.pos[0] - w.x, q.pos[2] - w.z) - w.r; return e > 0.4 && e < 2; }); if (wave && notice) i.jump = true;
-    if (g.state === 'rings') { const b = BANDS.findIndex(([a, c]) => r >= a && r < c), to = BANDS.findIndex((_, k) => !g.lit.includes(k) && Math.abs(k - b) <= 1); if (g.lit.includes(b) && to >= 0 && notice) out(to > b ? 1 : -1); } else if (g.state === 'roll') { if (notice) out(r > 14 ? -1 : 1); } else if (d > 2.5) i.z = 1; else if (d < 1.7) i.z = -0.4;
-    const open = g.state === 'stuck' || g.state === 'broken' || (g.state === 'walk' && d < 3.2); if (open && d < 3.6 && q.act === 'none' && q.stamina > 22) i.attack = dirs[n++ % 4]!;
+    if (g.state === 'rings') { const b = BANDS.findIndex(([a, c]) => r >= a && r < c), to = BANDS.findIndex((_, k) => !g.lit.includes(k) && Math.abs(k - b) <= 1); if (g.lit.includes(b) && to >= 0 && notice) out(to > b ? 1 : -1); } else if (g.state === 'roll') { if (notice) out(r < Math.hypot(g.pos[0] - TOWER.x, g.pos[2] - TOWER.z) ? (r < 8.5 ? 0 : -1) : r > 21 ? 0 : 1); } else if (d > 2.5) i.z = 1; else if (d < 1.7) i.z = -0.4;
+    const open = g.state === 'stuck' || g.state === 'broken' || (g.state === 'walk' && d < 3.2); if (g.state === 'broken' && d < 3.6 && q.cooldown.dawn <= 0 && q.stamina > 20 && q.act === 'none') { if (q.charged < 0.33) i.charge = 'dawn'; } else if (open && d < 3.6 && q.act === 'none' && q.stamina > 22) i.attack = dirs[n++ % 4]!;
     p.sight = yaw + Math.PI; const e: GameEvent[] = p.step(1 / 60, i); if (e.some((v) => v.type === 'dead')) return { secs, won: false, taken: p.arena.score.taken, parries: p.arena.score.parries }; if (g.state === 'kneel') return { secs, won: true, taken: p.arena.score.taken, parries: p.arena.score.parries };
   }
   return { secs, won: false, taken: p.arena.score.taken, parries: p.arena.score.parries };
@@ -47,4 +47,11 @@ test('跪下之後可以陪他數完，之後就一直坐在那裡', () => {
 });
 test('被滾動撞到會往旁邊彈開，鏡頭不會進到他身體裡', () => {
   for (const r of [9, 12, 16]) for (const d of [5, 9]) { const { p } = scene(), g = p.warden, q = p.arena.player; g.wake(); p.draw(); g.state = 'roll'; g.t = 0; g.pos = at(0, r).pos; q.pos = [...at(Math.sin(d / r) * r, Math.cos(d / r) * r).pos]; g.yaw = Math.PI / 2; let near = 99, hurt = 0; for (let i = 0; i < 60 * 5 && g.state === 'roll'; i++) { const e = p.step(1 / 60, IDLE); hurt += e.filter((v) => v.type === 'hurt').length; if (g.speed > 0) near = Math.min(near, Math.hypot(q.pos[0] - g.pos[0], q.pos[2] - g.pos[2])); } expect(hurt, `${r} ${d}`).toBe(1); expect(near, `${r} ${d}`).toBeGreaterThan(2.55); }
+});
+test('繞圈亂砍贏不了：站著的時候樹皮很厚，手陷在地裡或趴下來才砍得進去', () => {
+  for (const side of [-1, 1]) for (const seed of [1, 2, 3]) { const { p } = scene(), g = p.warden, q = p.arena.player, an = seed * 0.9; p.draw(); g.wake(); q.pos = [...at(Math.cos(an) * 9, Math.sin(an) * 9).pos]; let n = 0, won = false; for (let t = 0; t < 180 && !p.arena.over && !won; t += 1 / 60) { const dx = g.pos[0] - q.pos[0], dz = g.pos[2] - q.pos[2], d = Math.hypot(dx, dz); p.step(1 / 60, { ...IDLE, yaw: Math.atan2(-dx, -dz), pitch: 0.12, x: side, z: d > 2.3 ? 1 : 0, attack: d < 3.6 && q.act === 'none' ? (['left', 'right', 'down', 'up'] as const)[n++ % 4]! : null }); won = g.state === 'kneel'; } expect(won, `${side} ${seed}`).toBe(false); }
+});
+test('退到拳頭外面還不夠：貼著的時候震波也要跳', () => {
+  const near = (jump: boolean): string[] => { const w = new Warden(new Rng(5)), b: Blow[] = []; w.wake(); w.state = 'slam'; w.t = 0; w.pos = at(0, 12).pos; w.yaw = 0; w.reach = 4; for (let i = 0; i < 100; i++) { const m = at(i / 60 < WARDEN.slam.tell - 0.15 ? 0 : 2.9, 16, { ground: !(jump && i / 60 > WARDEN.slam.tell + 0.25) }); if (!m.ground) m.pos[1] += 0.6; w.step(1 / 60, m, b); w.reach = 4; } return b.map((q) => q.kind); };
+  expect(near(false)).toContain('wave'); expect(near(true)).not.toContain('wave'); expect(near(true)).not.toContain('slam');
 });

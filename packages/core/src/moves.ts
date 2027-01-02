@@ -40,7 +40,7 @@ export const SWINGS: Record<Dir, Move> = {
     path: [p([-0.06, -0.24, -0.5], [-0.8, 0.58, -0.16], [0.4, -0.3, -1]), p([0.12, -0.26, -0.58], [-0.08, 0.06, -1], [1, -0.5, 0]), p([0.33, -0.31, -0.5], [0.78, -0.24, -0.58], [0.4, -0.3, 1])],
   },
   down: {
-    name: '下劈', windup: 0.18, active: 0.12, recover: 0.31, damage: 17, stamina: 11, targets: 1, cancel: 0.5, cooldown: 0, push: 1.1,
+    name: '下劈', windup: 0.2, active: 0.12, recover: 0.31, damage: 18, stamina: 11, targets: 1, cancel: 0.5, cooldown: 0, push: 1.1,
     path: [p([0.27, -0.03, -0.46], [0.44, 0.88, 0.04], [-0.4, -0.3, -1]), p([0.13, -0.15, -0.58], [0.12, 0.32, -0.94], [-0.3, -1, -0.3]), p([-0.02, -0.33, -0.55], [-0.36, -0.3, -0.88], [-0.3, -1, 0.3])],
   },
   up: {
@@ -51,14 +51,20 @@ export const SWINGS: Record<Dir, Move> = {
 
 export const SKILLS: Record<SkillId, Move> = {
   dawn: {
-    name: '曦斬', windup: 0.07, active: 0.16, recover: 0.5, damage: 17 * 1.6, stamina: 18, targets: 1, cancel: 1, cooldown: 4, push: 2.6,
+    name: '曦斬', windup: 0.07, active: 0.16, recover: 0.44, damage: 36, stamina: 18, targets: 1, cancel: 1, cooldown: 4, push: 2.6,
     path: [READY.dawn, p([0.06, 0.02, -0.64], [0, 0.42, -0.9], [0, -1, -0.3]), p([0, -0.46, -0.54], [-0.06, -0.66, -0.74], [0, -1, 0.5])],
   },
   gale: {
-    name: '橫嵐', windup: 0.07, active: 0.2, recover: 0.6, damage: 17 * 1.4, stamina: 20, targets: 3, cancel: 1, cooldown: 6, push: 2,
+    name: '橫嵐', windup: 0.07, active: 0.2, recover: 0.5, damage: 22, stamina: 20, targets: 4, cancel: 1, cooldown: 7, push: 5,
     path: [READY.gale, p([0.32, -0.3, -0.48], [0.84, 0.0, -0.54], [-0.5, 0, -0.84]), p([0.04, -0.33, -0.6], [0, -0.1, -1], [-1, 0, 0]), p([-0.28, -0.33, -0.48], [-0.84, -0.04, -0.54], [-0.5, 0, 0.84]), p([-0.36, -0.3, -0.34], [-0.94, 0.08, 0.3], [0, 0, 1])],
   },
 };
+
+/** 每一種出手對站不穩的對手有多重：曦斬是用來收尾的，下劈次之。 */
+export const ruin = (skill: SkillId | null, dir: Dir | null): number => (skill === 'dawn' ? 2.6 : dir === 'down' ? 1.6 : 1.5);
+/** 喘不過氣的時候：劍慢、軟，要停手才緩得過來。 */
+export const SPENT = { slow: 1.35, weak: 0.6, back: 35 };
+export const weary = (m: Move): Move => ({ ...m, windup: m.windup * SPENT.slow, active: m.active * 1.15, recover: m.recover * SPENT.slow, damage: m.damage * SPENT.weak });
 
 /** 起手式多久會成立。 */
 export const CHARGE = 0.3;

@@ -1,5 +1,6 @@
 import { FIELD, type Terrain } from './field.ts';
-import { BLOCK, CHARGE, DOWN, GUARD, mixPose, READY, RUN, SKILLS, SWINGS, swingPose, type Dir, type Move, type Pose, type SkillId } from './moves.ts';
+import { BLOCK, CHARGE, DOWN, GUARD, mixPose, READY, RUN, SKILLS, SPENT, SWINGS, swingPose, weary, type Dir, type Move, type Pose, type SkillId } from './moves.ts';
+import { slog } from './roam.ts';
 import { clamp, type V3 } from './vec.ts';
 
 export interface Input {
@@ -44,11 +45,20 @@ export class Player {
   dir: Dir | null = null;
   /** 剛閃過攻擊，下一擊加重的剩餘時間。 */
   counter = 0;
+  /** 喘不過氣：體力用到見底，要回一些才恢復。 */
+  spent = false;
+  /** 劍練到第三階：彈反或閃過的瞬間劍會自己亮起來，這段時間放劍技不用蓄、也不用等。 */
+  flow = false; lit = 0;
   private chain = 0;
   private chainAt = 9;
   rest = 0;
+  /** 最近一次落地有多快。 */
+  fell = 0;
+  private slant = 1;
   /** 預輸入：早一點按也算數。next 為下一劍，early 為閃避還會等多久。 */
   private next: Dir | null = null;
+  /** 上一次閃避是多久以前。 */
+  dodged = 9;
   private early = 0; private way: [number, number] = [0, -1];
   private dash: [number, number] = [0, 0];
   private shake = 0;
@@ -57,6 +67,8 @@ export class Player {
   get safe(): boolean { return this.act === 'dodge' && this.t < DODGE.safe; }
   /** 剛按下格擋的一小段時間。連續亂按不會成立。 */
   parrying(window: number): boolean { return this.blocking && this.blockAt <= window && this.lastPress > 0.32; }
+  /** 上撩的劍正在往上走。 */
+  get rising(): boolean { return this.act === 'swing' && this.dir === 'up' && !this.spent && !this.hits.size && this.t > this.move!.windup - 0.05 && this.t < this.move!.windup + this.move!.active; }
   get stance(): 'windup' | 'active' | 'recover' | null {
     if (!this.move) return null;
     return this.t < this.move.windup ? 'windup' : this.t < this.move.windup + this.move.active ? 'active' : 'recover';
@@ -72,6 +84,8 @@ export class Player {
   }
 
   spend(n: number): void { this.stamina = Math.max(0, this.stamina - n); this.rest = 0; }
+  /** 讀對了一招。 */
+  read(): void { if (this.flow) this.lit = 1.6; }
 
   stagger(time: number): void {
     this.end();
@@ -81,7 +95,7 @@ export class Player {
   }
 
   /** 收著劍的時候：只有時間在走。 */
-  idle(dt: number): void { for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt); this.counter = 0; this.rest += dt; }
+  idle(dt: number): void { for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt); this.counter = this.lit = 0; this.rest += dt; if (this.stamina >= SPENT.back) this.spent = false; }
 
   end(): void {
     this.act = 'none'; this.t = 0; this.move = null; this.skill = null; this.next = null; this.charging = null; this.charged = 0;
@@ -92,7 +106,7 @@ export class Player {
     this.from = this.pose;
     this.act = skill ? 'skill' : 'swing';
     this.skill = skill;
-    this.move = m;
+    this.move = this.spent && !skill ? weary(m) : m;
     this.t = 0;
     this.next = null;
     this.bonus = 0;
@@ -104,7 +118,7 @@ export class Player {
 
   step(dt: number, i: Input, say: (e: string, data?: object) => void): void {
     this.yaw = i.yaw; this.pitch = i.pitch;
-    this.t += dt; this.blockAt += dt; this.lastPress += dt; this.rest += dt; this.chainAt += dt; this.counter = Math.max(0, this.counter - dt);
+    this.t += dt; this.dodged += dt; this.blockAt += dt; this.lastPress += dt; this.rest += dt; this.chainAt += dt; this.counter = Math.max(0, this.counter - dt); this.lit = Math.max(0, this.lit - dt);
     for (const k of ['dawn', 'gale'] as const) this.cooldown[k] = Math.max(0, this.cooldown[k] - dt);
     if (this.act === 'dead') { this.pose = mixPose(this.pose, DOWN, Math.min(1, dt * 4)); this.fall(dt); return; }
 
@@ -121,7 +135,7 @@ export class Player {
       this.end(); this.early = 0;
       const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)], [x, z] = this.way;
       this.dash = [fx * z - fz * x, fz * z + fx * x];
-      this.act = 'dodge';
+      this.act = 'dodge'; this.dodged = 0;
       this.blocking = false;
       this.spend(DODGE.cost);
       say('dodge');
@@ -138,8 +152,8 @@ export class Player {
     } else if (this.blocking) this.blocking = false;
 
     // 劍技：維持起手式，放開後發動
-    if (i.charge && this.act === 'none' && !this.blocking && this.cooldown[i.charge] <= 0 && this.stamina > 8) {
-      if (this.charging !== i.charge) { this.charging = i.charge; this.charged = 0; this.from = this.pose; }
+    if (i.charge && this.act === 'none' && !this.blocking && (this.cooldown[i.charge] <= 0 || this.lit > 0 || this.charging === i.charge) && this.stamina > 8) {
+      if (this.charging !== i.charge) { this.charging = i.charge; this.charged = this.lit > 0 ? CHARGE - 1e-6 : 0; this.from = this.pose; }
       const before = this.charged;
       this.charged += dt;
       if (before < CHARGE && this.charged >= CHARGE) say('ready', { skill: i.charge });
@@ -147,7 +161,7 @@ export class Player {
       const k = this.charging;
       const full = this.charged >= CHARGE;
       this.charging = null; this.charged = 0;
-      if (full && !i.charge && this.act === 'none' && !this.blocking) { this.begin(SKILLS[k], k); say('skill', { skill: k }); }
+      if (full && !i.charge && this.act === 'none' && !this.blocking) { this.lit = 0; this.begin(SKILLS[k], k); say('skill', { skill: k }); }
     }
 
     // 普通攻擊，收招後段可預先輸入
@@ -165,6 +179,7 @@ export class Player {
     if (this.act === 'stagger' && this.t >= this.shake) this.end();
 
     this.travel(dt, i, say);
+    if (this.stamina <= 0 && !this.spent) { this.spent = true; say('spent'); } else if (this.spent && this.stamina >= SPENT.back) { this.spent = false; say('breath'); }
     if (this.rest > 0.55 && !this.blocking) this.stamina = Math.min(100, this.stamina + 34 * dt);
     else if (this.blocking && this.rest > 0.9) this.stamina = Math.min(100, this.stamina + 9 * dt);
     this.aim(dt, i);
@@ -173,15 +188,18 @@ export class Player {
   private travel(dt: number, i: Input, say: (e: string, data?: object) => void): void {
     this.crouched = clamp(this.crouched + (i.crouch && this.ground ? 7 : -7) * dt, 0, 1);
     const s = Math.min(1, Math.hypot(i.x, i.z));
-    const sprint = i.sprint && i.z > 0.3 && this.act === 'none' && !this.blocking && !this.charging && this.stamina > 1 && this.crouched < 0.2;
-    if (sprint && s > 0.2) this.spend(13 * dt);
-    let speed = sprint ? 6.6 : 4.3;
-    if (this.blocking || this.charging) speed = 2.3;
-    if (this.act === 'swing') speed = 3.7;
+    const sprint = i.sprint && i.z > 0.3 && this.act === 'none' && !this.blocking && !this.charging && this.stamina > 1 && !this.spent && this.crouched < 0.2;
+    if (sprint && s > 0.2) this.spend(9 * dt);
+    // 握著劍比空手略快一點站位，但跑不過空手；後退一定比前進慢
+    const back = i.z < -0.2 ? 0.7 : Math.abs(i.x) > Math.abs(i.z) ? 0.9 : 1;
+    let speed = sprint ? 6 : 3.4 * back;
+    if (this.blocking || this.charging) speed = 2.3 * back;
+    if (this.act === 'swing') speed = 3 * back;
     if (this.act === 'skill' || this.act === 'stagger') speed = 0.7;
     speed *= 1 - this.crouched * 0.45;
     const [fx, fz] = [-Math.sin(i.yaw), -Math.cos(i.yaw)];
-    let tx = (fx * i.z - fz * i.x) * speed, tz = (fz * i.z + fx * i.x) * speed;
+    let tx = fx * i.z - fz * i.x, tz = fz * i.z + fx * i.x;
+    const way = Math.hypot(tx, tz); this.slant += ((this.ground && way > 0.1 && this.land.grade ? slog(this.land.grade(this.pos[0], this.pos[2], tx / way, tz / way, this.pos[1])) : 1) - this.slant) * Math.min(1, 7 * dt); speed *= this.slant; tx *= speed; tz *= speed;
     // 出招時順著視線踏進一小步
     if (this.move && this.stance === 'active') { const k = this.act === 'skill' ? 2.8 : 0.9; tx += fx * k; tz += fz * k; }
     if (this.act === 'dodge') {
@@ -196,7 +214,7 @@ export class Player {
     if (i.jump && this.ground && (this.act === 'none' || this.act === 'swing') && this.stamina > 5) { this.vel[1] = 5.2; this.ground = false; this.spend(7); say('jump'); }
     const [x, z] = this.land.walk(this.pos[0], this.pos[2], this.vel[0] * dt, this.vel[2] * dt, 0.34, this.pos[1]);
     this.pos[0] = x; this.pos[2] = z;
-    if (this.fall(dt)) say('land');
+    const drop = -this.vel[1]; if (this.fall(dt)) { this.fell = drop; say('land'); }
   }
 
   private fall(dt: number): boolean {

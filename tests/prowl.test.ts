@@ -53,7 +53,7 @@ test('收劍不會讓狼停下來：牠們照樣動手，打中了會逼你拔�
     w.sheath(); expect(w.armed).toBe(false); const from = k.wolves.map((q) => [...q.pos]), hp = a.player.hp; let moved = 0, forced = false;
     for (let n = 0; n < 60 * 12 && !forced; n++) { w.step(1 / 60, null); forced = w.armed; k.wolves.forEach((q, i) => { moved = Math.max(moved, Math.hypot(q.pos[0] - from[i]![0]!, q.pos[2] - from[i]![2]!)); }); }
     expect(moved, id).toBeGreaterThan(0.3); expect(forced, id).toBe(true); expect(a.player.hp, id).toBeLessThan(hp); expect(t.held).toBe(true);
-    w.sheath(); w.draw(); const bot = masher(), hits = a.score.hits; let ev: GameEvent[] = []; for (let n = 0; n < 60 * 8; n++) { a.player.hp = 100; ev = w.step(1 / 60, bot(a, 1 / 60, ev)); } expect(a.score.hits, id).toBeGreaterThan(hits);
+    w.sheath(); w.draw(); const bot = masher(), hits = a.score.hits; let ev: GameEvent[] = []; for (let n = 0; n < 60 * 8; n++) { a.player.hp = 100; const i = bot(a, 1 / 60, ev), p = a.player.pos, q = [...a.wolves].sort((x, y) => Math.hypot(x.pos[0] - p[0], x.pos[2] - p[2]) - Math.hypot(y.pos[0] - p[0], y.pos[2] - p[2]))[0]; ev = w.step(1 / 60, q ? { ...i, pitch: Math.atan2(q.pos[1] - p[1] - 0.7, 1.7) } : i); } expect(a.score.hits, id).toBeGreaterThan(hits);
   }
 }, 60000);
 test('空手跑得掉：離開牠們的地盤就不追了', () => {
@@ -72,3 +72,4 @@ test('退走的狼追得上、砍得到；倒下的不會因為你走開一趟�
   // 存檔讀得回來
   const z = open(), m = z.w.packs.find((q) => q.den.id === 'moss')!; z.w.memory = keep; expect(m.gone).toBe(2); put(z.t, d.x + 60, d.z); z.w.step(1 / 60, null); expect(m.wolves.length).toBe(1); z.t.day = m.mend; m.wolves = []; z.w.step(1 / 60, null); expect(m.wolves.length).toBe(3);
 }, 60000);
+test('從高處摔下來會掉血，但不會因此倒下', () => { const { t, w } = open(); put(t, 300, -44); t.player.harm = 30; w.step(1 / 60, null); expect(w.arena.player.hp).toBe(70); expect(w.said.some((s) => s.type === 'bruise')).toBe(true); w.arena.player.hp = 15; t.player.harm = 36; w.step(1 / 60, null); expect(w.arena.player.hp).toBe(12); });

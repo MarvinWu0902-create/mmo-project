@@ -9,6 +9,7 @@ import { Controls, press, secondFinger } from './controls.ts';
 import { Drill } from './drill.ts';
 import { Fx } from './fx.ts';
 import { Hero } from './hero.ts';
+import { Knees } from './knees.ts';
 import { Hints, type Weight } from './hints.ts';
 import { buildField, buildPost } from './scene.ts';
 import { CRAFT_SAY, DEEDS, DRILL } from '@hengmu/content';
@@ -43,6 +44,10 @@ let poseA: Pose = arena.player.pose, poseB: Pose = poseA;
 let eyeY = EYE;
 /** 劍砍進目標時的遲滯。鏡頭不受影響，只有劍和被打中的狼停一下。 */
 let bite = 0;
+const knees = new Knees();
+/** 同一種聲音不會連著出現兩次。 */
+const lastOf: Record<string, number> = {};
+const vary = (n: string, k: number): string => { let i = 1 + Math.floor(Math.random() * k); if (i === lastOf[n]) i = (i % k) + 1; lastOf[n] = i; return `${n}-${i}`; };
 let slow = 0, pace = 1;
 // 晃動用彈簧：衝擊加在速度上，鏡頭由零開始移動，不會瞬間跳位
 const kick = { x: 0, y: 0, z: 0 }, push = { x: 0, y: 0, z: 0 };
@@ -171,7 +176,7 @@ async function visit(): Promise<void> {
     }
     clearFight();
     if (low()) wolfSmall ??= await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}assets/wolf-lod1.glb`);
-    go('town');
+    go('town'); arena = town.prowl.arena; mode = 'wild';
     promptText = '';
     sound.music('街角').catch(() => {});
     const hi = town.begin();
@@ -345,22 +350,27 @@ const buzz = (ms: number) => { if (input.touch) navigator.vibrate?.(ms); };
 function react(events: GameEvent[]): void {
   const facing = new THREE.Vector3(-Math.sin(input.yaw), 0.1, -Math.cos(input.yaw));
   for (const e of events) switch (e.type) {
-    case 'swing': hear(Math.random() < 0.5 ? 'swing-1' : 'swing-2', 0.55); break;
+    case 'swing': hear(Math.random() < 0.5 ? 'swing-1' : 'swing-2', arena.player.spent ? 0.4 : 0.55, undefined, arena.player.spent ? 0.02 : 0.07); if (Math.random() < 0.34) hear(vary('effort', 3), 0.3); break;
     case 'ready': hear('ready', 0.6, undefined, 0); buzz(12); break;
-    case 'skill': hear(e.skill === 'dawn' ? 'skill-1' : 'skill-2', 0.95, undefined, 0.02); break;
+    case 'skill': hear(e.skill === 'dawn' ? 'skill-1' : 'skill-2', 0.95, undefined, 0.02); hear(vary('effort', 3), 0.55); break;
+    case 'spent': hear('winded', 0.9); break;
+    case 'breath': hear('breath', 0.55); break;
+    case 'jump': hear('jump', 0.6); break;
     case 'dodge': hear('dodge', 0.6); break;
-    case 'land': hear('step-dirt', 0.5); shake(0.02, 0); break;
+    case 'land': touchdown(arena.player.fell); break;
     case 'hit': {
       const big = e.skill || e.broken || e.heavy || e.counter;
-      hear(`hit-${e.stuff}`, big ? 1.1 : 0.85, e.at);
-      fx.spark(e.at!, e.stuff!, facing, big ? 1.9 : 1);
+      hear(e.stuff === 'fur' ? vary('hit-fur', 4) : `hit-${e.stuff}`, e.dull ? 0.45 : big ? 1.1 : 0.85, e.at);
+      // 砍在厚樹皮上：手被震回來，聽得出沒砍進去
+      if (e.dull) hero.jolt(-0.5, 0.4, 1.3, 1.6, 1.2);
+      if (e.lift) { hear('lift', 0.9, e.at); call('挑翻'); fx.ring(e.at!, '#a8f0dc', 0.4, 0.28); }
+      fx.spark(e.at!, e.stuff!, facing, e.dull ? 0.5 : big ? 1.9 : 1);
       if (big || e.head) fx.ring(e.at!, '#ffe0a0', big ? 0.24 : 0.17, 0.18);
       const stick = e.skill || e.heavy || e.counter ? 0.12 : e.broken || e.head ? 0.085 : 0.06;
       bite = Math.max(bite, stick);
       if (e.skill || e.counter) slow = Math.max(slow, 0.12);
       if (e.heavy) hear('hit-shell', 0.55, e.at);
       if (e.counter) call('反擊');
-      shake(big ? 0.02 : 0.006, 0, big ? 0.014 : 0.004);
       buzz(big ? 30 : 14);
       const b = beasts.get(e.id!);
       if (b) { b.flash = 1; b.hold = stick * 1.3; b.knock(e.dir ?? (e.skill === 'gale' ? 'left' : 'down'), input.yaw, big ? 1.7 : 1); seenFoe = { id: e.id!, t: 3 }; if (big || Math.random() < 0.35) hear('wolf-yelp', 0.45, e.at); }
@@ -371,15 +381,15 @@ function react(events: GameEvent[]): void {
       fx.spark(e.at!, 'parry', facing, 1.3);
       fx.ring(e.at!, '#ffe2a0', 0.34, 0.2);
       bite = 0.1; slow = 0.42;
-      shake(0.02, 0.01, 0.03); buzz(40);
+      hero.jolt(-1.3, 1.6, 1.1, -3.2, 2.4); buzz(40);
       call('彈反');
       break;
-    case 'block': hear('block', 0.9, e.at); fx.spark(e.at!, 'metal', facing, 0.7); shake(0.03, 0.012); buzz(25); break;
+    case 'block': hear('block', 0.9, e.at); fx.spark(e.at!, 'metal', facing, 0.7); { const s = pan(e.at); hero.jolt(0.5 - s * 0.9, -1, 2.5, 1.5 + s * 2, 2.2); } buzz(25); break;
     case 'evade': hear('dodge', 0.5); slow = 0.22; fx.ring([now.x, now.y + 0.1, now.z], '#a8f0dc', 1.3, 0.4, true); break;
     case 'hurt': {
-      hear('hurt', 1, e.at);
+      hear('hurt', 1, e.at); hear('oof', 0.6);
       $('hurt').style.opacity = '0.9';
-      shake(-0.05, pan(e.from) * 0.05, pan(e.from) * -0.09); buzz(70);
+      { const s = pan(e.from); hero.jolt(-s * 2.4 || 1, -2, 1.9, -s * 4 || 3, 2.4); } buzz(70);
       const s = arena.wolves.find((w) => w.id === e.id)?.state;
       const key = s === 'leap' || s === 'land' ? 'leap' : 'bite';
       hurtBy[key] = (hurtBy[key] ?? 0) + 1;
@@ -418,16 +428,17 @@ const duel: Duel = {
       arena = town!.prowl.arena; mode = 'wild'; input.release('crouch');
       now.set(...p.pos); prev.copy(now); at.copy(now); eyeY = stage.camera.position.y; poseA = poseB = seen = arena.player.pose = DOWN;
       for (const o of [kick, push]) o.x = o.y = o.z = 0;
-      bite = lag = 0; hero.phase = 0; lastStep = 0; hear('ready', 0.5, undefined, 0);
-    } else { hints.hold = ''; hero.sword.visible = false; glowing = 0; boost(0); zoom = 0; lens(0); hear('swing-2', 0.25, undefined, 0); for (const q of ['arrowL', 'arrowR', 'foe']) $(q).classList.remove('on'); }
+      bite = lag = 0; hero.phase = 0; lastStep = 0; hear('sword-out', 0.9, undefined, 0.02);
+    } else { hints.hold = ''; hero.sword.visible = false; glowing = 0; boost(0); zoom = 0; lens(0); hear('sword-in', 0.8, undefined, 0.02); for (const q of ['arrowL', 'arrowR', 'foe', 'cue']) $(q).classList.remove('on'); }
   },
   step(e) { prev.copy(now); now.set(...arena.player.pos); poseA = poseB; poseB = arena.player.pose; react(e); const q = drill.step(1 / 60, e, arena.player.blocking, town!.prowl.foes); hints.hold = q ? fill(DRILL[q]![input.touch ? 1 : 0], set, input.touch) : ''; },
+  knees, touchdown,
   hear(e) { now.set(...town!.town.player.pos); react(e); },
   sync,
   view(dt, a) { at.lerpVectors(prev, now, a); view(dt, a); return at; },
   update(dt, a) {
     for (const [id, b] of beasts) { if (b.stale) { b.dispose(); beasts.delete(id); } else b.update(dt, a); }
-    fade(dt); fx.update(dt, stage.camera); if (town!.prowl.armed) hud(dt);
+    fade(dt); fx.update(dt, stage.camera); if (town!.prowl.armed || document.body.classList.contains('sore') || Number($('hurt').style.opacity) > 0.01) hud(dt);
   },
   quake(k) { shake(0.05 * k, 0.02 * (Math.random() - 0.5) * k, 0.03 * k); if (k > 0.5) buzz(40); },
   shift() { now.set(...arena.player.pos); prev.copy(now); at.copy(now); eyeY = now.y + EYE; },
@@ -509,7 +520,7 @@ function fade(vt: number): void {
     }
   }
 }
-const OUT = new THREE.Vector3(), DIR = new THREE.Vector3();
+const MUZZLE = new THREE.Vector3(), OUT = new THREE.Vector3(), DIR = new THREE.Vector3();
 
 /** 自動畫質：連續偏慢就降低解析度，讓操作保持順暢。 */
 function tune(dt: number): void {
@@ -539,11 +550,12 @@ function view(dt: number, a: number): void {
   const dead = p.act === 'dead';
   const wantY = at.y + EYE - p.crouched * 0.5 - (dead ? 1.05 : 0);
   // 上下樓梯時平順移動，跳躍時不延遲
-  eyeY += (wantY - eyeY) * (1 - Math.exp(-(p.ground ? (dead ? 3.2 : 15) : 60) * Math.max(dt, 0)));
+  eyeY += (wantY - eyeY) * (1 - Math.exp(-(p.ground ? (dead ? 3.2 : 15) : 60) * Math.max(dt, 0))); const sunk = knees.update(dt);
+  if (p.crouched > 0.5 !== ducked) { ducked = p.crouched > 0.5; hear('crouch', 0.5); }
   const s = (set.shake / 100) * (calm ? 0.25 : 1);
   const speed = Math.hypot(p.vel[0], p.vel[2]), move = p.ground ? Math.min(1, speed / 4.3) : 0;
   const w = hero.phase * Math.PI * 2;
-  eye.set(at.x, eyeY + Math.abs(Math.cos(w)) * 0.022 * move * s, at.z);
+  eye.set(at.x, eyeY - sunk + Math.abs(Math.cos(w)) * 0.022 * move * s, at.z);
   const h = Math.min(dt, 1 / 30);
   for (const q of ['x', 'y', 'z'] as const) {
     push[q] += (-kick[q] * 420 - push[q] * 30) * h;
@@ -560,7 +572,7 @@ function view(dt: number, a: number): void {
   const active = p.stance === 'active' || (p.stance === 'recover' && p.t - p.move!.windup - p.move!.active < 0.03);
   const color = p.skill === 'dawn' ? '#ffb03a' : p.skill === 'gale' ? '#5fe0cc' : '#fff0d0';
   fx.sweep(clockNow += dt, active ? hero.blade() : null, color, p.skill ? 1.5 : 0.6);
-  const charged = p.charging ? Math.min(1, p.charged / CHARGE) : p.act === 'skill' && p.stance !== 'recover' ? 1 : p.counter > 0 ? 0.75 : 0;
+  const charged = p.charging ? Math.min(1, p.charged / CHARGE) : p.act === 'skill' && p.stance !== 'recover' ? 1 : p.lit > 0 ? 1 : p.counter > 0 ? 0.75 : 0;
   glowing += (charged - glowing) * (1 - Math.exp(-18 * dt));
   boost(glowing * 1.1);
   const wide = p.act === 'dodge' ? 5 : speed > 5.4 ? 4 : 0;
@@ -574,7 +586,14 @@ function view(dt: number, a: number): void {
   }
   if (p.hp > 0 && p.hp < 30 && phase === 'play') { heart -= dt; if (heart <= 0) { heart = 0.95; hear('heart', 0.8, undefined, 0); } }
 }
-let clockNow = 0, glowing = 0, zoom = 0, lag = 0;
+/** 腳碰到地的那一下：聲音、草屑與膝蓋，輕重依速度。 */
+function touchdown(speed: number): void {
+  if (speed < 2) return; eyeY = place === 'town' ? eyeY : now.y + EYE; knees.drop(speed); const hard = speed > 15, soil = place === 'town' && town!.town.outside ? soilAt(now.x, now.y, now.z) : place === 'town' ? 'stone' : 'dirt';
+  hear('land-soft', Math.min(0.9, 0.25 + speed * 0.05)); hear(`step-${soil}-1`, Math.min(0.8, 0.2 + speed * 0.05)); if (hard) hear('land-hard', Math.min(1.1, 0.5 + speed * 0.02), undefined, 0.02);
+  if (soil !== 'water' && speed > 4) fx.dust([now.x, now.y, now.z], soil === 'grass' ? '#f0e2a0' : '#dcb98c', hard ? 40 : 9, hard ? 3.2 : 1.5);
+  if (hero.sword.visible) hero.jolt(0, -speed * 0.2, 0.2, 0, -0.4);
+}
+let clockNow = 0, glowing = 0, zoom = 0, lag = 0, ducked = false;
 
 function teach(e: GameEvent[]): void {
   if (mode === 'practice') {
@@ -643,6 +662,14 @@ function hud(dt: number): void {
   let l = false, r = false;
   const edge = Math.atan(Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2)) * stage.camera.aspect) * 0.95;
   for (const w of arena.wolves) if (w.alive && (w.state === 'crouch' || w.state === 'bite' || w.state === 'leap')) { const d = turnTo(w.pos); if (d > edge) l = true; else if (d < -edge) r = true; }
+  // 臉在畫面外、太低、或被手機按鍵蓋住時，準星旁邊的弧線指向牠，收緊變紅就是要咬下來了
+  const cue = $('cue'), hot = arena.wolves.find((w) => w.alive && (w.state === 'crouch' || (w.state === 'bite' && w.t < w.tell))); let on = false;
+  if (hot && town?.prowl.armed !== false) {
+    const q = MUZZLE.set(...hot.body().head).project(stage.camera), x = q.z > 1 ? -q.x : q.x, y = q.z > 1 ? -1 : q.y, W = innerWidth, H = innerHeight, sx = (x + 1) * W / 2, sy = (1 - y) * H / 2, k = Math.min(1, hot.t / hot.tell);
+    on = q.z > 1 || Math.abs(x) > 0.9 || sy > H * 0.8 || (input.touch && sy > H - 172 && (set.left ? sx < 262 : sx > W - 262));
+    if (on) { cue.style.rotate = `${Math.atan2(sx - W / 2, H / 2 - sy)}rad`; cue.style.scale = String(1.5 - 0.5 * k); cue.classList.toggle('hot', hot.tell - hot.t < 0.16); }
+  }
+  cue.classList.toggle('on', on);
   $('arrowL').classList.toggle('on', l); $('arrowR').classList.toggle('on', r);
 }
 /** 轉向目標需要的角度，正值在左邊。 */
@@ -652,6 +679,8 @@ function turnTo(q: readonly number[]): number {
 }
 
 // ---- 載入 ----
+/** 身體、劍與命中的新聲音；出手時才載會慢半拍。 */
+const FEEL = ['sword-out', 'sword-in', 'jump', 'crouch', 'land-soft', 'land-hard', 'effort-1', 'effort-2', 'effort-3', 'oof', 'winded', 'breath', 'hit-fur-1', 'hit-fur-2', 'hit-fur-3', 'hit-fur-4', 'lift', 'swoop'];
 async function start(): Promise<void> {
   input.bindTouch($('touch')); letters();
   sound.volume = set.volume / 100;
@@ -670,7 +699,7 @@ async function start(): Promise<void> {
   document.body.dataset.ready = '1';
   // 第一次點擊後再載入聲音
   addEventListener('pointerdown', () => {
-    sound.warm(['swing-1', 'swing-2', 'hit-fur', 'hit-wood', 'hit-shell', 'hit-stone', 'hit-metal', 'parry', 'block', 'hurt', 'ready', 'skill-1', 'skill-2', 'dodge', 'wolf-warn', 'wolf-bite', 'wolf-leap', 'wolf-yelp', 'shatter', 'growl', 'heart', 'bell', 'fall', 'step-grass-1', 'step-dirt-1', 'step-stone-1', 'step-dirt']).catch((e) => console.error(e));
+    sound.warm(['swing-1', 'swing-2', ...FEEL, 'hit-wood', 'hit-shell', 'hit-stone', 'hit-metal', 'parry', 'block', 'hurt', 'ready', 'skill-1', 'skill-2', 'dodge', 'wolf-warn', 'wolf-bite', 'wolf-leap', 'wolf-yelp', 'shatter', 'growl', 'heart', 'bell', 'fall', 'step-grass-1', 'step-dirt-1', 'step-stone-1', 'step-dirt']).catch((e) => console.error(e));
   }, { once: true });
 }
 stage.renderer.setAnimationLoop(frame);

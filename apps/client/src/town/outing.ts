@@ -127,7 +127,6 @@ export class Outing {
       case 'bounce': s('push', 0.9, 1.6); s('lid', 0.5, 0.6); this.h.mark('bounce'); if (!this.told.has('high')) { this.teach('high'); this.how('air', 3); } break;
       case 'puff': s('flap', 1.2, 0.5); s('sweep', 0.9, 0.7); break;
       case 'gust': s('sweep', 0.5, 0.45); this.how('gust'); this.h.mark('gust'); break;
-      case 'thud': s('hit-wood', 0.8, 0.7); break;
       case 'splash': s('splash', 0.9); break;
       case 'tired': s('dodge', 0.4, 0.6); if (this.h.town.player.mode === 'climb') this.how('tired', 3); break;
     }
@@ -185,7 +184,7 @@ export class Outing {
     }
   }
   /** 站在高處的邊緣：往外走幾步，底下就深得可以飛。 */
-  private ledge(at: THREE.Vector3): boolean { for (let i = 0; i < 8; i++) { const a = i * 0.785; if (at.y - stand(at.x + Math.sin(a) * 7, at.z + Math.cos(a) * 7, at.y) > 9) return true; } return false; }
+  private ledge(at: THREE.Vector3): boolean { for (let i = 0; i < 8; i++) for (const [r, deep] of [[7, 9], [13, 14]] as const) if (at.y - stand(at.x + Math.sin(i * 0.785) * r, at.z + Math.cos(i * 0.785) * r, at.y) > deep) return true; return false; }
   placeAt(x: number, z: number, y: number): string | null { return PLACES.find((q) => this.places.has(q.id) && Math.hypot(q.x - x, q.z - z) < q.r && y >= (q.y ?? -99))?.name ?? null; }
 
   // ---- 居民說的路 ----
