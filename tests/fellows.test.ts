@@ -41,7 +41,7 @@ test('同行：跟著你的腳印走，不穿牆；叫他等就停，爬牆之�
   c.leave('n33'); c.leave('n193'); expect(a.cast).toBeNull(); for (let k = 0; k < 200; k++) a.step(0.2); expect(a.path.length + (a.act === 'walk' ? 0 : 1)).toBeGreaterThan(0);
 });
 test('布告欄：同一天固定，隔天換幾張，別人接走的會消失，永遠留著幾張', () => {
-  const ids = Array.from({ length: 50 }, (_, i) => `quest:x.${i}`); let changed = 0, all = new Set<string>();
+  const ids = Array.from({ length: 50 }, (_, i) => `quest:x.${i}`); let changed = 0; const all = new Set<string>();
   for (let d = 1; d < 40; d++) {
     const a = posted(ids, d, 7), b = posted(ids, d, 17), c = posted(ids, d + 1, 7); expect(posted([...ids], d, 7)).toEqual(a); expect(a.length, `第 ${d} 天`).toBeGreaterThanOrEqual(4); expect(a.length).toBeLessThanOrEqual(12); expect(b.length).toBeGreaterThanOrEqual(3);
     const gone = torn(ids, d).map((q) => q.id); expect(a.filter((q) => !b.includes(q)).sort()).toEqual([...gone].sort()); for (const id of a) all.add(id);
