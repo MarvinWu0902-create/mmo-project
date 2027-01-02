@@ -1,7 +1,8 @@
 import { OLD_SAY, OLD_TALK, WARDEN_TALK, SPIRE_SAY, SPIRE_TALK, CRAFT_SAY, DEEP_SAY, GOODS, GRAIN_HINT, GRAIN_SAY, HOW, RUMORS, SONG_SAY, type Rumor } from '@hengmu/content';
-import { at3, BELLS3, ERA, inOld, MOMENTS, type Warden, DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, biome, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
+import { at3, BELLS3, ERA, inOld, MOMENTS, type Warden, DOOR, inSpire, POSTS, SPIRE, TIERS, type Stir, awake, type Circle, CIRCLES, pitchOf, Songs, STYLES, tallOf, type Craft, Crafts, CRAFTS, floorAt, isDeep, OLD_LAMPS, PITH_GATE, SKULL, beyond, breathOf, draft, GATES, GRAINS, MAP_CELL, MAP_N, PER_BREATH, PLACES, reveal, RING, ROOTS, SIZE, stand, TRAILS, WATER, wild, type Grain, type Town, type TownEvent, type V3 } from '@hengmu/core';
 import * as THREE from 'three';
 import type { Grasp } from '../game/hero.ts';
+import { atlas, paper, type Label } from './atlas.ts';
 import { shape } from './gear.ts';
 import { mix, type V } from './masonry.ts';
 import { tint } from './wildview.ts';
@@ -14,7 +15,7 @@ export interface Host {
   arrive(x: number, z: number): void;
   /** 劍的熟練階數；拔劍鍵的名字。 */
   blade(rank: number): void; key(): string;
-  note(t: string): void; call(t: string): void; page(title: string, text: string[]): void; lens(extra: number): void; mark(deed: string): void;
+  /** weight 為 0 回答動作、1 一般、2 教學、3 急。 */ note(t: string, weight?: 0 | 1 | 2 | 3, key?: string): void; /** 把 {jump} 這類記號換成按鍵的名字。 */ fill(t: string): string; call(t: string): void; page(title: string, text: string[]): void; lens(extra: number): void; mark(deed: string): void;
   hear(n: string, g: number, p: THREE.Vector3, rate?: number): void; tap(p: THREE.Vector3, time: number, run: () => void): void;
   /** 立石的聲音；讓第 i 顆亮起來，-1 為整圈依序唱一次。 */
   chime(voice: string, pitch: number, g: number, p: THREE.Vector3): void; rune(c: Circle, i: number): void;
@@ -109,7 +110,10 @@ export class Outing {
   }
   private fit(): void { const p = this.h.town.player; p.grip = this.crafts.of('climb'); p.feather = this.crafts.of('glide'); this.h.blade(this.crafts.of('sword')); }
   save(): void { let s = ''; for (let i = 0; i < this.seen.length; i += 4) s += (this.seen[i]! | (this.seen[i + 1]! << 1) | (this.seen[i + 2]! << 2) | (this.seen[i + 3]! << 3)).toString(16); try { localStorage.setItem(KEY, JSON.stringify({ old: { heard: [...this.h.town.yesterday.heard], mended: [...this.h.town.yesterday.mended], truth: this.h.town.yesterday.truth }, warden: this.h.warden.state === 'calm', spire: [...this.h.town.spire.woken], songs: [...this.songs.done], crafts: this.crafts.sum, lit: [...this.lit], gate: this.gate, grains: [...this.grains], places: [...this.places], notes: this.notes, told: [...this.told], seen: s } satisfies Save)); } catch { /* 無法儲存時只保留到離開 */ } }
-  private how(k: string): void { if (this.told.has(k)) return; this.told.add(k); this.h.note(HOW[k]![this.h.input.touch ? 1 : 0]); this.save(); }
+  private how(k: string, weight: 2 | 3 = 2): void { if (this.told.has(k)) return; this.told.add(k); this.h.note(this.h.fill(HOW[k]![this.h.input.touch ? 1 : 0]), weight, k); this.save(); }
+  /** 劍的四步也記在同一本裡，教過就不再教。 */
+  taught(k: string): boolean { return this.told.has(k); }
+  teach(k: string): void { if (this.told.has(k)) return; this.told.add(k); this.save(); }
 
   // ---- 移動的手感 ----
   react(e: TownEvent, at: THREE.Vector3): void {
@@ -117,14 +121,15 @@ export class Outing {
     switch (e.type) {
       case 'climb': s('step-wood-1', 0.5, 0.8); this.how('climb'); this.h.mark('climb'); break;
       case 'leap': s('swing-1', 0.3, 0.7); s('step-wood-1', 0.5, 1.1); break;
-      case 'glide': s('flap', 1, 0.55); this.how('glide'); this.h.mark('glide'); break;
+      case 'weary': s('flap', 0.7, 0.4); this.h.mark('glide'); this.teach('high'); this.how('weary', 3); break;
+      case 'glide': s('flap', 1, 0.55); this.teach('high'); this.how('glide', 3); this.h.mark('glide'); break;
       case 'fold': s('flap', 0.6, 0.8); break;
-      case 'bounce': s('push', 0.9, 1.6); s('lid', 0.5, 0.6); this.h.mark('bounce'); this.how('high'); break;
+      case 'bounce': s('push', 0.9, 1.6); s('lid', 0.5, 0.6); this.h.mark('bounce'); if (!this.told.has('high')) { this.teach('high'); this.how('air', 3); } break;
       case 'puff': s('flap', 1.2, 0.5); s('sweep', 0.9, 0.7); break;
       case 'gust': s('sweep', 0.5, 0.45); this.how('gust'); this.h.mark('gust'); break;
       case 'thud': s('hit-wood', 0.8, 0.7); break;
       case 'splash': s('splash', 0.9); break;
-      case 'tired': s('dodge', 0.4, 0.6); break;
+      case 'tired': s('dodge', 0.4, 0.6); if (this.h.town.player.mode === 'climb') this.how('tired', 3); break;
     }
   }
   /** 每一格：視角、雙手、葉翼、體力環。 */
@@ -146,7 +151,7 @@ export class Outing {
     // 快的時候視野變寬
     const want = flying ? 5 + Math.min(16, Math.hypot(...p.vel) * 0.8) : p.ground && Math.hypot(p.vel[0], p.vel[2]) > 5 ? 3 : 0; this.fov += (want - this.fov) * (1 - Math.exp(-3 * dt)); if (Math.abs(this.fov - this.look) > 0.4) { this.look = this.fov; this.h.lens(this.fov); }
     // 體力環
-    const full = p.stamina >= 0.999 && p.mode === 'walk'; this.ring.hidden = full; if (!full) { this.ring.style.setProperty('--v', `${Math.round(p.stamina * 360)}deg`); this.ring.classList.toggle('low', p.tired || p.stamina < 0.22); }
+    const full = p.stamina >= 0.999 && p.mode === 'walk'; this.ring.hidden = full; if (!full) { this.ring.style.setProperty('--v', `${Math.round(p.stamina * 360)}deg`); this.ring.classList.toggle('low', p.tired || p.stamina < 0.22); this.ring.classList.toggle('empty', p.stamina < 0.02); }
     if (this.h.town.riding) { this.h.mark('ride'); this.how('ride'); }
     this.hone(dt, at); this.scout(at); this.show(dt, eye);
   }
@@ -156,10 +161,11 @@ export class Outing {
     const p = this.h.town.player, d = at.distanceTo(this.from); this.from.copy(at);
     if (d < 3 && p.mode !== 'walk') { this.miles += d; if (this.miles > 4) { this.train(p.mode === 'climb' ? 'climb' : 'glide', this.miles); this.miles = 0; } }
     this.rest = Math.max(0, this.rest - dt); const r = this.crafts.of('listen');
-    if (!r || !this.h.town.outside || this.h.town.held || p.mode !== 'walk' || p.crouched < 0.9 || Math.hypot(p.vel[0], p.vel[2]) > 0.25 || this.rest > 0) { this.hush = 0; return; }
+    if (p.crouched > 0.9 && this.h.town.outside && !this.h.town.held && p.mode === 'walk') this.how('listen');
+    if (!this.h.town.outside || this.h.town.held || p.mode !== 'walk' || p.crouched < 0.9 || Math.hypot(p.vel[0], p.vel[2]) > 0.25 || this.rest > 0) { this.hush = 0; return; }
     this.hush += dt; if (this.hush < 1.6) return;
     this.hush = 0; this.rest = 9; this.h.hear('note-glass', 0.5, at, 0.5);
-    const n = this.answer(at, [0, 45, 90, 130][r]!);
+    const n = this.answer(at, [26, 45, 90, 130][r]!);
     if (r >= 3) { const q = PLACES.filter((o) => !this.places.has(o.id) && isDeep(o.x) === isDeep(at.x)).sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0]; if (q) { const a = Math.atan2(q.x - at.x, q.z - at.z); setTimeout(() => { this.h.hear('note-flute', 1.6, v(at.x + Math.sin(a) * 9, at.y + 2, at.z + Math.cos(a) * 9), 1); this.h.note(n ? '有東西回應了。更遠的地方，風從還沒去過的那一邊吹來。' : `附近很安靜。風從${['南', '東南', '東', '東北', '北', '西北', '西', '西南'][((Math.round((a * 4) / Math.PI) % 8) + 8) % 8]}邊吹來，那裡你還沒去過。`); }, 1500); return; } }
     this.h.note(n ? '有東西回應了。' : '附近很安靜。');
   }
@@ -172,11 +178,14 @@ export class Outing {
     if (++this.frame % 20) return; if (inSpire(at.x)) this.h.mark('spire');
     const out = beyond(at.x, at.z);
     if (out > 2 || at.y > 14) { if (reveal(this.seen, at.x, at.y, at.z) && this.frame % 120 === 0) this.save(); if (out > 3) this.how('gate'); }
+    if (out > 3 && !this.told.has('high') && this.h.town.player.ground && this.ledge(at)) this.how('high');
     if (out > 0) for (const q of PLACES) if (!this.places.has(q.id) && Math.hypot(q.x - at.x, q.z - at.z) < q.r && at.y >= (q.y ?? -99)) {
       this.places.add(q.id); this.h.call(q.name); this.h.arrive(q.x, q.z); this.h.mark('place'); this.train('listen', 1);
       const r = RUMORS.find((z) => z.place === q.id)!; if (!this.notes.includes(q.id)) this.notes.push(q.id); setTimeout(() => this.h.note(r.found), 2400); this.save(); break;
     }
   }
+  /** 站在高處的邊緣：往外走幾步，底下就深得可以飛。 */
+  private ledge(at: THREE.Vector3): boolean { for (let i = 0; i < 8; i++) { const a = i * 0.785; if (at.y - stand(at.x + Math.sin(a) * 7, at.z + Math.cos(a) * 7, at.y) > 9) return true; } return false; }
   placeAt(x: number, z: number, y: number): string | null { return PLACES.find((q) => this.places.has(q.id) && Math.hypot(q.x - x, q.z - z) < q.r && y >= (q.y ?? -99))?.name ?? null; }
 
   // ---- 居民說的路 ----
@@ -217,7 +226,7 @@ export class Outing {
   }
   private find(g: Grain, at: THREE.Vector3): void {
     if (this.grains.has(g.id)) return;
-    this.grains.add(g.id); const n = this.grains.size; this.lungs(); this.h.town.player.stamina = 1;
+    this.grains.add(g.id); const n = this.grains.size; this.lungs(); { const p = this.h.town.player; p.stamina = 1; p.tired = p.worn = false; }
     const o = shape((m) => { m.lathe([[0.001, 0], [0.1, 0.03], [0.13, 0.12], [0.1, 0.22], [0.001, 0.26]], (i) => mix('#e8c890', '#c89858', i * 0.15), 9); m.lathe([[0.15, 0.2], [0.11, 0.27], [0.001, 0.31]], '#8a5a3a', 9); for (const s of [-1, 1]) { m.at(s * 0.045, 0.14, 0.118, () => m.lathe([[0.001, -0.016], [0.014, 0], [0.001, 0.016]], '#3a2230', 6)); m.tube([[s * 0.1, 0.1, 0], [s * 0.17, 0.14, 0.03]], 0.012, '#8a5a3a', 4); m.tube([[s * 0.04, 0.02, 0], [s * 0.05, -0.05, 0.02]], 0.014, '#8a5a3a', 4); } for (const [a, l] of [[0.4, 0.2], [2.6, 0.15]] as const) { const q: V[] = [[0, 0.3, 0], [Math.cos(a) * l * 0.5 - 0.04, 0.38, Math.sin(a) * l * 0.5], [Math.cos(a) * l, 0.38, Math.sin(a) * l], [Math.cos(a) * l * 0.5 + 0.04, 0.36, Math.sin(a) * l * 0.5]]; m.face(q, '#a8c85a'); m.face([...q].reverse(), '#8aa84a'); } }, n);
     o.position.copy(at); this.h.root.add(o); this.sprite = { o, t: 0, at: at.clone(), say: GRAIN_SAY[n % GRAIN_SAY.length]! };
     this.h.hear('say-3', 0.8, at, 1.9); this.h.hear('bell', 0.35, at, 2); this.h.mark('grain'); this.train('listen', 1);
@@ -264,26 +273,27 @@ export class Outing {
     const lines = this.notes.map((id) => { const r = RUMORS.find((q) => q.place === id)!, p = PLACES.find((q) => q.id === id)!; return this.places.has(id) ? `【${p.name}】${r.found}` : `・${r.note}`; });
     return [`根粒 ${this.grains.size}　走到過 ${this.places.size} 個有名字的地方`, ...(lines.length ? lines : ['還是空白的。多跟城裡的人聊幾次，他們會講起城外。'])];
   }
-  /** 只畫出走過與看過的地方。 */
-  chart(now: THREE.Vector3, yaw: number): HTMLCanvasElement {
-    const c = document.createElement('canvas'), W = MAP_N * MAP_CELL, s = 1, x0 = RING.x - W / 2, z0 = RING.z - W / 2; c.width = c.height = W * s; c.className = 'map';
-    const x = c.getContext('2d')!, X = (a: number) => (a - x0) * s, Z = (b: number) => (b - z0) * s, q = 5, col = new THREE.Color();
-    x.fillStyle = '#e6d6ae'; x.fillRect(0, 0, c.width, c.height);
+  /** 只畫出走過與看過的地方；其餘留著空白的紙。 */
+  chart(now: THREE.Vector3, yaw: number, text: number): HTMLElement {
+    const sheet = () => { const c = document.createElement('canvas'); c.width = c.height = W; return [c, c.getContext('2d')!] as const; }, W = MAP_N * MAP_CELL, x0 = RING.x - W / 2, z0 = RING.z - W / 2, [c, x] = sheet(), [d, y] = sheet(), [m, k] = sheet();
+    const X = (a: number) => a - x0, Z = (b: number) => b - z0, q = 5, col = new THREE.Color(), cell = (i: number, j: number) => i >= 0 && j >= 0 && i < MAP_N && j < MAP_N && this.seen[j * MAP_N + i] === 1, by = (a: number, b: number) => { const i = Math.floor((a - x0) / MAP_CELL), j = Math.floor((b - z0) / MAP_CELL); return [i, j] as const; };
+    paper(x, W); x.strokeStyle = '#8d6a3c'; x.globalAlpha = 0.45; x.lineWidth = 3; x.setLineDash([4, 12]); x.beginPath(); x.arc(X(RING.x), Z(RING.z), RING.r - 22, 0, 7); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+    // 看過的地方，邊緣像墨水暈開
     for (let i = 0; i < W; i += q) for (let j = 0; j < W; j += q) {
-      const a = x0 + i + q / 2, b = z0 + j + q / 2; if (!this.seen[Math.floor(j / MAP_CELL) * MAP_N + Math.floor(i / MAP_CELL)] || beyond(a, b) === 0) continue;
-      const h = wild(a, b), e = wild(a + 4, b + 4); tint(a, b, h, Math.abs(h - e) / 5, col); if (h < WATER) col.set('#6fa9a6'); const k = THREE.MathUtils.clamp(1 + (h - e) * 0.06, 0.66, 1.3); col.multiplyScalar(k).lerp(new THREE.Color('#f2e5c0'), 0.24); x.fillStyle = `#${col.getHexString()}`; x.fillRect(i * s, j * s, q * s + 1, q * s + 1);
+      const a = x0 + i + q / 2, b = z0 + j + q / 2, [u, w] = by(a, b); let near = false; for (let n = -1; n < 2 && !near; n++) for (let o = -1; o < 2 && !near; o++) near = cell(u + n, w + o); if (!near || beyond(a, b) === 0) continue;
+      const h = wild(a, b), e = wild(a + 4, b + 4); tint(a, b, h, Math.abs(h - e) / 5, col); if (h < WATER) col.set('#6fa9a6'); const g = THREE.MathUtils.clamp(1 + (h - e) * 0.06, 0.66, 1.3); col.multiplyScalar(g).lerp(new THREE.Color('#f2e5c0'), 0.24); y.fillStyle = `#${col.getHexString()}`; y.fillRect(i, j, q + 1, q + 1);
     }
-    const known = (a: number, b: number) => this.seen[Math.floor((b - z0) / MAP_CELL) * MAP_N + Math.floor((a - x0) / MAP_CELL)] === 1;
-    x.lineCap = x.lineJoin = 'round';
-    for (const t of TRAILS) for (let i = 0; i + 1 < t.length; i++) { const [a, b] = t[i]!, [d, e] = t[i + 1]!; if (!known((a + d) / 2, (b + e) / 2)) continue; x.strokeStyle = '#c9a468'; x.lineWidth = 4; x.setLineDash([9, 8]); x.beginPath(); x.moveTo(X(a), Z(b)); x.lineTo(X(d), Z(e)); x.stroke(); }
-    x.setLineDash([]);
-    for (const r of ROOTS) for (let i = 0; i + 1 < r.pts.length; i++) { const a = r.pts[i]!, b = r.pts[i + 1]!; if (!known(a[0], a[2])) continue; x.strokeStyle = '#7a5240'; x.lineWidth = r.r0 * 2; x.beginPath(); x.moveTo(X(a[0]), Z(a[2])); x.lineTo(X(b[0]), Z(b[2])); x.stroke(); }
+    const known = (a: number, b: number) => cell(...by(a, b)); y.lineCap = y.lineJoin = 'round';
+    for (const t of TRAILS) for (let i = 0; i + 1 < t.length; i++) { const [a, b] = t[i]!, [e, f] = t[i + 1]!; if (!known((a + e) / 2, (b + f) / 2)) continue; y.strokeStyle = '#c9a468'; y.lineWidth = 4; y.setLineDash([9, 8]); y.beginPath(); y.moveTo(X(a), Z(b)); y.lineTo(X(e), Z(f)); y.stroke(); }
+    y.setLineDash([]);
+    for (const r of ROOTS) for (let i = 0; i + 1 < r.pts.length; i++) { const a = r.pts[i]!, b = r.pts[i + 1]!; if (!known(a[0], a[2])) continue; y.strokeStyle = '#7a5240'; y.lineWidth = r.r0 * 2; y.beginPath(); y.moveTo(X(a[0]), Z(a[2])); y.lineTo(X(b[0]), Z(b[2])); y.stroke(); }
+    { const s = document.createElement('canvas'); s.width = s.height = MAP_N; const p = s.getContext('2d')!; p.fillStyle = '#000'; for (let i = 0; i < MAP_N; i++) for (let j = 0; j < MAP_N; j++) if (cell(i, j)) p.fillRect(i, j, 1, 1); k.imageSmoothingEnabled = true; k.imageSmoothingQuality = 'high'; k.drawImage(s, 0, 0, W, W); }
+    y.globalCompositeOperation = 'destination-in'; y.drawImage(m, 0, 0); x.drawImage(d, 0, 0);
     x.fillStyle = '#d9c394'; x.strokeStyle = '#5a4438'; x.lineWidth = 5; x.beginPath(); x.rect(X(SIZE.x0), Z(SIZE.z0), SIZE.x1 - SIZE.x0, SIZE.z1 - SIZE.z0); x.fill(); x.stroke();
     for (const g of GATES) { x.fillStyle = '#f2e5c0'; x.beginPath(); x.arc(X(g.x), Z(g.z), 7, 0, 7); x.fill(); }
-    x.textAlign = 'center'; x.lineJoin = 'round'; const label = (t: string, a: number, b: number, n: number) => { x.font = `700 ${n}px "Noto Sans TC", "PingFang TC", sans-serif`; x.lineWidth = n / 4; x.strokeStyle = '#fdf4df'; x.fillStyle = '#3a2230'; x.strokeText(t, X(a), Z(b)); x.fillText(t, X(a), Z(b)); };
-    label('根前城', 102, 14, 34); for (const g of GATES) label(g.name, g.x + g.out[0] * 30, g.z + g.out[1] * 20 + 8, 20);
-    for (const p of PLACES) if (this.places.has(p.id)) { x.fillStyle = '#c9572c'; x.beginPath(); x.arc(X(p.x), Z(p.z), 6, 0, 7); x.fill(); label(p.name, p.x, p.z - 12, 23); }
-    x.save(); x.translate(X(now.x), Z(now.z)); x.rotate(-yaw); x.scale(0.95, 0.95); x.fillStyle = '#1f7f79'; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -24); x.lineTo(15, 16); x.lineTo(0, 7); x.lineTo(-15, 16); x.closePath(); x.stroke(); x.fill(); x.restore();
-    void biome; void stand; return c;
+    const labels: Label[] = [{ text: '根前城', x: (SIZE.x0 + SIZE.x1) / 2, z: (SIZE.z0 + SIZE.z1) / 2, size: 15, rank: 1 }, ...GATES.map((g): Label => ({ text: g.name, x: g.x + g.out[0] * 16, z: g.z + g.out[1] * 16, size: 12.5, rank: 0 })), ...PLACES.filter((p) => this.places.has(p.id) && !isDeep(p.x)).map((p): Label => ({ text: p.name, x: p.x, z: p.z, size: 12.5, rank: 2, dot: '#c9572c' }))];
+    // 空白的地方寫上字，才知道是紙，不是沒畫出來
+    for (const [a, b] of [[310, 110], [330, -210], [70, 300], [-190, 200], [-170, -130], [110, -370], [400, -40], [-70, 110], [230, 290], [-60, -290]] as const) { const [i, j] = by(a, b); let blank = true; for (let n = -3; n < 4 && blank; n++) for (let o = -2; o < 3 && blank; o++) blank = !cell(i + n, j + o); if (blank) labels.push({ text: '還沒走過', x: a, z: b, size: 12, rank: 4, color: '#a08358' }); }
+    return atlas({ base: c, x0, z0, w: W, labels, me: { x: now.x, z: now.z, yaw }, text });
   }
 }

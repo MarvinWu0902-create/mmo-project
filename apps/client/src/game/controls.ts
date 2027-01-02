@@ -20,7 +20,7 @@ export class Controls {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly set: Settings) {
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
-      if (Object.values(this.set.keys).includes(e.code)) e.preventDefault();
+      if (Object.values(this.set.keys).includes(e.code) || e.code in ARROWS) e.preventDefault();
       if (!e.repeat) this.press(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
@@ -68,7 +68,10 @@ export class Controls {
     if (this.leaving) { this.leaving = false; if (this.want && !this.asking) this.ask(); return; }
     if (this.want && !this.asking) { this.want = false; this.onLost(); }
   }
-  clear(): void { this.down.clear(); this.pulse.clear(); this.held.clear(); for (const b of document.querySelectorAll('[data-toggle]')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
+  clear(): void { for (const f of drags) f(); this.down.clear(); this.pulse.clear(); this.held.clear(); for (const b of document.querySelectorAll('[data-toggle]')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } this.stick.x = this.stick.z = 0; this.attack = null; this.dragging = false; }
+
+  /** 手機的蹲是切換的；爬牆或滑翔時點它只算一下，不會一直蹲著。 */
+  rise(): void { if (!this.held.delete('crouch')) return; for (const b of document.querySelectorAll('[data-toggle=crouch]')) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } }
 
   private press(code: string): void { this.down.add(code); this.pulse.add(code); }
 
@@ -123,7 +126,7 @@ export class Controls {
   }
 
   read(): Input {
-    const on = (a: Action) => this.down.has(this.set.keys[a]) || this.held.has(a);
+    const taken = Object.values(this.set.keys), on = (a: Action) => this.down.has(this.set.keys[a]) || this.held.has(a) || Object.entries(ARROWS).some(([k, q]) => q === a && this.down.has(k) && !taken.includes(k));
     const tap = (a: Action) => this.pulse.has(this.set.keys[a]);
     if (!this.enabled) return { ...IDLE, yaw: this.yaw, pitch: this.pitch };
     const s = this.stick, strong = Math.hypot(s.x, s.z) > 0.93 && s.z > 0.75;
@@ -155,6 +158,27 @@ function direction(x: number, y: number, min: number): Dir | null {
   return Math.abs(x) > Math.abs(y) * 0.9 ? (x < 0 ? 'left' : 'right') : y > 0 ? 'down' : 'up';
 }
 
+/** 方向鍵也能走路，除非玩家把它改成別的用途。 */
+const ARROWS: Record<string, Action> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
+
+/** 手指一碰就有反應的按鈕。用 click 的話，另一隻手按著搖桿時瀏覽器不會送出；滑鼠、鍵盤與輔助工具仍然走 click。 */
+export function press(el: HTMLElement, go: () => void): void {
+  let last = -1e9;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; last = performance.now(); go(); });
+  // 不讓瀏覽器再補一次 click，否則會點到剛打開的面板
+  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  el.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - last < 700) return; go(); });
+}
+/** 選單與面板裡的按鈕：第二根手指的點按，瀏覽器不會送出 click，這裡補上。 */
+export function secondFinger(): void {
+  const from = new Map<number, HTMLElement>();
+  addEventListener('pointerdown', (e) => { const b = (e.target as HTMLElement).closest?.<HTMLElement>('#menu button, #page button'); if (!e.isPrimary && e.pointerType !== 'mouse' && b) from.set(e.pointerId, b); }, true);
+  addEventListener('pointercancel', (e) => from.delete(e.pointerId), true);
+  addEventListener('pointerup', (e) => { const b = from.get(e.pointerId); from.delete(e.pointerId); if (b && document.elementFromPoint(e.clientX, e.clientY)?.closest('button') === b) b.click(); }, true);
+}
+
+/** 面板打開或暫停時，把按住的東西全部放開。 */
+const drags: (() => void)[] = [];
 function drag(el: HTMLElement, move: (dx: number, dy: number) => void, end: () => void, start?: () => void): void {
   let id = -1, x0 = 0, y0 = 0;
   el.addEventListener('pointerdown', (e) => {
@@ -167,6 +191,7 @@ function drag(el: HTMLElement, move: (dx: number, dy: number) => void, end: () =
   });
   el.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e.clientX - x0, e.clientY - y0); });
   const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; el.classList.remove('on'); end(); };
+  drags.push(() => { if (id < 0) return; id = -1; el.classList.remove('on'); end(); });
   el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
 }
