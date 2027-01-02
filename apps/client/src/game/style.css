@@ -83,7 +83,7 @@ body::after { content: ''; position: fixed; inset: 0; background: #1c1018; opaci
 .town #dot { opacity: .6; } .town #tip { top: auto; bottom: 88px; } .town #tally { top: max(12px, env(safe-area-inset-top)); right: 196px; }
 .town:has(#say:not([hidden])) #tip { opacity: 0; }
 #page { position: fixed; inset: 0; display: grid; place-items: center; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #3a223088; z-index: 3; }
-#page article { position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(34em, 100%); max-height: min(88vh, 100%); padding: 5px; font-size: calc(17px * var(--t) * var(--s)); line-height: 1.75; }
+#page article { position: relative; isolation: isolate; display: flex; flex-direction: column; width: min(34em, 100%); max-height: min(88vh, 100%); overflow: hidden; padding: 5px; font-size: calc(17px * var(--t) * var(--s)); line-height: 1.75; }
 #page header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 6px 22px; border-bottom: 2px solid #c9ac7a; } #page h2 { margin: 0; font-size: 1.5em; line-height: 1.25; } #shut { flex: none; min-width: 76px; font-weight: 600; white-space: nowrap; }
 #pageText { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 22px 12px; } #page p { margin: 0 0 12px; } #pageMap { display: none; }
 /* 地圖：直拿時在上面，橫拿時在左邊，都不用捲就看得到整張 */
