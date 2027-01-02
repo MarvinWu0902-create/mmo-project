@@ -24,7 +24,7 @@ export class Doings {
   // ---- 布告欄 ----
   /** 這塊板子一共有哪些紙。 */
   private pool(): string[] { return (this.papers ??= this.book.all('quest').filter((q) => q.board === BOARD && q.id !== FIRST).map((q) => `quest:${q.id}`)); } private papers: string[] | null = null;
-  pinned(): daily.Ref[] { const c = this.h.clock(), first = `quest:${FIRST}` as daily.Ref, list = posted(this.pool(), c.day, c.hour) as daily.Ref[]; if (!this.book.has(first) || list.includes(first)) return list; const v = this.port.view(); return v.done.includes(first) || v.doing.some((d) => d.ref === first) ? list : [first, ...list.slice(0, 11)]; }
+  pinned(): daily.Ref[] { const c = this.h.clock(), first = `quest:${FIRST}` as daily.Ref, list = posted(this.pool(), c.day, c.hour) as daily.Ref[]; if (!this.book.has(first) || list.includes(first)) return list; const v = this.port.whole(); return v.done.includes(first) || v.doing.some((d) => d.ref === first) ? list : [first, ...list.slice(0, 11)]; }
   /** 今天幾點、哪一張會被別人接走。 */
   torn(): { id: string; at: number }[] { return torn(this.pool(), this.h.clock().day); }
   /** 接得到的：貼在板上、條件也成立。 */
