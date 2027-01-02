@@ -65,10 +65,11 @@ export class Hud {
   // ---- 表情：按住、往那個方向推、放開；點一下就留著，慢慢選
   private since = 0; private more: { key: string; text: string; go(): void }[] = [];
   get spinning(): boolean { return !this.wheel.hidden; }
-  spin(on: boolean): void {
-    if (on) { if (this.spinning) { this.finish(); return; } this.aim = [0, 0]; this.chosen = null; this.since = performance.now(); this.more = this.host.greet?.()?.extra() ?? [];
+  /** at 是按下或放開的那一刻（事件自己的時間），畫面卡住時也不會算錯。 */
+  spin(on: boolean, at: number): void {
+    if (on) { if (this.spinning) { this.finish(); return; } this.aim = [0, 0]; this.chosen = null; this.since = at; this.more = this.host.greet?.()?.extra() ?? [];
       this.wheel.replaceChildren(mark('talk'), ...WHEEL.map((id, i) => { const a = (i / WHEEL.length) * Math.PI * 2 - Math.PI / 2, n = QUICK.indexOf(id); return h('span', { 'data-key': id, style: `left:${50 + Math.cos(a) * 40}%;top:${50 + Math.sin(a) * 40}%` }, n >= 0 && h('kbd', null, String(n + 1)), EMOTE[id]); }), h('div', null, this.more.map((q) => h('p', null, h('kbd', null, q.key), q.text)))); this.wheel.hidden = false;
-    } else if (this.spinning && (this.chosen || performance.now() - this.since > 260)) this.finish();
+    } else if (this.spinning && (this.chosen || at - this.since > 260)) this.finish();
   }
   /** 轉盤開著時的按鍵：1 到 4 是最常用的，N 改名字，X 不看某人。 */
   quick(code: string): boolean { if (!this.spinning) return false; const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code), m = this.more.find((q) => code === `Key${q.key}`); if (n >= 0) { this.chosen = QUICK[n]!; this.finish(); return true; } if (m) { this.chosen = null; this.finish(); m.go(); return true; } if (code === 'Escape') { this.chosen = null; this.finish(); return true; } return false; }
