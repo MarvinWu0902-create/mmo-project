@@ -1,6 +1,7 @@
 import type { City, Home } from './city.ts';
 import { Rng } from './rng.ts';
 import { feastOf } from './day.ts';
+import { coachDay, COACH, enlist, fellowDay, type Slot24, yardOf } from './fellows.ts';
 import { settleIn } from './household.ts';
 import { LISTED, listed } from './roster.ts';
 import { nooks, routine } from './routine.ts';
@@ -17,6 +18,8 @@ export interface Citizen {
   usual: { plans: Plan[]; work: string; speed: number };
   /** 住在一起的人、朋友，以及個性。 */
   kin: string[]; friend: string; trait: 'warm' | 'grumpy' | 'shy' | 'chatty' | 'dreamy'; voice: number; keeper?: string;
+  /** 二十四位登環者之一。 */
+  fellow?: Slot24;
 }
 const LOOK: Record<Job, string[]> = { baker: ['heling', 'muchuan'], smith: ['shiqiu'], herbalist: ['youan'], tailor: ['heling', 'dengsui', 'shizhu'], scholar: ['shizhu'], guard: ['azhen', 'azhen', 'shiqiu', 'zhudan', 'heling', 'shizhu'], carrier: ['zhudan'], fisher: ['muchuan'], lampkeeper: ['dengsui'], gardener: ['youan', 'zhudan'], vendor: ['heling', 'zhudan', 'youan', 'muchuan'], mason: ['shiqiu', 'zhudan'], child: ['yadou'], climber: ['climber'], elder: ['shizhu', 'dengsui', 'muchuan'] };
 const TALL: Record<string, number> = { heling: 1.66, climber: 1.74, shiqiu: 1.82, azhen: 1.76, youan: 1.58, shizhu: 1.72, muchuan: 1.7, dengsui: 1.64, zhudan: 1.78, yadou: 1.16 };
@@ -25,7 +28,7 @@ const TINT = ['#ffffff', '#f3e4d4', '#dfe9ec', '#f0dccb', '#e2ead2', '#eadff0', 
 const SHOP_JOB: Record<string, Job> = { bakery: 'baker', smithy: 'smith', herbs: 'herbalist', tailor: 'tailor', books: 'scholar' };
 
 /** 住在城裡的人。名字與個性看名冊，其餘由種子決定：先有人，再湊成一戶戶人家，最後排出每個人的一天。 */
-export function populate(city: City, count: number, seed = 17): Citizen[] {
+export function populate(city: City, count: number, seed = 17, asks?: (body: string) => { from: number; x: number; z: number }[] | undefined): Citizen[] {
   const out: Citizen[] = [], shops = city.rooms.filter((q) => q.kind in SHOP_JOB), stalls = city.placed.filter((p) => p.kind === 'stall').length, mix: Job[] = ['guard', 'carrier', 'child', 'fisher', 'mason', 'gardener', 'child', 'climber', 'elder', 'lampkeeper', 'carrier', 'guard', 'elder', 'mason', 'fisher', 'child'];
   const jobs: Job[] = [...shops.map((s) => SHOP_JOB[s.kind]!), ...Array.from({ length: Math.min(8, stalls) }, (): Job => 'vendor')]; for (let i = 0; jobs.length < count; i++) jobs.push(mix[i % mix.length]!);
   jobs.slice(0, count).forEach((job, i) => {
@@ -33,8 +36,9 @@ export function populate(city: City, count: number, seed = 17): Citizen[] {
     out.push({ id: `n${i}`, usual: { plans: [], work: '', speed: 1 }, name: i < LISTED ? who.name : `${who.name}兒`, job, look, hue: r.next(), hat: job === 'guard' || job === 'child' ? 0 : r.next() < 0.45 ? r.int(1, 6) : 0, build: r.range(0.88, 1.14), hair: job === 'child' ? r.pick([1, 4, 6, 8]) : r.int(0, 11), color: job === 'elder' ? r.pick(['#a8a4a8', '#c8c0b8', '#8f8a94']) : r.pick(HAIR), tint: r.pick(TINT), home: city.homes[0]!, work: '', today: null, bed: 22, district: '', life: { home: 'plaza', speed: r.range(1, 1.5) * (job === 'elder' ? 0.7 : 1), tall: TALL[look]! * r.range(0.96, 1.05), plans: [] }, kin: [], friend: '', trait: who.trait, voice: job === 'child' ? r.range(1.25, 1.45) : r.range(0.72, 1.15), ...(keeper ? { keeper: keeper.id } : {}) });
   });
   settleIn(city, out, new Rng(seed * 31 + 7));
+  enlist(out); yardOf(city);
   const nook = nooks(city);
-  for (const c of out) { const d = routine(city, nook, c, out); c.work = d.work; c.bed = d.bed; c.life.home = d.home ?? c.home.node; c.life.plans = d.plans; c.usual = { plans: d.plans, work: d.work, speed: c.life.speed }; }
+  for (const c of out) { const d: ReturnType<typeof routine> = c.fellow ? fellowDay(city, nook, c, asks?.(c.id)) : c.id === COACH && c.calling ? coachDay(city, c) : routine(city, nook, c, out); if (c.fellow) c.life.speed = 1.3 + (c.fellow.team ?? 1) * 0.03; c.work = d.work; c.bed = d.bed; c.life.home = d.home ?? c.home.node; c.life.plans = d.plans; c.usual = { plans: d.plans, work: d.work, speed: c.life.speed }; }
   return out;
 }
 
@@ -47,7 +51,7 @@ export function cast(city: City, people: Citizen[], day: number): void {
   const busy = new Set<string>();
   for (const s of city.scenes) {
     const kind = SCENES.find((k) => k.kind === s.kind)!, c = Math.cos((s.yaw * Math.PI) / 180), q = Math.sin((s.yaw * Math.PI) / 180), at = (x: number, z: number): [number, number] => [s.x + x * c + z * q, s.z - x * q + z * c];
-    const crowd = people.filter((o) => !o.keeper && o.job !== 'vendor' && o.bed < 24 && o.calling !== '教書人' && !o.usual.plans.some((q) => q.sure && q.tasks[0]!.act === 'write') && !busy.has(o.id)).map((o) => ({ o, d: Math.hypot(o.home.x - s.x, o.home.z - s.z) })).sort((a, b) => a.d - b.d);
+    const crowd = people.filter((o) => !o.keeper && !o.fellow && o.job !== 'vendor' && o.bed < 24 && o.calling !== '教書人' && o.calling !== '教頭' && !o.usual.plans.some((q) => q.sure && q.tasks[0]!.act === 'write') && !busy.has(o.id)).map((o) => ({ o, d: Math.hypot(o.home.x - s.x, o.home.z - s.z) })).sort((a, b) => a.d - b.d);
     // 每天輪到的人不同
     const skip = r.int(0, 9); crowd.push(...crowd.splice(0, skip));
     for (const p of kind.parts) {
@@ -66,7 +70,7 @@ export function cast(city: City, people: Citizen[], day: number): void {
   if (!feast) return;
   // 節日：大家放下手邊的事，到廣場、公園和大路上
   const spots = feast === '風箏日' ? ['k0', 'k1', 'k2', 'k3', 'chapelE', 'chapelW', 'p1', 'p4'] : Array.from({ length: 8 }, (_, k) => `p${k}`), [from, to] = feast === '提燈節' ? [18.2, 22.5] : [9.5, 17.5];
-  const idle = people.filter((o) => !busy.has(o.id) && !lamps.includes(o) && !o.keeper && o.job !== 'vendor' && o.job !== 'guard' && (feast !== '風箏日' || o.look === 'yadou' || o.job === 'climber' || o.job === 'elder'));
+  const idle = people.filter((o) => !busy.has(o.id) && !lamps.includes(o) && !o.keeper && !o.fellow && o.job !== 'vendor' && o.job !== 'guard' && (feast !== '風箏日' || o.look === 'yadou' || o.job === 'climber' || o.job === 'elder'));
   for (let i = 0; i < Math.min(feast === '風箏日' ? 22 : 46, idle.length); i++) {
     const o = idle[(i * 7) % idle.length]!, n = spots[i % spots.length]!, [x, z] = pos(n), a = r.range(0, 6.283), d = r.range(0.5, 1.25), act = feast === '風箏日' ? 'kite' as const : feast === '提燈節' ? 'lantern' as const : r.pick(['dance', 'clap', 'dance', 'chat'] as const);
     if (busy.has(o.id)) continue;
