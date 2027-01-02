@@ -87,7 +87,7 @@ try {
   // 石歌：照聽石唱的順序敲完草原那一圈；敲錯會從頭來
   const circle = () => pc.evaluate("(() => { const s = game.town.outing.songs, c = game.town.songview.rings[0].c; return { done: s.done.size, run: s.run.get(c.land) ?? 0, n: c.order.length }; })()");
   const knock = async (k) => { await pc.evaluate((k) => { const t = game.town, c = t.songview.rings[0].c, i = c.stones.findIndex((q) => q.deg === c.order[k]), s = c.stones[i], x = s.x + Math.sin(s.yaw) * 1.7, z = s.z + Math.cos(s.yaw) * 1.7; t.place([x, t.city.map.land(x, z), z], s.yaw, 0); window.want = `stone-${c.land}-${i}`; }, k); await pc.waitForFunction('game.town.target?.id === window.want && !game.town.motion', undefined, { timeout: 60000 }); await pc.keyboard.press('KeyF'); await pc.waitForFunction('!!game.town.motion'); await pc.waitForFunction('!game.town.motion', undefined, { timeout: 60000 }); };
-  await knock(0); assert.equal((await circle()).run, 1, '第一個音敲對'); await knock(3); assert.ok((await circle()).run <= 1, '敲錯要從頭來');
+  await knock(0); assert.equal((await circle()).run, 1, '第一個音敲對'); await knock(2); assert.ok((await circle()).run <= 1, '敲錯要從頭來');
   for (let k = 0, n = (await circle()).n; k < n; k++) { if (k === 0 && (await circle()).run === 1) continue; await knock(k); }
   assert.equal((await circle()).done, 1, '敲完要解開'); await pc.waitForFunction('game.town.songview.bands[0].k > 0.3', undefined, { timeout: 120000 }); await pc.screenshot({ path: `${shots}wild-song.png` }); await load(pc, '石歌', 650, 2000000);
   // 獸背上的住戶跟著馱山獸走
